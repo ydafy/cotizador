@@ -634,6 +634,28 @@ describe('review:local', () => {
     expect(stamps(cwd)).toEqual([]);
   });
 
+  test('runs no CLI review when a branch filter uses braces, which git pathspecs cannot match', () => {
+    const cwd = repo();
+    commit(cwd, {
+      '.coderabbit.yaml':
+        "reviews:\n  path_filters:\n    - '!bun.lock'\n    - '!auth/{check,role}.ts'\n",
+      'auth/check.ts': 'x\n',
+    });
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        "review-local: the branch's .coderabbit.yaml has path filters with braces, which review:local cannot match the way CodeRabbit does, so the stamp could cover paths the CLI skips:",
+        '  !auth/{check,role}.ts',
+        'Write each pattern without braces, or push without a CLI review:',
+        '  CODERABBIT_CLI_SKIP="<reason>" git push',
+      ],
+      calls: [],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
   test('runs no CLI review when the branch adds a positive filter that leaves changed paths out', () => {
     const cwd = repo();
     commit(cwd, {

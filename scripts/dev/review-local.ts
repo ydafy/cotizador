@@ -328,6 +328,22 @@ function review(deps: Deps): number {
     err('  CODERABBIT_CLI_SKIP="<reason>" git push');
     return 1;
   }
+  // Git pathspecs do not expand braces, but CodeRabbit's matcher does: a
+  // branch filter such as `!auth/{check,role}.ts` would skip paths the
+  // comparison below cannot see, so braces are refused instead of matched.
+  const braced = [
+    ...reviewExcludesAt(cwd, head).map((path) => `!${path}`),
+    ...reviewIncludesAt(cwd, head),
+  ].filter((pattern) => /[{}]/.test(pattern));
+  if (braced.length > 0) {
+    err(
+      `${PREFIX} the branch's .coderabbit.yaml has path filters with braces, which review:local cannot match the way CodeRabbit does, so the stamp could cover paths the CLI skips:`,
+    );
+    braced.forEach((pattern) => err(`  ${pattern}`));
+    err('Write each pattern without braces, or push without a CLI review:');
+    err('  CODERABBIT_CLI_SKIP="<reason>" git push');
+    return 1;
+  }
   const skipped = skippedByBranchConfig(cwd, head);
   if (skipped.length > 0) {
     err(
