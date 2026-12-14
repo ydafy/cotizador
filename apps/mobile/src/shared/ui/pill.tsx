@@ -8,12 +8,7 @@ export function Pill({
   tone?: 'inverse' | 'warning';
 }) {
   return (
-    <Box
-      backgroundColor={tone}
-      borderRadius="pill"
-      paddingHorizontal="m"
-      paddingVertical="xxs"
-    >
+    <Box backgroundColor={tone} paddingHorizontal="m" paddingVertical="xs">
       <Text
         variant="label"
         color={tone === 'inverse' ? 'onInverse' : 'onAccent'}

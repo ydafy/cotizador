@@ -1,72 +1,48 @@
+import { typography } from '@cotizador/design-tokens';
 import { createBox, createText, createTheme, useTheme } from '@shopify/restyle';
 
-import { borderRadii, darkColors, fonts, lightColors, spacing } from './tokens';
+import {
+  borderRadii,
+  borderWidths,
+  chamfers,
+  darkColors,
+  lightColors,
+  slabFonts,
+  spacing,
+} from './tokens';
+
+type TypographyToken = (typeof typography)[keyof typeof typography];
+
+/**
+ * A text style from a typography token. Sans is the system font, so it sets no
+ * family. Slab uses the Roboto Slab file loaded for the token's weight.
+ */
+const fromToken = (token: TypographyToken) => ({
+  ...(token.fontFamily === 'slab'
+    ? { fontFamily: slabFonts[token.fontWeight] }
+    : {}),
+  fontSize: token.fontSize,
+  fontWeight: token.fontWeight,
+  lineHeight: token.lineHeight,
+  letterSpacing: token.letterSpacing,
+});
 
 const base = {
   spacing,
   borderRadii,
+  chamfers,
+  borderWidths,
   breakpoints: { phone: 0, tablet: 768 },
   textVariants: {
-    defaults: {
-      fontFamily: fonts.regular,
-      fontSize: 16,
-      lineHeight: 22,
-      color: 'textPrimary',
-    },
-    // Big numbers and screen titles: condensed, like site signage.
-    display: {
-      fontFamily: fonts.condensedBold,
-      fontSize: 44,
-      lineHeight: 48,
-      color: 'textPrimary',
-    },
-    brand: {
-      fontFamily: fonts.condensedBold,
-      fontSize: 30,
-      lineHeight: 32,
-      textTransform: 'uppercase',
-      color: 'onHeader',
-    },
-    title: {
-      fontFamily: fonts.condensedBold,
-      fontSize: 26,
-      lineHeight: 30,
-      color: 'textPrimary',
-    },
-    // Section labels: condensed caps.
-    label: {
-      fontFamily: fonts.condensedSemibold,
-      fontSize: 14,
-      lineHeight: 18,
-      letterSpacing: 1.2,
-      textTransform: 'uppercase',
-      color: 'textSecondary',
-    },
-    body: {
-      fontFamily: fonts.regular,
-      fontSize: 16,
-      lineHeight: 22,
-      color: 'textPrimary',
-    },
-    bodyStrong: {
-      fontFamily: fonts.semibold,
-      fontSize: 16,
-      lineHeight: 22,
-      color: 'textPrimary',
-    },
-    caption: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      lineHeight: 18,
-      color: 'textSecondary',
-    },
-    button: {
-      fontFamily: fonts.condensedBold,
-      fontSize: 18,
-      lineHeight: 22,
-      letterSpacing: 0.5,
-      textTransform: 'uppercase',
-    },
+    defaults: { ...fromToken(typography.body), color: 'textPrimary' },
+    // Big numbers and screen titles, in slab.
+    display: { ...fromToken(typography.display), color: 'textPrimary' },
+    brand: { ...fromToken(typography.brand), color: 'onHeader' },
+    title: { ...fromToken(typography.title), color: 'textPrimary' },
+    label: { ...fromToken(typography.label), color: 'textSecondary' },
+    body: { ...fromToken(typography.body), color: 'textPrimary' },
+    caption: { ...fromToken(typography.caption), color: 'textSecondary' },
+    button: fromToken(typography.button),
   },
 } as const;
 
@@ -77,3 +53,5 @@ export const darkTheme: Theme = { ...lightTheme, colors: darkColors };
 export const Box = createBox<Theme>();
 export const Text = createText<Theme>();
 export const useAppTheme = () => useTheme<Theme>();
+export type ChamferKey = keyof Theme['chamfers'];
+export type BorderWidthKey = keyof Theme['borderWidths'];

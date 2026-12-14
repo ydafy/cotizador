@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-/** The brand header: safety yellow, the panel name, and a hazard stripe. Children sit right of the name. */
+/** The brand header: the top bar color and the panel name. Children sit right of the name. */
 export function AppHeader({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   return (
@@ -10,7 +10,6 @@ export function AppHeader({ children }: { children?: ReactNode }) {
         <h1 className="app-header__brand">{t('app.name')}</h1>
         {children}
       </div>
-      <div className="app-header__stripe" aria-hidden="true" />
     </header>
   );
 }
