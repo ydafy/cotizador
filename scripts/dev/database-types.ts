@@ -60,7 +60,16 @@ export async function runDatabaseTypes(
   mode: Mode,
   deps: TypesDeps,
 ): Promise<Outcome> {
-  const generated = deps.generate();
+  let generated: ReturnType<TypesDeps['generate']>;
+  try {
+    generated = deps.generate();
+  } catch (error) {
+    // Bun.spawnSync throws instead of returning an exit code when `supabase` is
+    // not on PATH.
+    return fail(
+      `supabase gen types failed (could not start supabase). Is the local stack running (\`bun run db:start\`)?\n${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
   if (generated.exitCode !== 0) {
     return fail(
       `supabase gen types failed (exit ${generated.exitCode}). Is the local stack running (\`bun run db:start\`)?\n${generated.stderr.trimEnd()}`,

@@ -106,6 +106,25 @@ describe('generation failures, in both modes', () => {
     },
   );
 
+  // Bun.spawnSync throws instead of returning an exit code when `supabase` is not
+  // on PATH.
+  test.each(['write', 'check'] as const)(
+    '%p: the generator cannot start',
+    async (mode) => {
+      const { deps, written } = fake({ committed: FORMATTED });
+      deps.generate = () => {
+        throw new Error('Executable not found in $PATH: "supabase"');
+      };
+      expect(await runDatabaseTypes(mode, deps)).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr:
+          'supabase gen types failed (could not start supabase). Is the local stack running (`bun run db:start`)?\nExecutable not found in $PATH: "supabase"\n',
+      });
+      expect(written).toEqual([]);
+    },
+  );
+
   test.each(['write', 'check'] as const)(
     '%p: the generator prints no Database type',
     async (mode) => {

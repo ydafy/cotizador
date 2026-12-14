@@ -29,6 +29,10 @@ Examples of foundations: `company_id` and RLS, money in cents, versioned tariffs
 
 Money is integer cents, percentages are basis points, and physical quantities are exact numerics with the unit in the column name. No floats. The rules and their reasons are in [ADR 0004](adr/0004-store-exact-numbers-with-their-units.md). Never invent a pricing formula, floor, or rate. The partners provide them ([ADR 0007](adr/0007-negotiate-above-a-margin-floor-per-volume.md)).
 
+## Database access
+
+Views in `public` use `security_invoker = true`, so the RLS of the tables beneath them applies. SECURITY DEFINER functions are the exception: each one is listed in the allowlist of `supabase/tests/database/security_definer_functions.test.sql` with its `company_id` check and the pgTAP test that proves it.
+
 ## Naming
 
 - Files use kebab-case: `quote-card.tsx` exports `QuoteCard`. Windows and macOS ignore case in file names and the Linux CI does not, so lowercase names avoid imports that work only locally.

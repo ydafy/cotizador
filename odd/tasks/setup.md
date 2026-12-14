@@ -25,14 +25,14 @@ Rule for every task: a foundation (cheap now, expensive later) goes in now; a ca
 
 ## Tasks
 
-| ID  | Specs        | Work                                                                                                                                          | Route  | Commit  |
-| --- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------- |
-| T1  | S2-S4, S10   | Monorepo skeleton: root config, `tooling/`, Turbo, Oxlint, Prettier, Husky, commit-message check with tests, `bun run check`, Renovate config | worker | d557bc4 |
-| T2  | S7, S8, S16  | `AGENTS.md`, docs, ADRs, skills, issue and PR templates, `SECURITY.md`                                                                        | worker | e9b14c5 |
-| T3  | S5, S6       | Supabase init (ports, declarative schemas, pgTAP harness, `db:types`, migration lint)                                                         | inline |         |
-| T4  | S11-S13      | `apps/mobile` from the prototype: Restyle tokens, env validation, Sentry, minimum app version, tests                                          | inline |         |
-| T5  | S3, S11, S12 | `apps/admin`: Vite + React, env validation, Sentry, Playwright smoke                                                                          | inline |         |
-| T6  | S9, S14, S15 | GitHub Actions, EAS Workflows, harness runner, GitHub repository and ruleset                                                                  | inline |         |
+| ID  | Specs        | Work                                                                                                                                          | Route  | Commit                    |
+| --- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------- |
+| T1  | S2-S4, S10   | Monorepo skeleton: root config, `tooling/`, Turbo, Oxlint, Prettier, Husky, commit-message check with tests, `bun run check`, Renovate config | worker | d557bc4                   |
+| T2  | S7, S8, S16  | `AGENTS.md`, docs, ADRs, skills, issue and PR templates, `SECURITY.md`                                                                        | worker | e9b14c5                   |
+| T3  | S5, S6       | Supabase init (ports, declarative schemas, pgTAP harness, `db:types`, migration lint)                                                         | worker | ea7f4c0, 83e54bf, 9d60903 |
+| T4  | S11-S13      | `apps/mobile` from the prototype: Restyle tokens, env validation, Sentry, minimum app version, tests                                          | worker |                           |
+| T5  | S3, S11, S12 | `apps/admin`: Vite + React, env validation, Sentry, Playwright smoke                                                                          | inline |                           |
+| T6  | S9, S14, S15 | GitHub Actions, EAS Workflows, harness runner, GitHub repository and ruleset                                                                  | inline |                           |
 
 Maintainer steps (accounts only the maintainer can create): Supabase staging and production projects, Sentry projects, Expo/EAS project, Apple and Google developer accounts.
 
@@ -42,3 +42,4 @@ Maintainer steps (accounts only the maintainer can create): Supabase staging and
 - L2 (2026-12-13): Decisions from the 2026-12-11 and 2026-12-13 conversations (Engram `cotizador-concreto/product-and-stack-decisions`): Bun, Turborepo from day 1, repository in the maintainer's account, Oxlint instead of ESLint (type-aware stable since July 2026; Expo ships `oxlint-config-universe`), Prettier until oxfmt reaches 1.0 (0.82 on 2026-12-07), Renovate instead of Selene's dependency report, Sentry Developer plan (one user).
 - L4 (2026-12-13): Formal specification (TLA+/TLC) is a capacity, not part of this setup. The approval flow (seller requests a price below the floor, owner approves or rejects, requests expire, tariffs get republished, the seller edits the quote while waiting) is the first candidate: its feature document evaluates a small TLA+ model before the SQL is written.
 - L3 (2026-12-13): The 2026-12-11 throwaway prototype (no tests, example numbers) moved out of the repository to `C:/dev/cotizador-prototype-mobile`; T4 builds `apps/mobile` fresh and reuses its theme and screens as a reference.
+- L5 (2026-12-13): T3 native review (lineage review-cbad0faf32288f9f, lenses risk and reliability) approved ea7f4c0..83e54bf. Advisory findings fixed as follow-ups: R1-001 (views and materialized views escape the RLS guard), R1-002 (SECURITY DEFINER functions executable by `authenticated` need an allowlist with a tenant check), R3-lockfile-missing-workspace (fixed in 9d60903), R3-spawn-enoent-unhandled.
