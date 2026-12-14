@@ -1,0 +1,45 @@
+# When a `ci` run of a push to main fails, opens one issue labeled `ci-failure`
+# with the run link, or comments on the open one (odd/tasks/setup.md, S9).
+# GitHub emails the maintainer about the new issue or comment. Close the issue
+# once main is green again; the next failure opens a new one.
+name: main-failure-alert
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  alert:
+    name: alert
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.conclusion == 'failure' ||
+      github.event.workflow_run.conclusion == 'timed_out')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # No checkout: gh works on the repository through GH_REPO.
+      - name: Open or update the ci-failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          gh label create ci-failure --color B60205 --description "A ci run on main failed" --force
+          body="The ci run on main ended with \`$CONCLUSION\` for commit $HEAD_SHA: $RUN_URL"
+          number=$(gh issue list --label ci-failure --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "ci failed on main" --label ci-failure --body "$body"
+          fi
