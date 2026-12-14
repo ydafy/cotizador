@@ -14,11 +14,33 @@ on:
 permissions: {}
 
 jobs:
+  # Until the staging project exists, the repository variable STAGING_CONFIGURED
+  # is unset and every push to main would fail this workflow. The run passes with
+  # a notice instead. Set STAGING_CONFIGURED to `true` (Settings, Secrets and
+  # variables, Actions, Variables) once the staging environment holds its
+  # values; from then on a missing value fails the run (S12). deploy-production
+  # still refuses a commit that staging never applied.
+  not-configured:
+    name: not-configured
+    if: >-
+      vars.STAGING_CONFIGURED != 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Staging is not configured yet
+        run: >-
+          echo "::notice::Staging deploy skipped because the repository
+          variable STAGING_CONFIGURED is not true (docs/go-live.md)."
+
   deploy:
     name: deploy
     # Only a green run of a push to main in this repository. `branches` alone also
     # matches a pull request from a branch named main.
     if: >-
+      vars.STAGING_CONFIGURED == 'true' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository

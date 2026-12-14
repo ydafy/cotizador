@@ -15,17 +15,22 @@
       "automerge": true
     },
     {
-      "description": "Expo SDK packages are aligned by hand with `expo install --fix`.",
+      "description": "Expo SDK packages of the mobile app are aligned by hand with `expo install --fix`; the admin app keeps its React updates.",
       "matchPackageNames": [
         "expo",
         "expo-*",
         "@expo/*",
         "react-native",
         "react-native-*",
+        "@react-native/*",
+        "@sentry/react-native",
         "react",
-        "react-dom"
+        "react-dom",
+        "@types/react",
+        "@types/react-dom"
       ],
-      "enabled": false
+      "enabled": false,
+      "matchFileNames": ["apps/mobile/package.json"]
     }
   ]
 }
