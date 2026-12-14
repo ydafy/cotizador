@@ -372,6 +372,54 @@ describe('review:local', () => {
     });
   });
 
+  test('round 2 reviews the whole diff when origin/main now reviews paths the earlier stamp left out', () => {
+    const cwd = repo();
+    // origin/main excludes auth/** when round 1 runs.
+    const excluding =
+      "reviews:\n  path_filters:\n    - '!bun.lock'\n    - '!auth/**'\n";
+    const including = "reviews:\n  path_filters:\n    - '!bun.lock'\n";
+    git(cwd, 'checkout', '--quiet', 'main');
+    const excludingBase = commit(cwd, { '.coderabbit.yaml': excluding });
+    git(cwd, 'update-ref', 'refs/remotes/origin/main', excludingBase);
+    git(cwd, 'checkout', '--quiet', '-B', 'feature', excludingBase);
+    const first = commit(cwd, {
+      'auth/check.ts': 'x\n',
+      'supabase/schemas/10_quotes.sql': 'a\n',
+    });
+    writeStamp(cwd, fingerprint(cwd), { head: first, round: 1 });
+    git(cwd, 'update-ref', 'refs/remotes/origin/feature', first);
+    // origin/main drops the exclusion; the branch drops it too, without a merge.
+    git(cwd, 'checkout', '--quiet', 'main');
+    const includingBase = commit(cwd, { '.coderabbit.yaml': including });
+    git(cwd, 'update-ref', 'refs/remotes/origin/main', includingBase);
+    git(cwd, 'checkout', '--quiet', 'feature');
+    const head = commit(cwd, {
+      '.coderabbit.yaml': including,
+      'supabase/schemas/10_quotes.sql': 'b\n',
+    });
+    const fp = fingerprint(cwd);
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 0,
+      out: [
+        `review-local: full review (round 2): the stamp of ${first} covers another diff than ${first} has now, so origin/main's exclusions changed`,
+        `review-local: running coderabbit ${CLI_ARGS.join(' ')} on ${head} (${fp})`,
+        'review-local: 0 findings',
+        `review-local: stamp written for ${fp} (round 2)`,
+      ],
+      err: [],
+      calls: [{ args: CLI_ARGS, cwd }],
+    });
+    expect(readStamp(cwd, fp)).toEqual({
+      fingerprint: fp,
+      head,
+      round: 2,
+      mode: 'full',
+      findings: 0,
+      reviewedAt: NOW.toISOString(),
+    });
+  });
+
   test('round 2 reviews the whole diff when the stamped commit is not on origin', () => {
     const cwd = repo();
     const first = commit(cwd, { 'notes/a.txt': 'one\n' });
@@ -480,6 +528,53 @@ describe('review:local', () => {
         "review-local: the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:",
         '  auth/check.ts',
         '  auth/role.ts',
+        'Move that exclusion to its own pull request, or push without a CLI review:',
+        '  CODERABBIT_CLI_SKIP="<reason>" git push',
+      ],
+      calls: [],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
+  test('runs no CLI review when the branch adds a positive filter that leaves changed paths out', () => {
+    const cwd = repo();
+    commit(cwd, {
+      '.coderabbit.yaml':
+        "reviews:\n  path_filters:\n    - '!bun.lock'\n    - 'supabase/**'\n",
+      'auth/check.ts': 'x\n',
+      'supabase/schemas/10_quotes.sql': 'a\n',
+    });
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        "review-local: the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:",
+        '  .coderabbit.yaml',
+        '  auth/check.ts',
+        'Move that exclusion to its own pull request, or push without a CLI review:',
+        '  CODERABBIT_CLI_SKIP="<reason>" git push',
+      ],
+      calls: [],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
+  test('matches a new exclusion without case, as CodeRabbit does', () => {
+    const cwd = repo();
+    commit(cwd, {
+      '.coderabbit.yaml':
+        "reviews:\n  path_filters:\n    - '!bun.lock'\n    - '!AUTH/**'\n",
+      'auth/check.ts': 'x\n',
+      'supabase/schemas/10_quotes.sql': 'a\n',
+    });
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        "review-local: the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:",
+        '  auth/check.ts',
         'Move that exclusion to its own pull request, or push without a CLI review:',
         '  CODERABBIT_CLI_SKIP="<reason>" git push',
       ],

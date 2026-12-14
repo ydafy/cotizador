@@ -197,18 +197,27 @@ function decideReview(state: GateState): GateResult {
   return { exitCode: 1, lines };
 }
 
-// The paths CodeRabbit never reviews: the `!` entries of reviews.path_filters.
-export function reviewExcludes(configText: string): string[] {
+function pathFilters(configText: string): string[] {
   const config: unknown = Bun.YAML.parse(configText);
   const reviews = isRecord(config) ? config.reviews : undefined;
   const filters = isRecord(reviews) ? reviews.path_filters : undefined;
   if (!Array.isArray(filters)) return [];
-  return filters
-    .filter(
-      (filter): filter is string =>
-        typeof filter === 'string' && filter.startsWith('!'),
-    )
+  return filters.filter(
+    (filter): filter is string => typeof filter === 'string',
+  );
+}
+
+// The paths CodeRabbit never reviews: the `!` entries of reviews.path_filters.
+export function reviewExcludes(configText: string): string[] {
+  return pathFilters(configText)
+    .filter((filter) => filter.startsWith('!'))
     .map((filter) => filter.slice(1));
+}
+
+// The other entries: when there is one, CodeRabbit reviews only the paths
+// they match.
+export function reviewIncludes(configText: string): string[] {
+  return pathFilters(configText).filter((filter) => !filter.startsWith('!'));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -296,6 +305,11 @@ export function changedFiles(cwd: string, base: string, head: string) {
 export function reviewExcludesAt(cwd: string, base: string): string[] {
   const config = spawn('git', cwd)(['show', `${base}:.coderabbit.yaml`]);
   return config.exitCode === 0 ? reviewExcludes(config.stdout) : [];
+}
+
+export function reviewIncludesAt(cwd: string, ref: string): string[] {
+  const config = spawn('git', cwd)(['show', `${ref}:.coderabbit.yaml`]);
+  return config.exitCode === 0 ? reviewIncludes(config.stdout) : [];
 }
 
 // The id of the pull request's own changes at `sha`: a hash of the raw diff

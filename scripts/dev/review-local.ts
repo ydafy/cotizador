@@ -33,6 +33,7 @@ import {
   diffIdAt,
   isCriticalPath,
   reviewExcludesAt,
+  reviewIncludesAt,
 } from '../ci/coderabbit-gate';
 
 export type CliResult = { exitCode: number; stdout: string; stderr: string };
@@ -111,17 +112,20 @@ function fingerprintOf(cwd: string, sha: string): string {
   return diffIdAt(cwd, BASE, sha, reviewExcludesAt(cwd, BASE));
 }
 
-// The changed paths that the branch's own .coderabbit.yaml excludes and
-// origin/main's does not. The CLI reads the branch's config, so it would skip
-// them while the fingerprint, which uses origin/main's exclusions, covers them.
+// The changed paths that the branch's own .coderabbit.yaml leaves out and
+// origin/main's does not: a new exclusion, or a positive filter, which limits
+// the review to the paths it matches. The CLI reads the branch's config, so it
+// would skip them while the fingerprint, which uses origin/main's exclusions,
+// covers them. CodeRabbit matches path_filters without case (icase).
 function skippedByBranchConfig(cwd: string, head: string): string[] {
   const base = reviewExcludesAt(cwd, BASE);
   const extra = reviewExcludesAt(cwd, head).filter(
     (path) => !base.includes(path),
   );
-  if (extra.length === 0) return [];
+  const includes = reviewIncludesAt(cwd, head);
+  if (extra.length === 0 && includes.length === 0) return [];
   const mergeBase = git(cwd, ['merge-base', BASE, head]);
-  const changed = (excludes: string[]) =>
+  const changed = (paths: string[], excludes: string[], magic: string) =>
     git(cwd, [
       'diff',
       '-z',
@@ -130,13 +134,21 @@ function skippedByBranchConfig(cwd: string, head: string): string[] {
       mergeBase,
       head,
       '--',
-      '.',
-      ...excludes.map((path) => `:(exclude,glob)${path}`),
+      ...paths,
+      ...excludes.map((path) => `:(exclude,${magic})${path}`),
     ])
       .split('\0')
       .filter(Boolean);
-  const reviewed = new Set(changed([...base, ...extra]));
-  return changed(base).filter((path) => !reviewed.has(path));
+  const reviewed = new Set(
+    changed(
+      includes.length === 0
+        ? ['.']
+        : includes.map((path) => `:(glob,icase)${path}`),
+      [...base, ...extra],
+      'glob,icase',
+    ),
+  );
+  return changed(['.'], base, 'glob').filter((path) => !reviewed.has(path));
 }
 
 function stampDir(cwd: string): string {
@@ -172,7 +184,12 @@ function readStamp(dir: string, fingerprint: string): Stamp | undefined {
   }
 }
 
-type Prior = { head: string; round: number; distance: number };
+type Prior = {
+  head: string;
+  fingerprint: string;
+  round: number;
+  distance: number;
+};
 
 // The stamp of a commit of this branch (HEAD or an ancestor not on
 // origin/main) closest to `head`; on equal distance the higher round wins.
@@ -185,7 +202,8 @@ function priorStamp(cwd: string, head: string): Prior | undefined {
     if (!name.endsWith('.json')) continue;
     const stamp = readStamp(dir, name.slice(0, -'.json'.length));
     const stampHead = stamp?.head;
-    if (typeof stampHead !== 'string' || !branch.has(stampHead)) continue;
+    if (!stamp || typeof stampHead !== 'string' || !branch.has(stampHead))
+      continue;
     const stored = stamp?.round;
     const round =
       typeof stored === 'number' && Number.isInteger(stored) && stored > 0
@@ -201,7 +219,12 @@ function priorStamp(cwd: string, head: string): Prior | undefined {
         (best.distance === distance && best.round >= round))
     )
       continue;
-    best = { head: stampHead, round, distance };
+    best = {
+      head: stampHead,
+      fingerprint: stamp.fingerprint,
+      round,
+      distance,
+    };
   }
   return best;
 }
@@ -305,11 +328,18 @@ function review(deps: Deps): number {
   const merges = prior
     ? gitLines(cwd, ['rev-list', '--merges', `${prior.head}..${head}`])
     : [];
+  // The commits since the stamp miss what the stamp left out: a stamped head
+  // whose diff now has another fingerprint, because origin/main's exclusions
+  // changed, needs the whole diff reviewed.
+  const covered =
+    prior !== undefined &&
+    prior.head !== head &&
+    fingerprintOf(cwd, prior.head) === prior.fingerprint;
   const pushed =
     prior !== undefined &&
     gitLines(cwd, ['branch', '-r', '--contains', prior.head]).length > 0;
   const baseCommit =
-    prior && prior.head !== head && merges.length === 0 && pushed
+    prior && prior.head !== head && merges.length === 0 && covered && pushed
       ? prior.head
       : undefined;
   if (baseCommit !== undefined)
@@ -325,7 +355,9 @@ function review(deps: Deps): number {
             ? 'origin/main moved and changed the diff, HEAD did not'
             : merges.length > 0
               ? `merge commit since ${prior.head}`
-              : `${prior.head} is not on origin yet, and the CLI compares only with a pushed commit`
+              : !covered
+                ? `the stamp of ${prior.head} covers another diff than ${prior.head} has now, so origin/main's exclusions changed`
+                : `${prior.head} is not on origin yet, and the CLI compares only with a pushed commit`
       }`,
     );
   const args =
