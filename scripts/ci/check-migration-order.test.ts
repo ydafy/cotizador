@@ -179,10 +179,14 @@ describe('usage errors', () => {
 
   test('git cannot be started', () => {
     const cwd = repo(BASE, []);
-    // An empty PATH leaves no git to start; bun runs from its absolute path.
+    // PATH holds only an empty folder, so there is no git to start; bun runs
+    // from its absolute path. An empty PATH is not enough: on Linux the system
+    // falls back to /usr/bin and finds git there.
+    const noGit = join(scratch, 'no-git');
+    mkdirSync(noGit, { recursive: true });
     const result = run(cwd, ['--base', 'HEAD^1'], {
       ...process.env,
-      PATH: '',
+      PATH: noGit,
       Path: undefined,
     });
     expect(result.exitCode).toBe(2);
