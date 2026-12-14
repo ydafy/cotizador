@@ -1,0 +1,105 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Local stack for `supabase start`. Reference:
+  // https://supabase.com/docs/guides/local-development/cli/config
+  // Written by `supabase init` (CLI 3.4.0) and trimmed to what the project uses. A service
+  // that is off here gets turned on when a feature needs it.
+  "project_id": "cotizador",
+
+  // Every port sits in the 553xx block so this stack runs next to the maintainer's other
+  // project, whose stacks use the CLI defaults (543xx) or automatic ports.
+  "api": {
+    "enabled": true,
+    "port": 55321,
+    // When you add a schema here, add it to `pg_temp.guarded_schemas()` in every guard in
+    // supabase/tests/database/. scripts/ci/guarded-schemas.test.ts fails until you do.
+    "schemas": ["public", "graphql_public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000,
+  },
+
+  "db": {
+    "port": 55322,
+    "shadow_port": 55320,
+    "major_version": 17,
+    "pooler": {
+      "enabled": false,
+      "port": 55329,
+    },
+    "migrations": {
+      "enabled": true,
+    },
+    // Tests create their own rows (supabase/tests/database/), so there is no seed.
+    "seed": {
+      "enabled": false,
+    },
+  },
+
+  "realtime": {
+    "enabled": false,
+  },
+
+  "studio": {
+    "enabled": true,
+    "port": 55323,
+    "api_url": "http://127.0.0.1",
+  },
+
+  // Catches the emails Auth sends locally; open it on this port.
+  "local_smtp": {
+    "enabled": true,
+    "port": 55324,
+  },
+
+  "storage": {
+    "enabled": false,
+  },
+
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:3000",
+    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "refresh_token_reuse_interval": 10,
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "enable_manual_linking": false,
+    "minimum_password_length": 8,
+    "email": {
+      "enabled": true,
+      "double_confirm_changes": true,
+      "enable_confirmations": false,
+      "secure_password_change": false,
+      "max_frequency": "1s",
+      "otp_length": 6,
+      "otp_expiry": 3600,
+    },
+    "sms": {
+      "enabled": false,
+    },
+  },
+
+  "edge_runtime": {
+    "enabled": false,
+    "inspector_port": 55383,
+    "deno_version": 2,
+  },
+
+  "analytics": {
+    "enabled": false,
+    "port": 55327,
+    "backend": "postgres",
+  },
+
+  "experimental": {
+    // Declarative schemas: supabase/schemas/ is the source of truth and
+    // `supabase db schema declarative sync` writes each migration from it.
+    // https://supabase.com/docs/guides/local-development/declarative-database-schemas
+    // `db.migrations.schema_paths` is left unset: the pg-delta engine ignores it and warns.
+    "pgdelta": {
+      "enabled": true,
+      "declarative_schema_path": "./schemas",
+    },
+  },
+}

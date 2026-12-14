@@ -1,0 +1,44 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "build": {
+      "env": [
+        "VITE_*",
+        "SENTRY_AUTH_TOKEN",
+        "SENTRY_ORG",
+        "SENTRY_PROJECT",
+        "VERCEL_GIT_COMMIT_SHA"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "lint": {
+      "outputs": []
+    },
+    "typecheck": {
+      "outputs": []
+    },
+    "test": {
+      "outputs": []
+    },
+    "//#lint": {
+      "inputs": ["$TURBO_DEFAULT$", "oxlint.config.ts"],
+      "outputs": []
+    },
+    "//#typecheck": {
+      "inputs": [
+        "scripts/**/*.ts",
+        "e2e/**",
+        "playwright.config.ts",
+        "oxlint.config.ts",
+        "tsconfig.json",
+        "tooling/typescript/*.json",
+        "package.json"
+      ],
+      "outputs": []
+    },
+    "//#test": {
+      "inputs": ["scripts/**", "package.json", "bunfig.toml"],
+      "outputs": []
+    }
+  }
+}

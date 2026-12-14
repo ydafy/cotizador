@@ -1,0 +1,134 @@
+# CI (odd/tasks/setup.md, S9). The job names are the required checks of the `main`
+# ruleset: rename a job only together with the ruleset.
+#   check            lint, format check, typecheck and unit tests (`bun run check`)
+#   database         pgTAP, generated types, migration lint and harnesses on a local stack
+#   e2e              Playwright specs against the admin builds
+#   commits          every commit message of a pull request
+#   migration-order  new migrations sort after every migration on the base branch
+# Every third-party action is pinned to a commit with its tag in a comment;
+# scripts/ci/workflow-actions.test.ts fails otherwise.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push cancels the previous run of a pull request. Runs on main are never
+# cancelled: deploy-staging.yml deploys each green run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # No job pushes after checkout, so none keeps the token in .git/config.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Bun version comes from "packageManager" in package.json.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+
+  # The stack is local to the runner; this job never reaches a remote project.
+  database:
+    name: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Same CLI version as supabase/config.jsonc was written with; bump them together.
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      # Only Postgres and postgres-meta (`supabase gen types` for db:types:check).
+      # The pgTAP tests create their own rows and call no HTTP service. Start a
+      # service here when a test needs it.
+      - name: Start the local stack
+        run: supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,studio,edge-runtime,logflare,vector,supavisor
+      - run: supabase test db
+      # The gates below also run after a failed step above, so one push shows every result.
+      - run: bun run db:types:check
+        if: ${{ !cancelled() }}
+      - run: bun run db:lint:migrations
+        if: ${{ !cancelled() }}
+      - run: bun run verify:harnesses
+        if: ${{ !cancelled() }}
+
+  # Every backend call is a placeholder, so the job needs no stack and no secrets
+  # (playwright.config.ts).
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-test-results
+          # The outputDir of playwright.config.ts.
+          path: test-results/e2e/
+          retention-days: 14
+
+  # A commit made with --no-verify or in a clone without hooks still fails here.
+  commits:
+    name: commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The check imports nothing from node_modules, so no install step.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: Check every commit message of the pull request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          status=0
+          for sha in $(git rev-list --reverse "$BASE_SHA..$HEAD_SHA"); do
+            git log -1 --format=%B "$sha" > "$RUNNER_TEMP/commit-message"
+            if ! bun scripts/ci/check-commit-msg.ts "$RUNNER_TEMP/commit-message"; then
+              echo "::error::Commit $sha has the message problem printed above."
+              status=1
+            fi
+          done
+          exit "$status"
+
+  migration-order:
+    name: migration-order
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The checkout is the pull request's merge commit. Depth 2 keeps its first
+      # parent, the base branch as it is now.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun scripts/ci/check-migration-order.ts --base HEAD^1

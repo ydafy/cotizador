@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "Cotizador"
+  },
+  "env": {
+    "local": "Local",
+    "staging": "Pruebas",
+    "production": "Producción"
+  },
+  "home": {
+    "title": "Inicio",
+    "placeholder": "Pronto vas a poder cotizar desde aquí."
+  },
+  "configError": {
+    "title": "Falta configurar la app",
+    "message": "Esta versión no tiene la configuración que necesita para arrancar. Avísale a quien te la instaló.",
+    "variables": "Por revisar: {{variables}}"
+  },
+  "forceUpdate": {
+    "title": "Actualiza la app",
+    "message": "Esta versión ya no es compatible. Instala la más reciente para seguir trabajando.",
+    "action": "Actualizar",
+    "noStoreLink": "Búscala en la tienda de tu teléfono."
+  }
+}

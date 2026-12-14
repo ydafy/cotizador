@@ -1,0 +1,7 @@
+{
+  "extends": "@cotizador/tsconfig/base.json",
+  "compilerOptions": {
+    "types": ["bun"]
+  },
+  "include": ["scripts/**/*.ts", "oxlint.config.ts"]
+}

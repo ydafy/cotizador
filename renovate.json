@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices", "schedule:monthly"],
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "description": "One pull request a month for every patch and minor update.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "non-major dependencies"
+    },
+    {
+      "description": "Merge non-major devDependency updates once CI passes.",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "Expo SDK packages are aligned by hand with `expo install --fix`.",
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/*",
+        "react-native",
+        "react-native-*",
+        "react",
+        "react-dom"
+      ],
+      "enabled": false
+    }
+  ]
+}

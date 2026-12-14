@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Build and tool output
+.turbo/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment
+.env*
+!.env.example
+
+# Expo and native projects
+.expo/
+.expo-shared/
+web-build/
+apps/mobile/android/
+apps/mobile/ios/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Supabase
+supabase/.branches/
+supabase/.temp/
+
+# Tests
+test-results/
+playwright-report/
+blob-report/
+
+# Logs
+*.log
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+
+# Local agent harness cache
+.atl/

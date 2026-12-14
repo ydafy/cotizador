@@ -1,0 +1,28 @@
+{
+  "title": "Paleta de marca",
+  "brief": "Paleta y tipografía de marca propia para un cotizador de plantas de concreto premezclado en México, inspirada en las pirámides de Egipto como pilar de la ingeniería civil: caliza de Tura (el cemento se hace de caliza), azul egipcio (el primer pigmento sintético: arena, cobre y cal) y las slab serif llamadas históricamente \"egipcias\". Los vendedores la usan a pleno sol (alto contraste), los colores de estado (verde, naranja, rojo) nunca se confunden con la marca, una empresa fijará después un color de acento, y hay modo claro y oscuro. Cada artboard muestra la pantalla de cotización del vendedor en claro y oscuro, con la negociación dentro de rango y con autorización del dueño, y un riel con cada rol semántico, su hex y su contraste WCAG.",
+  "feature": "odd/tasks/setup.md",
+  "artboards": [
+    {
+      "file": "01-caliza-azul-egipcio.html",
+      "title": "Caliza y azul egipcio",
+      "tradeoff": "Lo más legible al sol y el acento más lejano de los estados (ningún estado es azul); a cambio, se siente más institucional que de obra y el oro casi no se ve.",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "file": "02-arenisca-electro.html",
+      "title": "Arenisca y electro",
+      "tradeoff": "La más cálida, con más carácter y pensada para modo oscuro; a cambio, el dorado queda cerca del naranja de aviso (el aviso se corre a rojo anaranjado y lleva ícono) y en claro el relleno dorado necesita borde bronce.",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "file": "03-obra-actual.html",
+      "title": "Obra (actual)",
+      "tradeoff": "Se reconoce como obra, pero el amarillo se confunde con el aviso, 14 de 50 pares de contraste fallan (enlaces, leyendas, bordes, total en oscuro) y no es una marca propia.",
+      "width": 1200,
+      "height": 900
+    }
+  ]
+}

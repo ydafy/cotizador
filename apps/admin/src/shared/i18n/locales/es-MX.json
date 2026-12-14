@@ -1,0 +1,20 @@
+{
+  "app": {
+    "name": "Cotizador · Panel"
+  },
+  "env": {
+    "label": "Entorno",
+    "local": "Local",
+    "staging": "Pruebas",
+    "production": "Producción"
+  },
+  "home": {
+    "title": "Inicio",
+    "placeholder": "Estamos preparando el panel. Pronto vas a poder administrar tu planta desde aquí."
+  },
+  "configError": {
+    "title": "Falta configurar el panel",
+    "message": "Esta versión del panel no tiene la configuración que necesita para arrancar. Revisa las variables de entorno del despliegue.",
+    "variables": "Por revisar: {{variables}}"
+  }
+}

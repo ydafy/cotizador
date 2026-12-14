@@ -1,0 +1,18 @@
+# Squawk lints supabase/migrations/ (`bun run db:lint:migrations`). Rules not
+# excluded here stay blocking; exclude a rule only with its reason.
+# Rules: https://squawkhq.com/docs/rules
+
+# The local stack (supabase/config.jsonc) and the hosted projects run Postgres 17.
+pg_version = "17.0"
+# The Supabase CLI applies each migration file inside one transaction.
+assume_in_transaction = true
+
+excluded_rules = [
+  # Lock duration. The pilot runs one company whose tables hold thousands of rows,
+  # so a statement holds its lock for milliseconds. Squawk has no warning level, so
+  # these rules are excluded rather than reported. Revisit when a table grows to
+  # millions of rows.
+  "require-lock-timeout",
+  "require-statement-timeout",
+  "require-timeout-settings",
+]

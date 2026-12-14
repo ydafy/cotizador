@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<title>02 · Escalonada — Lenguaje de forma</title>
+<style>
+:root{
+  --background:#171614;--surface:#23221E;--surfaceMuted:#2E2C27;--divider:#3A3832;--border:#7D776B;
+  --textPrimary:#F2EEE3;--textSecondary:#CFC8B8;--textMuted:#A8A190;
+  --accent:#7B9BFF;--accentPressed:#A3B9FF;--onAccent:#0A1433;--accentText:#9DB3FF;--accentBorder:#7B9BFF;--focus:#9DB3FF;
+  --header:#102A7A;--onHeader:#FFFFFF;--inverse:#EAE4D3;--onInverse:#2A2926;--onInverseMuted:#5A554B;--onInverseEmphasis:#2A2926;
+  --success:#6CCB86;--warning:#F0A050;--danger:#FF8A80;--onStatus:#171614;--detail:#D9B64C;
+  /* Royal cubit: digit 4 px, palm 16 px (4 digits). Tier insets step by 2 digits. */
+  --d1:4px;--d2:8px;--d3:12px;--palm:16px;--palm15:24px;--palm2:32px;
+  --sans:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --slab:"Roboto Slab","Rockwell","Zilla Slab","Georgia",serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1200px;height:900px;overflow:hidden;background:var(--background);color:var(--textPrimary);font:15px/1.4 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.num{font-family:var(--slab);font-variant-numeric:tabular-nums lining-nums}
+
+/* Stepped shoulders: two 4 px steps on the top corners; the base stands square on the ground. */
+.st{--s:4px;clip-path:polygon(calc(var(--s) * 2) 0,calc(100% - var(--s) * 2) 0,calc(100% - var(--s) * 2) var(--s),calc(100% - var(--s)) var(--s),calc(100% - var(--s)) calc(var(--s) * 2),100% calc(var(--s) * 2),100% 100%,0 100%,0 calc(var(--s) * 2),var(--s) calc(var(--s) * 2),var(--s) var(--s),calc(var(--s) * 2) var(--s))}
+.st:focus-visible{outline:2px solid var(--onAccent);outline-offset:-6px}
+
+.top{height:62px;padding:8px 24px 0}
+.top .row{display:flex;align-items:baseline;gap:12px}
+.eyebrow{font-size:12px;color:var(--textSecondary);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.top h1{font:700 22px/1.15 var(--slab)}
+.story{font-size:13px;color:var(--textSecondary);margin-top:2px}
+.stage{display:flex;gap:16px;padding:0 16px;height:826px}
+.phone-wrap{margin:0;width:390px;flex:none;display:flex;flex-direction:column;gap:4px}
+.phone-wrap figcaption{font-size:13px;font-weight:600;color:var(--textSecondary);padding-left:4px;height:18px}
+.phone{width:390px;height:802px;border-radius:28px;overflow:hidden;border:2px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.app{height:100%;display:flex;flex-direction:column;background:var(--background)}
+
+.appbar{flex:none;height:60px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--header);color:var(--onHeader)}
+.mark{width:28px;height:24px;flex:none}
+.ab-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.brand{font:700 13px/1 var(--slab);letter-spacing:.05em}
+.cust{font-size:17px;font-weight:700;line-height:1.1}
+.who{margin-left:auto;font-size:14px;font-weight:600;padding:4px 10px;border:1.5px solid var(--onHeader)}
+
+.scroll{position:relative;flex:1;overflow:auto;padding:0 0 0;display:flex;flex-direction:column;gap:4px}
+.meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px 4px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--warning);border:1.5px solid var(--warning);padding:2px 9px}
+.cap{font-size:13px;color:var(--textMuted);display:block}
+/* Tiers: each section is one course; lower courses are wider, so the screen reads as a pyramid. */
+.tier{margin:0 var(--in,0);background:var(--surface);padding:12px;display:flex;flex-direction:column;gap:8px;border-top:3px solid var(--divider)}
+.tier.alt{background:var(--surfaceMuted);border-top-color:var(--border)}
+.t-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.t-h h3{font:700 13px/1.2 var(--sans);text-transform:uppercase;letter-spacing:.1em;color:var(--textSecondary)}
+.field{display:flex;flex-direction:column;gap:3px}
+.lbl{font-size:14px;font-weight:600;color:var(--textSecondary);display:block}
+.input{height:44px;width:100%;border:1.5px solid var(--border);border-bottom-width:3px;border-radius:0;background:var(--background);color:var(--textPrimary);font:16px var(--sans);padding:0 12px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end}
+.chip{min-height:52px;border:1.5px solid var(--border);background:transparent;color:var(--textPrimary);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;font-family:var(--sans)}
+/* The chosen chip climbs one step: filled, with stepped shoulders. */
+.chip[aria-checked="true"]{border:0;background:var(--accent);color:var(--onAccent);min-height:60px;padding-top:6px}
+.chip-n{font-weight:700;font-size:15px}
+.chip-p{font-size:13px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.step{width:48px;height:48px;border:1.5px solid var(--border);background:var(--background);color:var(--textPrimary);font:600 24px/1 var(--sans);cursor:pointer;border-radius:0}
+.step:disabled{border-style:dashed;color:var(--textMuted);cursor:not-allowed}
+.center{text-align:center}
+.big{display:block;font-size:34px;font-weight:700;line-height:1.05}
+.link{background:none;border:0;padding:6px 0;min-height:32px;color:var(--accentText);font:700 14px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.trow{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1.5px solid var(--divider);padding-top:8px}
+.switch{width:56px;height:32px;border:0;background:var(--accent);position:relative;cursor:pointer;flex:none;padding:0}
+.switch .thumb{position:absolute;top:8px;right:6px;width:18px;height:18px;background:var(--onAccent)}
+.switch .thumb::before{content:"";position:absolute;left:3px;right:3px;top:-4px;height:4px;background:var(--onAccent)}
+.switch[aria-checked="false"]{background:var(--background);box-shadow:inset 0 0 0 1.5px var(--border)}
+.switch[aria-checked="false"] .thumb,.switch[aria-checked="false"] .thumb::before{background:var(--textSecondary)}
+.switch[aria-checked="false"] .thumb{right:auto;left:6px}
+.switch:focus-visible{outline-offset:2px}
+.km{font-size:18px;font-weight:700}
+
+/* Negotiation pyramid: one course per $10 step, list price at the apex, margin floor on the ground. */
+.pyr{position:relative;height:208px}
+.pc{position:absolute;height:9px}
+.pc.room{background:var(--border)}
+.pc.given{box-shadow:inset 0 0 0 1.5px var(--border)}
+.pc.here{background:var(--accent)}
+.pc.pit{box-shadow:inset 0 0 0 1.5px var(--danger)}
+.pc.pit.here{background:var(--danger)}
+.pg{position:absolute;left:0;right:0;height:3px;background:var(--textPrimary)}
+.pl{position:absolute;font-size:13px;line-height:16px;color:var(--textSecondary);white-space:nowrap;transform:translateY(-4px)}
+.pl b{color:var(--textPrimary)}
+.pl.you{color:var(--accentText);font-weight:700}
+.pl.you.bad{color:var(--danger)}
+.ld{position:absolute;border-top:1.5px dotted var(--border)}
+.status{display:flex;align-items:flex-start;gap:7px;font-size:14px;font-weight:700;color:var(--success)}
+.ico{width:20px;height:20px;flex:none}
+.ico.sm{width:14px;height:14px}
+.alert{border-top:3px solid var(--danger);background:var(--background);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.alert-title{font-weight:700;font-size:15px;display:flex;gap:7px;align-items:flex-start}
+.danger-text{color:var(--danger)}
+
+.s-l{display:block;font-size:15px}
+.s-d{display:block;font-size:13px;color:var(--textMuted)}
+.s-v{font-weight:700;font-size:15px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1.5px solid var(--divider);padding-top:7px}
+/* Foundation slab: the total is the widest course, limestone on dark, standing on the ground line. */
+.slab{position:relative;background:var(--inverse);color:var(--onInverse);padding:16px 16px 12px;display:flex;flex-direction:column;gap:2px;--s:6px}
+.slab .row{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.slab-l{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--onInverseMuted)}
+.slab-v{font-size:34px;font-weight:700;line-height:1;color:var(--onInverseEmphasis)}
+.slab-d{font-size:13px;color:var(--onInverseMuted)}
+.ground{flex:none;height:4px;background:var(--textPrimary)}
+.actions{flex:none;display:flex;gap:8px;align-items:flex-end;padding:10px 12px 14px;background:var(--surface)}
+.btn{min-height:48px;border:0;font:700 16px var(--sans);padding:0 16px;cursor:pointer;color:var(--textPrimary);border-radius:0}
+.btn.primary{flex:1;min-height:52px;padding-top:6px;background:var(--accent);color:var(--onAccent)}
+.btn.secondary{background:transparent;border:2px solid var(--border)}
+
+/* Side panel */
+.kit{flex:1;min-width:0;background:var(--surface);border:1.5px solid var(--divider);overflow:auto;padding:14px 16px;font-size:13px}
+.kit h2{font:700 17px/1.2 var(--slab)}
+.kit-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.lead{color:var(--textSecondary);margin-top:2px;max-width:500px}
+.verdict{flex:none;font-weight:700;color:var(--success);border:1.5px solid var(--success);padding:4px 8px}
+.verdict.fail{color:var(--danger);border-color:var(--danger)}
+.cubit{margin-top:10px;display:flex;align-items:center;gap:12px;color:var(--textSecondary)}
+.cubit b{color:var(--textPrimary)}
+.ruler{display:flex;align-items:flex-end;flex:none}
+.ruler i{display:block;width:16px;border-top:1.5px solid var(--textSecondary);margin-right:0}
+.ruler i:nth-child(1){height:4px}.ruler i:nth-child(2){height:8px}.ruler i:nth-child(3){height:12px}.ruler i:nth-child(4){height:16px}
+.ruler i{background:var(--surfaceMuted);border-left:1.5px solid var(--textSecondary)}
+.tiles{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;border-top:3px solid var(--border)}
+.tile{padding:10px 12px 12px 0;border-bottom:1.5px solid var(--divider);display:flex;flex-direction:column;gap:7px;min-width:0}
+.tile:nth-child(even){padding:10px 0 12px 12px;border-left:1.5px solid var(--divider)}
+.tile h3{font:700 14px/1.2 var(--slab)}
+.tile .t-h h3{font:700 13px/1.2 var(--sans)}
+.spec{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.src,.rn{color:var(--textSecondary)}
+.src b{color:var(--textPrimary)}
+.cost{font-weight:700;color:var(--textPrimary)}
+.kit h2.sec{margin-top:16px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;vertical-align:top;padding:5px 4px;border-bottom:1.5px solid var(--divider);font-weight:400}
+thead th{font-weight:700;color:var(--textSecondary)}
+td.k{font-weight:700;white-space:nowrap}
+.rec{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rec p{border-top:3px solid var(--textPrimary);padding-top:6px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--textPrimary)}
+.pass{color:var(--success);font-weight:700}
+.fail{color:var(--danger);font-weight:700}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="row"><h1>Escalonada</h1><p class="eyebrow">Lenguaje de forma · 02 · modo oscuro primero</p></div>
+    <p class="story">Una sola idea, el escalón: cada sección es una hilada más ancha que la anterior, la negociación es una pirámide de un escalón por cada $10 y el total es la base.</p>
+  </div>
+</header>
+<main class="stage">
+  <figure class="phone-wrap">
+    <figcaption>Modo oscuro · Dentro de rango</figcaption>
+    <div class="phone">
+      <div class="app">
+        <header class="appbar">
+          <svg class="mark" viewBox="0 0 28 24" aria-hidden="true"><path d="M14 2L27 22H1z" fill="var(--onHeader)"/><path d="M14 2l4.6 7.1H9.4z" fill="var(--detail)"/></svg>
+          <div class="ab-t"><span class="brand">Cotizador</span><span class="cust">Constructora Robles</span></div>
+          <span class="who">Vendedor</span>
+        </header>
+        <div class="scroll" tabindex="0" aria-label="Contenido de la cotización">
+          <div class="meta"><span class="pill"><svg class="ico sm" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l9 16.5H1z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.8" r="1.1" fill="currentColor"/></svg>Datos de ejemplo</span><span class="cap">Precios con IVA · 11 dic 2026</span></div>
+          <section class="tier" style="--in:28px" aria-labelledby="h-cli">
+            <div class="t-h"><h3 id="h-cli">Cliente y obra</h3></div>
+            <label class="field"><span class="lbl">Cliente</span><input class="input" type="text" value="Constructora Robles"></label>
+            <label class="field"><span class="lbl">Ubicación de la obra</span><input class="input" type="text" value="Av. Patria 1450, Zapopan"></label>
+          </section>
+          <section class="tier alt" style="--in:20px" aria-labelledby="h-dis">
+            <div class="t-h"><h3 id="h-dis">Diseño de concreto</h3></div>
+            <div class="chips" role="radiogroup" aria-labelledby="h-dis">
+              <button type="button" class="chip" role="radio" aria-checked="false"><span class="chip-n">f’c 200</span><span class="chip-p num">$2,450/m³</span></button>
+              <button type="button" class="chip st" role="radio" aria-checked="true"><span class="chip-n">f’c 250</span><span class="chip-p num">$2,620/m³</span></button>
+              <button type="button" class="chip" role="radio" aria-checked="false"><span class="chip-n">f’c 300</span><span class="chip-p num">$2,810/m³</span></button>
+            </div>
+          </section>
+          <section class="tier" style="--in:12px" aria-labelledby="h-m3">
+            <div class="t-h"><h3 id="h-m3">Metros cúbicos</h3><button type="button" class="link">Calcular losa</button></div>
+            <div class="stepper"><button type="button" class="step" aria-label="Quitar medio metro">−</button><div class="center"><span class="big num">14.0</span><span class="cap">m³ · 2 ollas de 7 m³</span></div><button type="button" class="step" aria-label="Agregar medio metro">+</button></div>
+            <div class="trow"><div><span class="lbl">Bombeo</span><span class="cap">$180.00/m³ · mínimo $2,500.00</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Bombeo"><span class="thumb"></span></button></div>
+            <div class="trow"><div><span class="lbl">Distancia a la obra</span><span class="cap">15 km incluidos</span></div><span class="km num">22 km</span></div>
+          </section>
+          <section class="tier alt" style="--in:4px" aria-labelledby="h-neg">
+            <div class="t-h"><h3 id="h-neg">Negociación</h3><span class="cap">Pedido de 14 m³</span></div>
+            <div class="stepper"><button type="button" class="step" aria-label="Bajar $10 por m³">−</button><div class="center"><span class="big num">$2,620</span><span class="cap">por m³ · precio de lista</span></div><button type="button" class="step" aria-label="Subir $10 por m³" disabled>+</button></div>
+            <div class="pyr" data-price="2620" role="img" aria-label="Pirámide de 14 hiladas, una por cada $10: de $2,620.00 de lista en la punta a $2,490.00 de mínimo en el suelo. Tu precio está en la punta."></div>
+            <p class="status" role="status"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M5.5 10.5l3 3 6-7" fill="none" stroke="var(--surfaceMuted)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Dentro de tu rango: te quedan 13 escalones de $10 antes del mínimo.</span></p>
+          </section>
+          <section class="tier" aria-labelledby="h-res">
+            <div class="t-h"><h3 id="h-res">Resumen</h3></div>
+            <div class="srow"><div><span class="s-l">Concreto f’c 250</span><span class="s-d">14 m³ × $2,620.00</span></div><span class="s-v num">$36,680.00</span></div>
+            <div class="srow"><div><span class="s-l">Bombeo</span><span class="s-d">14 m³ × $180.00</span></div><span class="s-v num">$2,520.00</span></div>
+            <div class="srow"><div><span class="s-l">Flete adicional</span><span class="s-d">7 km × 2 viajes</span></div><span class="s-v num">$840.00</span></div>
+          </section>
+          <section class="slab st" aria-label="Total">
+            <div class="row"><span class="slab-l">Total</span><span class="slab-v num">$40,040.00</span></div>
+            <span class="slab-d">IVA incluido · Subtotal $34,517.24 + IVA $5,522.76</span>
+          </section>
+          <div class="ground" aria-hidden="true"></div>
+        </div>
+        <div class="actions"><button type="button" class="btn primary st">Enviar por WhatsApp</button><button type="button" class="btn secondary">Copiar</button></div>
+      </div>
+    </div>
+  </figure>
+
+  <aside class="kit" tabindex="0" aria-labelledby="kit-h">
+    <div class="kit-head">
+      <div>
+        <h2 id="kit-h">Lenguaje de forma</h2>
+        <p class="lead">Una idea: el escalón de Djoser. Todo es rectángulo; sólo lo elegido o lo principal sube un escalón. Se arma con cajas apiladas.</p>
+      </div>
+      <p class="verdict" id="verdict">Contraste AA</p>
+    </div>
+    <div class="cubit"><span class="ruler" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>Codo real:</b> dígito 4 px, palmo 16 px. El escalón mide 1 dígito; cada hilada entra 2 dígitos (28 · 20 · 12 · 4 · 0).</span></div>
+    <div class="tiles">
+      <section class="tile" aria-labelledby="t-btn">
+        <h3 id="t-btn">Botones</h3>
+        <div class="spec"><button type="button" class="btn primary st" style="flex:none">Enviar por WhatsApp</button><button type="button" class="btn secondary">Copiar</button></div>
+        <p class="src"><b>Fuente:</b> el principal sube dos escalones; el secundario es un bloque plano.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Hombros = 3 Views apiladas con relleno.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-card">
+        <h3 id="t-card">Hilada (en vez de tarjeta)</h3>
+        <div style="width:100%;display:flex;flex-direction:column;gap:4px"><div class="tier alt" style="--in:24px;padding:8px 10px"><div class="t-h"><h3>Diseño de concreto</h3></div></div><div class="tier" style="--in:8px;padding:8px 10px"><div class="t-h"><h3>Metros cúbicos</h3></div></div></div>
+        <p class="src"><b>Fuente:</b> las terrazas de Djoser: la sección de abajo es más ancha.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> <code>marginHorizontal</code> por token.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-chip">
+        <h3 id="t-chip">Chip de diseño</h3>
+        <div class="spec"><button type="button" class="chip" role="radio" aria-checked="false" style="width:96px"><span class="chip-n">f’c 200</span><span class="chip-p num">$2,450/m³</span></button><button type="button" class="chip st" role="radio" aria-checked="true" style="width:96px"><span class="chip-n">f’c 250</span><span class="chip-p num">$2,620/m³</span></button></div>
+        <p class="src"><b>Fuente:</b> el elegido sube un escalón sobre los demás.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Views apiladas; sin elegir, borde recto.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-in">
+        <h3 id="t-in">Campo de texto</h3>
+        <label class="field" style="width:100%"><span class="lbl">Ubicación de la obra</span><input class="input" type="text" value="Av. Patria 1450, Zapopan"></label>
+        <p class="src"><b>Fuente:</b> la huella del escalón: borde inferior de 3 px.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> <code>borderBottomWidth: 3</code>.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-sw">
+        <h3 id="t-sw">Interruptor</h3>
+        <div class="spec" style="align-items:center"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Bombeo, activado"><span class="thumb"></span></button><span>Activado</span><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Bombeo, desactivado"><span class="thumb"></span></button><span>Desactivado</span></div>
+        <p class="src"><b>Fuente:</b> un bloque con su escalón en la ranura.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Views y <code>Animated</code>.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-tot">
+        <h3 id="t-tot">Total en la base</h3>
+        <div style="width:100%"><div class="slab st"><div class="row"><span class="slab-l">Total</span><span class="slab-v num" style="font-size:28px">$40,040.00</span></div></div><div class="ground"></div></div>
+        <p class="src"><b>Fuente:</b> la hilada más ancha, en caliza clara, sobre la línea de suelo.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Una View con hombros apilados.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-n1">
+        <h3 id="t-n1">Negociación · dentro de rango</h3>
+        <div class="pyr" data-price="2620" role="img" aria-label="Tu precio, $2,620.00, está en la punta de la pirámide."></div>
+        <p class="src"><b>Fuente:</b> un escalón por cada toque de $10; el suelo es el mínimo.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Un <code>map</code> de 18 Views.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-n2">
+        <h3 id="t-n2">Negociación · debajo del mínimo</h3>
+        <div class="pyr" data-price="2450" role="img" aria-label="Tu precio, $2,450.00, está 4 escalones debajo del suelo de $2,490.00."></div>
+        <div class="alert" role="status"><p class="alert-title"><svg class="ico danger-text" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l9 16.5H1z" fill="currentColor"/><path d="M10 7.5v5" stroke="var(--background)" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="15.4" r="1.3" fill="var(--background)"/></svg>Necesita autorización del dueño.</p><span class="cap">Para 14 m³ puedes cerrar solo hasta $2,490.00 por m³.</span></div>
+      </section>
+    </div>
+
+    <h2 class="sec">Costo en React Native</h2>
+    <table>
+      <thead><tr><th scope="col">Forma</th><th scope="col">Cómo se construye</th><th scope="col">Costo</th><th scope="col">Uso</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Hiladas de pantalla</th><td><code>marginHorizontal</code> por token</td><td class="k">Bajo</td><td>Todas las pantallas</td></tr>
+        <tr><th scope="row">Hombros rellenos</th><td>2–3 Views apiladas, sin SVG</td><td class="k">Bajo</td><td>Botón principal, chip elegido, total</td></tr>
+        <tr><th scope="row">Hombros con contorno</th><td><code>Path</code> de react-native-svg con <code>onLayout</code></td><td class="k">Medio</td><td>No usar: el secundario va recto</td></tr>
+        <tr><th scope="row">Pirámide de negociación</th><td><code>map</code> de Views</td><td class="k">Bajo</td><td>Una vez: negociación</td></tr>
+      </tbody>
+    </table>
+    <div class="rec">
+      <p><b>Usar en todo:</b> hiladas y el escalón como señal de “elegido”. Todo sale de Views: es la más barata de las tres.</p>
+      <p><b>Usar una vez:</b> la pirámide de negociación. La silueta de la pantalla sólo se lee con el scroll arriba.</p>
+    </div>
+
+    <h2 class="sec">Contraste WCAG 2.2 AA · modo oscuro</h2>
+    <table id="pairs"></table>
+  </aside>
+</main>
+<script type="application/json" id="pairs-data">[
+["textPrimary","background",4.5,"texto"],["textPrimary","surface",4.5,"texto"],["textPrimary","surfaceMuted",4.5,"texto"],
+["textSecondary","surface",4.5,"texto"],["textSecondary","surfaceMuted",4.5,"texto"],["textSecondary","background",4.5,"texto"],
+["textMuted","surface",4.5,"texto"],["textMuted","surfaceMuted",4.5,"texto"],["textMuted","background",4.5,"texto"],
+["accentText","surface",4.5,"texto"],["accentText","surfaceMuted",4.5,"texto"],["onAccent","accent",4.5,"texto"],
+["onAccent","accentPressed",4.5,"texto"],["onHeader","header",4.5,"texto"],["onInverse","inverse",4.5,"texto"],
+["onInverseMuted","inverse",4.5,"texto"],["onInverseEmphasis","inverse",4.5,"texto"],["success","surfaceMuted",4.5,"texto"],
+["success","surface",4.5,"texto"],["warning","background",4.5,"texto"],["danger","surface",4.5,"texto"],
+["danger","background",4.5,"texto"],["border","surface",3,"borde de control"],["border","surfaceMuted",3,"hilada con espacio"],
+["border","background",3,"borde de control"],["accent","surfaceMuted",3,"hilada actual"],["danger","surfaceMuted",3,"excavación"],
+["textPrimary","surfaceMuted",3,"línea de suelo"],["focus","surface",3,"foco"],["focus","background",3,"foco"],
+["detail","header",3,"piramidión del logo"]
+]</script>
+<script>
+(function () {
+  'use strict';
+  var css = getComputedStyle(document.documentElement);
+  function tok(n) { return css.getPropertyValue('--' + n).trim(); }
+  function lum(h) {
+    var c = [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }).map(function (v) {
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function ratio(a, b) {
+    var x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  function money(n) { return '$' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  // Draw one negotiation pyramid: a course per $10 from list (apex) to floor (ground), and an inverted pit below.
+  var LIST = 2620, FLOOR = 2490, STEP = 10, BASE = 36, H = 9, G = 2;
+  function pyramid(host) {
+    var cur = Number(host.getAttribute('data-price'));
+    // Width adapts to the host; the right column keeps 130 px for labels.
+    var W = Math.min(248, Math.floor(host.clientWidth - 130)), INC = (W - BASE) / 13;
+    var out = [], labels = [];
+    var colX = W + 14;
+    function label(y, x2, html, cls) {
+      out.push('<span class="ld" style="left:' + (x2 + 4) + 'px;width:' + (colX - x2 - 8) + 'px;top:' + (y + 4) + 'px"></span>');
+      labels.push('<span class="pl ' + (cls || '') + '" style="left:' + colX + 'px;top:' + y + 'px">' + html + '</span>');
+    }
+    for (var i = 0; i <= 13; i++) {
+      var p = LIST - i * STEP, w = BASE + i * INC, x = (W - w) / 2, y = i * (H + G);
+      var cls = p === cur ? 'here' : (p > cur ? 'given' : 'room');
+      out.push('<span class="pc ' + cls + '" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px"></span>');
+      if (i === 0) label(y, x + w, cur === p ? 'Tú: <span class="num">' + money(p) + '</span>' : 'Lista <b class="num">' + money(p) + '</b>', cur === p ? 'you' : '');
+      if (i === 13) label(y, x + w, 'Mínimo <b class="num">' + money(p) + '</b>');
+      if (p === cur && i > 0 && i < 13) label(y, x + w, 'Tú: <span class="num">' + money(p) + '</span>', 'you');
+    }
+    var gy = 14 * (H + G) + 1;
+    out.push('<span class="pg" style="top:' + gy + 'px"></span>');
+    for (var j = 1; j <= 4; j++) {
+      var q = FLOOR - j * STEP, wj = W - (j - 1) * INC, xj = (W - wj) / 2, yj = gy + 5 + (j - 1) * (H + G);
+      out.push('<span class="pc pit' + (q === cur ? ' here' : '') + '" style="left:' + xj + 'px;top:' + yj + 'px;width:' + wj + 'px"></span>');
+      if (q === cur) label(yj, xj + wj, 'Tú: <span class="num">' + money(q) + '</span>', 'you bad');
+      else if (j === 2 && cur >= FLOOR) label(yj, xj + wj, 'Autorización');
+    }
+    host.innerHTML = '<span aria-hidden="true">' + out.join('') + labels.join('') + '</span>';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.pyr'), pyramid);
+
+  var pairs = JSON.parse(document.getElementById('pairs-data').textContent);
+  var fails = 0;
+  var rows = pairs.map(function (p) {
+    var r = ratio(tok(p[0]), tok(p[1]));
+    var ok = r >= p[2];
+    if (!ok) fails++;
+    return '<tr><th scope="row"><code>' + p[0] + '</code> sobre <code>' + p[1] + '</code></th><td>' + p[3] + '</td><td>' + p[2] + ':1</td><td class="' + (ok ? 'pass' : 'fail') + '">' + r.toFixed(2) + (ok ? ' ✓' : ' ✕ falla') + '</td></tr>';
+  }).join('');
+  document.getElementById('pairs').innerHTML = '<thead><tr><th scope="col">Par</th><th scope="col">Uso</th><th scope="col">Mín.</th><th scope="col">Razón</th></tr></thead><tbody>' + rows + '</tbody>';
+  var v = document.getElementById('verdict');
+  v.textContent = fails === 0 ? 'Contraste AA: los ' + pairs.length + ' pares pasan' : 'Contraste AA: ' + fails + ' de ' + pairs.length + ' pares fallan';
+  if (fails) v.className = 'verdict fail';
+  // Open the phone scrolled so the negotiation pyramid and the foundation slab are in view.
+  var sc = document.querySelector('.phone .scroll');
+  var n = document.getElementById('h-neg').closest('.tier');
+  sc.scrollTop = Math.max(0, n.offsetTop - 8);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+# EAS Workflows (odd/tasks/setup.md, S9). Manual release: builds the
+# `production` profile for both platforms and submits each build it made to the
+# stores. Android goes to the internal testing track (eas.json `submit`); iOS
+# goes to App Store Connect for TestFlight. Neither step publishes to the public
+# stores. Run it from the Expo dashboard, or from apps/mobile with
+# `bunx eas-cli workflow:run .eas/workflows/release-production.yml --ref main`
+# (without --ref, EAS uploads the local folder instead of main).
+# https://docs.expo.dev/eas/workflows/syntax/
+name: Release production
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build_android:
+    name: Build Android production
+    type: build
+    params:
+      platform: android
+      profile: production
+
+  build_ios:
+    name: Build iOS production
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  submit_android:
+    name: Submit Android to internal testing
+    type: submit
+    needs: [build_android]
+    params:
+      build_id: ${{ needs.build_android.outputs.build_id }}
+      profile: production
+
+  submit_ios:
+    name: Submit iOS to TestFlight
+    type: submit
+    needs: [build_ios]
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      profile: production
