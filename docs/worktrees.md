@@ -38,6 +38,8 @@ It refuses, and changes nothing, when:
 - the target is the main checkout, a folder outside `cotizador-worktrees/`, or a folder that is not a worktree of this repository;
 - it does not run from the main checkout, or gets an unknown option.
 
-On Windows, `git worktree remove` can drop the registration and leave part of the folder behind when a terminal, editor or agent session holds a file in it. The command then deletes the rest itself. If the folder is still locked, close what holds it and run the same command again: it recognizes the leftover folder (its `.git` file points to a registration that no longer exists), warns that git can no longer check it for uncommitted work, and deletes it.
+It runs `git worktree remove` without `--force`, so git checks again for uncommitted work. If a file changed after the command's own check, git refuses, and the command reports the failure and keeps the worktree.
+
+On Windows, `git worktree remove` can drop the registration and leave part of the folder behind when a terminal, editor or agent session holds a file in it. When git already dropped the registration, the command deletes the rest itself. If the folder is still locked, close what holds it and run the same command again: it recognizes the leftover folder (its `.git` file points to a registration that no longer exists), warns that git can no longer check it for uncommitted work, and deletes it.
 
 Run `bun run worktree:clean --help` for the usage.

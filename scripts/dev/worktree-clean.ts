@@ -11,7 +11,7 @@
 // folder outside <main checkout>-worktrees/. A folder that Windows could not
 // delete after git already dropped its registration is deleted with a warning.
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { join, posix, resolve } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 
 export const USAGE = 'usage: bun run worktree:clean <name> [--yes]';
 
@@ -113,11 +113,20 @@ export function resolveTarget(arg: string, mainRoot: string, cwd: string) {
  * The registration folder a worktree's `.git` file points to, when it lies one
  * level under this repository's `.git/worktrees`; null for any other file.
  */
-export function leftoverAdminDir(gitFile: string, gitCommonDir: string) {
+export function leftoverAdminDir(
+  gitFile: string,
+  gitCommonDir: string,
+  /** The folder that holds the `.git` file: a relative gitdir starts there. */
+  dir: string,
+) {
   const raw = /^gitdir:\s*(.+?)\s*$/m.exec(gitFile)?.[1];
   if (!raw) return null;
+  // win32.isAbsolute also accepts /posix/paths.
+  const absolute = win32.isAbsolute(raw)
+    ? slashes(raw)
+    : `${slashes(dir)}/${slashes(raw)}`;
   // Resolve `..` so a gitdir cannot climb out of .git/worktrees.
-  const gitdir = posix.normalize(slashes(raw));
+  const gitdir = posix.normalize(absolute);
   return samePath(posix.dirname(gitdir), `${slashes(gitCommonDir)}/worktrees`)
     ? gitdir
     : null;
@@ -192,7 +201,7 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
   }
 
   const steps = [
-    ...(input.present ? [`git worktree remove --force ${worktree.path}`] : []),
+    ...(input.present ? [`git worktree remove ${worktree.path}`] : []),
     'git worktree prune',
     ...(branch && input.branchMerged
       ? [`git branch -D ${branch} (merged into origin/main)`]
@@ -204,10 +213,29 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
 // ---------------------------------------------------------------------------
 // Command line: everything below touches git, gh and the disk.
 
+// Variables that tell git which repository or worktree to use. An inherited
+// GIT_DIR would make `git status` in the target read another checkout.
+const REPOSITORY_LOCATION = new Set([
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_COMMON_DIR',
+  'GIT_INDEX_FILE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_IMPLICIT_WORK_TREE',
+  'GIT_PREFIX',
+]);
+const childEnv = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([key]) => !REPOSITORY_LOCATION.has(key.toUpperCase()),
+  ),
+);
+
 function run(cmd: string[], cwd?: string) {
   try {
     const result = Bun.spawnSync(cmd, {
       cwd,
+      env: childEnv,
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
@@ -261,7 +289,11 @@ function isLeftover(dir: string) {
     '--git-common-dir',
   ]);
   if (!common.ok) return false;
-  const admin = leftoverAdminDir(readFileSync(gitFile, 'utf8'), common.out);
+  const admin = leftoverAdminDir(
+    readFileSync(gitFile, 'utf8'),
+    common.out,
+    dir,
+  );
   return admin !== null && !existsSync(admin);
 }
 
@@ -300,8 +332,9 @@ function cleanWorktree(arg: string, apply: boolean): number {
     worktrees,
     leftover: !worktree && present && isLeftover(target),
     present,
+    // Passing values until the checks below read the real ones.
     status: [] as string[] | null,
-    headMerged: false,
+    headMerged: true,
     branchMerged: false,
     openPullRequests: [] as number[] | string,
   };
@@ -353,22 +386,32 @@ function cleanWorktree(arg: string, apply: boolean): number {
 
   if (present) {
     // core.longpaths: node_modules holds paths over 260 characters, which git
-    // on Windows cannot delete without it.
+    // on Windows cannot delete without it. No --force: git checks again for
+    // uncommitted work, which an editor may have saved since the check above.
     const removed = run([
       'git',
       '-c',
       'core.longpaths=true',
       'worktree',
       'remove',
-      '--force',
       worktree.path,
     ]);
-    // A failed remove can drop the registration and leave part of the folder.
-    // The worktree passed every check above, so finish deleting it here.
-    if (!removed.ok && !removeDir(target)) {
-      fail(`failed: git worktree remove: ${removed.err}`);
-      fail(LOCKED_HINT);
-      return 1;
+    if (!removed.ok) {
+      const stillRegistered = parseWorktrees(
+        run(['git', 'worktree', 'list', '--porcelain']).out,
+      ).some((wt) => samePath(wt.path, target));
+      // Git refused before deleting anything: keep the folder.
+      if (stillRegistered) {
+        fail(`failed: git worktree remove: ${removed.err}`);
+        return 1;
+      }
+      // Git dropped the registration and left part of the folder, which it
+      // had already found clean: finish deleting it.
+      if (!removeDir(target)) {
+        fail(`failed: git worktree remove: ${removed.err}`);
+        fail(LOCKED_HINT);
+        return 1;
+      }
     }
   }
   run(['git', 'worktree', 'prune']);

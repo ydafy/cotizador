@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { tmpdir } from 'node:os';
+import { dirname, join, sep } from 'node:path';
 
 import {
   leftoverAdminDir,
@@ -78,11 +80,25 @@ describe('resolveTarget', () => {
     expect(resolveTarget('feature', MAIN, 'C:/anywhere')).toBe(TARGET);
   });
 
-  test('a path resolves against the working directory, with slashes', () => {
+  test('a path resolves against the working directory, with forward slashes', () => {
+    const cwd = join(tmpdir(), 'cotizador');
     expect(
-      resolveTarget('..\\cotizador-worktrees\\feature\\', MAIN, MAIN),
-    ).toBe(TARGET);
+      resolveTarget(
+        `${join('..', 'cotizador-worktrees', 'feature')}${sep}`,
+        MAIN,
+        cwd,
+      ),
+    ).toBe(`${dirname(cwd).replace(/\\/g, '/')}/cotizador-worktrees/feature`);
   });
+
+  test.skipIf(process.platform !== 'win32')(
+    'a Windows path with backslashes resolves to forward slashes',
+    () => {
+      expect(
+        resolveTarget('..\\cotizador-worktrees\\feature\\', MAIN, MAIN),
+      ).toBe(TARGET);
+    },
+  );
 });
 
 describe('leftoverAdminDir', () => {
@@ -90,16 +106,43 @@ describe('leftoverAdminDir', () => {
 
   test('a gitdir one level under .git/worktrees is a registration', () => {
     expect(
-      leftoverAdminDir(`gitdir: ${MAIN}/.git/worktrees/feature\n`, common),
+      leftoverAdminDir(
+        `gitdir: ${MAIN}/.git/worktrees/feature\n`,
+        common,
+        TARGET,
+      ),
     ).toBe(`${MAIN}/.git/worktrees/feature`);
   });
 
-  test('any other gitdir is not, including one that climbs out', () => {
-    expect(leftoverAdminDir('gitdir: C:/elsewhere/.git\n', common)).toBeNull();
+  test('a relative gitdir resolves against the worktree folder', () => {
     expect(
-      leftoverAdminDir(`gitdir: ${MAIN}/.git/worktrees/../modules/x\n`, common),
+      leftoverAdminDir(
+        'gitdir: ../../cotizador/.git/worktrees/feature\n',
+        common,
+        TARGET,
+      ),
+    ).toBe(`${MAIN}/.git/worktrees/feature`);
+    expect(
+      leftoverAdminDir(
+        'gitdir: ../../cotizador/.git/worktrees/../modules/x\n',
+        common,
+        TARGET,
+      ),
     ).toBeNull();
-    expect(leftoverAdminDir('not a git file', common)).toBeNull();
+  });
+
+  test('any other gitdir is not, including one that climbs out', () => {
+    expect(
+      leftoverAdminDir('gitdir: C:/elsewhere/.git\n', common, TARGET),
+    ).toBeNull();
+    expect(
+      leftoverAdminDir(
+        `gitdir: ${MAIN}/.git/worktrees/../modules/x\n`,
+        common,
+        TARGET,
+      ),
+    ).toBeNull();
+    expect(leftoverAdminDir('not a git file', common, TARGET)).toBeNull();
   });
 });
 
@@ -128,7 +171,7 @@ describe('planWorktreeClean', () => {
       blockers: [],
       warnings: [],
       steps: [
-        `git worktree remove --force ${TARGET}`,
+        `git worktree remove ${TARGET}`,
         'git worktree prune',
         'git branch -D feat/x (merged into origin/main)',
       ],
@@ -141,7 +184,7 @@ describe('planWorktreeClean', () => {
     ).toEqual({
       blockers: [],
       warnings: ['branch feat/x is not merged into origin/main: it is kept'],
-      steps: [`git worktree remove --force ${TARGET}`, 'git worktree prune'],
+      steps: [`git worktree remove ${TARGET}`, 'git worktree prune'],
     });
   });
 

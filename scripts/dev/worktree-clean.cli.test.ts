@@ -13,8 +13,9 @@ import { delimiter, join } from 'node:path';
 // Runs the real command against a throwaway repository: a bare origin, a main
 // clone named `repo`, and worktrees under `repo-worktrees`. A stub `gh` first
 // on PATH answers `gh pr list` from FAKE_OPEN_PRS (comma-separated branches
-// with an open pull request) or fails when FAKE_GH_FAILS is set. Nothing
-// outside the temp folder is touched.
+// with an open pull request) or fails when FAKE_GH_FAILS is set. When
+// FAKE_GH_WRITES names a file, it writes that file first, like an editor that
+// saves during the checks. Nothing outside the temp folder is touched.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 // Every test spawns git several times: slow on Windows.
@@ -97,6 +98,8 @@ beforeAll(() => {
   writeFileSync(
     join(bin, 'gh.ts'),
     [
+      "import { writeFileSync } from 'node:fs';",
+      "if (process.env.FAKE_GH_WRITES) writeFileSync(process.env.FAKE_GH_WRITES, 'late edit');",
       'const args = Bun.argv.slice(2);',
       "if (process.env.FAKE_GH_FAILS) { console.error('gh: not logged in'); process.exit(1); }",
       "const head = args[args.indexOf('--head') + 1];",
@@ -143,7 +146,7 @@ describe('worktree:clean', () => {
       expect(clean(['plan'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] would run: git worktree remove --force ${wt}`,
+          `[worktree-clean] would run: git worktree remove ${wt}`,
           '[worktree-clean] would run: git worktree prune',
           '[worktree-clean] would run: git branch -D feat/plan (merged into origin/main)',
           '[worktree-clean] plan only: add --yes to run it',
@@ -165,7 +168,7 @@ describe('worktree:clean', () => {
       expect(clean(['merged', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] run: git worktree remove --force ${wt}`,
+          `[worktree-clean] run: git worktree remove ${wt}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] run: git branch -D feat/merged (merged into origin/main)',
           '[worktree-clean] done',
@@ -205,7 +208,7 @@ describe('worktree:clean', () => {
         exitCode: 0,
         stdout: [
           '[worktree-clean] warning: branch feat/unmerged is not merged into origin/main: it is kept',
-          `[worktree-clean] run: git worktree remove --force ${wt}`,
+          `[worktree-clean] run: git worktree remove ${wt}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
@@ -218,7 +221,95 @@ describe('worktree:clean', () => {
     TIMEOUT_MS,
   );
 
+  test(
+    '--yes removes a clean detached HEAD that is in origin/main',
+    () => {
+      const wt = `${main}-worktrees/detached`;
+      sh(['git', 'fetch', '-q', 'origin'], main);
+      sh(['git', 'worktree', 'add', '-q', '--detach', wt, 'origin/main'], main);
+      expect(clean(['detached', '--yes'])).toEqual({
+        exitCode: 0,
+        stdout: [
+          `[worktree-clean] run: git worktree remove ${wt}`,
+          '[worktree-clean] run: git worktree prune',
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(existsSync(wt)).toBe(false);
+      expect(worktreeList()).not.toContain(wt);
+    },
+    TIMEOUT_MS,
+  );
+
   describe('refuses and changes nothing', () => {
+    test(
+      'a tracked change, even when GIT_DIR and GIT_WORK_TREE point to the main checkout',
+      () => {
+        const wt = worktree('gitdir-env', true);
+        writeFileSync(join(wt, 'gitdir-env.md'), 'edited');
+        expect(
+          clean(['gitdir-env', '--yes'], {
+            GIT_DIR: join(main, '.git'),
+            GIT_WORK_TREE: main,
+          }),
+        ).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: uncommitted changes in ${wt}: gitdir-env.md\n`,
+        });
+        expect(readFileSync(join(wt, 'gitdir-env.md'), 'utf8')).toBe('edited');
+        expectUntouched(wt, 'feat/gitdir-env', []);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'a detached HEAD outside origin/main',
+      () => {
+        const wt = `${main}-worktrees/detached-ahead`;
+        sh(['git', 'fetch', '-q', 'origin'], main);
+        sh(
+          ['git', 'worktree', 'add', '-q', '--detach', wt, 'origin/main'],
+          main,
+        );
+        commit(wt, 'ahead.md');
+        const head = sh(['git', 'rev-parse', '--short=7', 'HEAD'], wt);
+        expect(clean(['detached-ahead', '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: detached HEAD ${head} is not merged into origin/main\n`,
+        });
+        expect(existsSync(wt)).toBe(true);
+        expect(worktreeList()).toContain(wt);
+        expect(readFileSync(join(wt, 'ahead.md'), 'utf8')).toBe('ahead.md');
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'a change made after the status check, when git refuses the removal',
+      () => {
+        const wt = worktree('late', true);
+        const late = join(wt, 'late-edit.md');
+        const result = clean(['late', '--yes'], { FAKE_GH_WRITES: late });
+        expect(result).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree remove ${wt}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/late (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: `[worktree-clean] failed: git worktree remove: fatal: '${wt}' contains modified or untracked files, use --force to delete it\n`,
+        });
+        expect(readFileSync(late, 'utf8')).toBe('late edit');
+        expectUntouched(wt, 'feat/late', ['late.md']);
+      },
+      TIMEOUT_MS,
+    );
+
     test(
       'a tracked change',
       () => {
@@ -387,6 +478,35 @@ describe('worktree:clean', () => {
         exitCode: 0,
         stdout: [
           warning,
+          `[worktree-clean] run: delete the leftover folder ${wt}`,
+          '[worktree-clean] run: git worktree prune',
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(existsSync(wt)).toBe(false);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'deletes a leftover folder whose .git file holds a relative gitdir',
+    () => {
+      const wt = worktree('relative', true);
+      rmSync(join(main, '.git', 'worktrees', 'relative'), {
+        recursive: true,
+        force: true,
+      });
+      // What `git worktree add` writes with worktree.useRelativePaths.
+      writeFileSync(
+        join(wt, '.git'),
+        'gitdir: ../../repo/.git/worktrees/relative\n',
+      );
+      expect(clean(['relative', '--yes'])).toEqual({
+        exitCode: 0,
+        stdout: [
+          `[worktree-clean] warning: ${wt} is left over from a removal that stopped halfway: its registration is gone, so git cannot check it for uncommitted work`,
           `[worktree-clean] run: delete the leftover folder ${wt}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
