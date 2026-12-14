@@ -1,0 +1,50 @@
+name: Bug
+description: Something in the app or the admin does not work as it should.
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security vulnerabilities do not go here.** Tell the maintainer privately (see SECURITY.md). Never paste secrets, customer data, or prices of a company.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, starting from opening the app or the admin.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have happened.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: What happened instead. Add a screenshot if it helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Mobile app (iOS)
+        - Mobile app (Android)
+        - Admin
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version and environment
+      description: Version shown in the app, and staging or production.
+  - type: input
+    id: sentry
+    attributes:
+      label: Sentry issue
+      description: Link to the Sentry issue, if there is one.

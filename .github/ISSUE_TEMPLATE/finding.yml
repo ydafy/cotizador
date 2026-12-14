@@ -1,0 +1,71 @@
+name: Finding
+description: A bug, gap, or follow-up found outside the work in progress.
+title: '[Finding] '
+labels: [finding]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security vulnerabilities do not go here.** Tell the maintainer privately (see SECURITY.md and docs/findings.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: The problem in plain words, as the user or the system sees it.
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: Screen, table, file and line.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Why it matters
+      description: Who is affected and what breaks or could break.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: The check or behavior that proves it is fixed, such as a test that fails today or a command output.
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Critical (wrong prices, data loss, or production broken)
+        - High (wrong behavior users will hit)
+        - Medium (edge case or degraded experience)
+        - Low (cleanup, tooling, docs)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Pricing and tariffs
+        - Quotes and negotiation
+        - Mobile app
+        - Admin
+        - Database
+        - Dependencies and tooling
+        - Docs
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Logs, command output, query results, or steps to reproduce. Never paste secrets or personal data.
+      render: text
+  - type: input
+    id: found-while
+    attributes:
+      label: Found while
+      description: Feature or branch in progress, such as odd/tasks/<feature>.md.
