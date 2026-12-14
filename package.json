@@ -36,6 +36,7 @@
     "test:db": "supabase test db",
     "verify:harnesses": "bun scripts/verify/run-harnesses.ts",
     "review:local": "bun scripts/dev/review-local.ts",
+    "worktree:clean": "bun scripts/dev/worktree-clean.ts",
     "prepare": "husky"
   },
   "lint-staged": {

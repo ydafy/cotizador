@@ -47,6 +47,7 @@ Never ask the maintainer to repeat by hand what these checks prove. Ask for a ma
 | What does production need?                       | [`docs/go-live.md`](docs/go-live.md)                                                                    |
 | Which conventions apply to new code?             | [`docs/conventions.md`](docs/conventions.md)                                                            |
 | What does the weekly routine check?              | [`docs/maintenance.md`](docs/maintenance.md)                                                            |
+| How do I create or remove a parallel worktree?   | [`docs/worktrees.md`](docs/worktrees.md)                                                                |
 
 ## Boundaries
 
