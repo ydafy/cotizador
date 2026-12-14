@@ -27,6 +27,8 @@
     "db:reset": "supabase db reset",
     "db:types": "bun scripts/dev/database-types.ts",
     "db:types:check": "bun scripts/dev/database-types.ts --check",
+    "tokens": "bun run --filter @cotizador/design-tokens tokens",
+    "tokens:check": "bun run --filter @cotizador/design-tokens tokens:check",
     "db:lint:migrations": "squawk \"supabase/migrations/*.sql\"",
     "test:db": "supabase test db",
     "verify:harnesses": "bun scripts/verify/run-harnesses.ts",
