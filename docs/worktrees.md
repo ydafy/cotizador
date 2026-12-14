@@ -36,10 +36,15 @@ It refuses, and changes nothing, when:
 - the branch has an open pull request (`gh pr list`), or `gh` cannot tell;
 - the worktree is on a detached `HEAD` that is not in `origin/main`;
 - the target is the main checkout, a folder outside `cotizador-worktrees/`, or a folder that is not a worktree of this repository;
+- the folder has no registration and the command did not start its removal (see below);
 - it does not run from the main checkout, or gets an unknown option.
 
 It runs `git worktree remove` without `--force`, so git checks again for uncommitted work. If a file changed after the command's own check, git refuses, and the command reports the failure and keeps the worktree.
 
-On Windows, `git worktree remove` can drop the registration and leave part of the folder behind when a terminal, editor or agent session holds a file in it. When git already dropped the registration, the command deletes the rest itself. If the folder is still locked, close what holds it and run the same command again: it recognizes the leftover folder (its `.git` file points to a registration that no longer exists), warns that git can no longer check it for uncommitted work, and deletes it.
+On Windows, `git worktree remove` can drop the registration and leave part of the folder behind when a terminal, editor or agent session holds a file in it. When git already dropped the registration, the command deletes the rest itself. If the folder is still locked, close what holds it and run the same command again: it finishes the removal.
+
+To recognize such a leftover folder, the command writes a marker, `.git/worktree-clean/<name>` in the main checkout, before it runs `git worktree remove`, and deletes the marker once the folder is gone. A folder counts as a leftover only when its marker exists. The leftover may have lost its `.git` file, because git deletes the folder's files before its registration; if the `.git` file is still there, it points to a registration that no longer exists. For a leftover, the command warns that git can no longer check it for uncommitted work, and deletes it.
+
+A folder can also lose its registration in other ways: the main checkout was cloned again, someone deleted `.git/worktrees` by hand, or `git worktree prune` ran while the folder was moved. Then its uncommitted files may be the only copy, so the command refuses the folder. Check its files, copy what you need, then delete the folder by hand and run `git worktree prune`.
 
 Run `bun run worktree:clean --help` for the usage.

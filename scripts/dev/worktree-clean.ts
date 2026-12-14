@@ -8,9 +8,19 @@
 //
 // It refuses uncommitted or untracked work, the branch of an open pull
 // request, a detached HEAD outside origin/main, the main checkout, and a
-// folder outside <main checkout>-worktrees/. A folder that Windows could not
-// delete after git already dropped its registration is deleted with a warning.
-import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
+// folder outside <main checkout>-worktrees/. Before `git worktree remove` it
+// writes a marker under <git common dir>/worktree-clean/; a folder that
+// Windows could not delete after git dropped its registration keeps that
+// marker, and only such a folder is deleted, with a warning. Every other
+// folder without a registration is refused.
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
 
 export const USAGE = 'usage: bun run worktree:clean <name> [--yes]';
@@ -35,7 +45,10 @@ export interface CleanInput {
   mainRoot: string;
   currentRoot: string;
   worktrees: Worktree[];
-  /** The target folder belongs to a worktree whose registration git already dropped. */
+  /**
+   * The target folder is left over from a removal an earlier run started: its
+   * marker exists and git already dropped its registration.
+   */
   leftover: boolean;
   /** The folder exists on disk */
   present: boolean;
@@ -110,6 +123,22 @@ export function resolveTarget(arg: string, mainRoot: string, cwd: string) {
 }
 
 /**
+ * The file that marks a folder whose removal this command started, under
+ * <git common dir>/worktree-clean/; null outside <main>-worktrees. A nested
+ * folder gets one encoded file name, so its marker never marks its parent.
+ */
+export function markerPath(
+  gitCommonDir: string,
+  mainRoot: string,
+  target: string,
+) {
+  const parent = `${slashes(mainRoot)}-worktrees`;
+  if (!isStrictlyInside(target, parent)) return null;
+  const name = slashes(target).slice(parent.length + 1);
+  return `${slashes(gitCommonDir)}/worktree-clean/${encodeURIComponent(name)}`;
+}
+
+/**
  * The registration folder a worktree's `.git` file points to, when it lies one
  * level under this repository's `.git/worktrees`; null for any other file.
  */
@@ -164,6 +193,10 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
       steps: [`delete the leftover folder ${target}`, 'git worktree prune'],
     };
   }
+  if (!worktree && input.present)
+    return refused(
+      `${target} is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune`,
+    );
   if (!worktree)
     return refused(`${target} is not a worktree of this repository`);
 
@@ -279,23 +312,41 @@ function openPullRequests(branch: string): number[] | string {
   }
 }
 
-function isLeftover(dir: string) {
+/**
+ * The registration a folder's `.git` file points to: `missing` when there is
+ * no `.git` file, null when it is not a file pointing into .git/worktrees.
+ */
+function registrationOf(dir: string, gitCommonDir: string) {
   const gitFile = join(dir, '.git');
-  if (!existsSync(gitFile) || statSync(gitFile).isDirectory()) return false;
-  const common = run([
-    'git',
-    'rev-parse',
-    '--path-format=absolute',
-    '--git-common-dir',
-  ]);
-  if (!common.ok) return false;
-  const admin = leftoverAdminDir(
-    readFileSync(gitFile, 'utf8'),
-    common.out,
-    dir,
-  );
-  return admin !== null && !existsSync(admin);
+  if (!existsSync(gitFile)) return 'missing';
+  if (statSync(gitFile).isDirectory()) return null;
+  return leftoverAdminDir(readFileSync(gitFile, 'utf8'), gitCommonDir, dir);
 }
+
+/**
+ * Only a folder whose marker exists is a leftover: git can drop a
+ * registration for other reasons (a re-cloned main checkout, a hand-deleted
+ * .git/worktrees), and then the folder may hold the only copy of its files.
+ * A leftover may have lost its `.git` file; if it still has one, it points to
+ * a registration that is gone.
+ */
+function isLeftover(dir: string, gitCommonDir: string, marker: string | null) {
+  if (marker === null || !existsSync(marker)) return false;
+  const admin = registrationOf(dir, gitCommonDir);
+  return admin === 'missing' || (admin !== null && !existsSync(admin));
+}
+
+function writeMarker(marker: string, target: string) {
+  try {
+    mkdirSync(posix.dirname(marker), { recursive: true });
+    writeFileSync(marker, `${target}\n`);
+    return null;
+  } catch (error) {
+    return String(error);
+  }
+}
+
+const removeMarker = (marker: string) => rmSync(marker, { force: true });
 
 function removeDir(dir: string) {
   try {
@@ -325,12 +376,20 @@ function cleanWorktree(arg: string, apply: boolean): number {
   const target = resolveTarget(arg, mainRoot, process.cwd());
   const worktree = worktrees.find((wt) => samePath(wt.path, target));
   const present = existsSync(target);
+  const common = run([
+    'git',
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-common-dir',
+  ]);
+  // Without the git common dir there is no marker: nothing is a leftover.
+  const marker = common.ok ? markerPath(common.out, mainRoot, target) : null;
   const base = {
     target,
     mainRoot,
     currentRoot,
     worktrees,
-    leftover: !worktree && present && isLeftover(target),
+    leftover: !worktree && present && isLeftover(target, common.out, marker),
     present,
     // Passing values until the checks below read the real ones.
     status: [] as string[] | null,
@@ -379,12 +438,23 @@ function cleanWorktree(arg: string, apply: boolean): number {
       fail(LOCKED_HINT);
       return 1;
     }
+    if (marker) removeMarker(marker);
     run(['git', 'worktree', 'prune']);
     say('done');
     return 0;
   }
 
   if (present) {
+    // Without the marker a removal that stops halfway could not be finished
+    // by a later run: do not start it.
+    const written =
+      marker === null
+        ? `git rev-parse --git-common-dir: ${common.err}`
+        : writeMarker(marker, target);
+    if (marker === null || written !== null) {
+      fail(`failed: could not write the marker of ${target}: ${written}`);
+      return 1;
+    }
     // core.longpaths: node_modules holds paths over 260 characters, which git
     // on Windows cannot delete without it. No --force: git checks again for
     // uncommitted work, which an editor may have saved since the check above.
@@ -398,8 +468,12 @@ function cleanWorktree(arg: string, apply: boolean): number {
     ]);
     if (!removed.ok) {
       const listed = run(['git', 'worktree', 'list', '--porcelain']);
-      // Without the list, git may still register the folder: keep it.
+      // Without the list, git may still register the folder: keep it. Keep
+      // the marker too, unless the .git file shows the registration intact.
       if (!listed.ok) {
+        const admin = registrationOf(target, common.out);
+        if (admin !== null && admin !== 'missing' && existsSync(admin))
+          removeMarker(marker);
         fail(`failed: git worktree remove: ${removed.err}`);
         fail(`failed: git worktree list: ${listed.err}`);
         return 1;
@@ -409,6 +483,7 @@ function cleanWorktree(arg: string, apply: boolean): number {
       );
       // Git refused before deleting anything: keep the folder.
       if (stillRegistered) {
+        removeMarker(marker);
         fail(`failed: git worktree remove: ${removed.err}`);
         return 1;
       }
@@ -420,6 +495,7 @@ function cleanWorktree(arg: string, apply: boolean): number {
         return 1;
       }
     }
+    removeMarker(marker);
   }
   run(['git', 'worktree', 'prune']);
   // `git branch -d` also compares with the branch's upstream, which can lag

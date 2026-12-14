@@ -17,10 +17,16 @@ import { delimiter, join } from 'node:path';
 // FAKE_GH_WRITES names a file, it writes that file first, like an editor that
 // saves during the checks. Tests that put `gitbin` first on PATH get a stub
 // `git` that runs the real one, except `git worktree list` fails while the
-// file named by FAKE_GIT_LIST_FAILS_AFTER exists. Nothing outside the temp
-// folder is touched.
+// file named by FAKE_GIT_LIST_FAILS_AFTER exists, and `git worktree remove`
+// stops halfway when FAKE_GIT_REMOVE_STOPS names a file: it writes there the
+// markers that exist under .git/worktree-clean, drops the registration and the `.git` file, keeps the rest and fails, like
+// git on Windows when a file is locked. Nothing outside the temp folder is touched.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
+const LEFTOVER =
+  'is left over from a removal that stopped halfway: its registration is gone, so git cannot check it for uncommitted work';
+const ONLY_COPY =
+  'is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune';
 // Every test spawns git several times: slow on Windows.
 const TIMEOUT_MS = 30_000;
 
@@ -83,6 +89,19 @@ function worktree(name: string, merged: boolean) {
   return wt;
 }
 
+/** The file the command writes before `git worktree remove`. */
+const marker = (name: string) => join(main, '.git', 'worktree-clean', name);
+
+/** What a run leaves when it stopped after git dropped the registration. */
+function stopHalfway(name: string, wt: string) {
+  mkdirSync(join(main, '.git', 'worktree-clean'), { recursive: true });
+  writeFileSync(marker(name), wt);
+  rmSync(join(main, '.git', 'worktrees', name), {
+    recursive: true,
+    force: true,
+  });
+}
+
 function expectUntouched(wt: string, branch: string, files: string[]) {
   expect(existsSync(wt)).toBe(true);
   expect(worktreeList()).toContain(wt);
@@ -123,12 +142,24 @@ beforeAll(() => {
   writeFileSync(
     join(gitBin, 'git.ts'),
     [
-      "import { existsSync } from 'node:fs';",
+      "import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';",
       'const args = Bun.argv.slice(2);',
       'const marker = process.env.FAKE_GIT_LIST_FAILS_AFTER;',
       "if (marker && existsSync(marker) && args.includes('worktree') && args.includes('list')) {",
       "  console.error('fatal: unable to read the worktree list');",
       '  process.exit(128);',
+      '}',
+      "if (process.env.FAKE_GIT_REMOVE_STOPS && args.includes('worktree') && args.includes('remove')) {",
+      '  const target = args.at(-1);',
+      '  const gitFile = `${target}/.git`;',
+      "  const admin = /^gitdir:\\s*(.+?)\\s*$/m.exec(readFileSync(gitFile, 'utf8'))?.[1] ?? '';",
+      '  // The markers that exist when git starts the removal.',
+      '  const markers = `${admin}/../../worktree-clean`;',
+      "  writeFileSync(process.env.FAKE_GIT_REMOVE_STOPS, existsSync(markers) ? readdirSync(markers).join(',') : '');",
+      '  rmSync(admin, { recursive: true, force: true });',
+      '  rmSync(gitFile);',
+      "  console.error(`error: failed to delete '${target}': Permission denied`);",
+      '  process.exit(255);',
       '}',
       "const real = Bun.spawnSync([process.env.FAKE_REAL_GIT ?? 'git', ...args], { stdio: ['inherit', 'inherit', 'inherit'] });",
       'process.exit(real.exitCode ?? 1);',
@@ -207,6 +238,7 @@ describe('worktree:clean', () => {
       expect(existsSync(wt)).toBe(false);
       expect(worktreeList()).not.toContain(wt);
       expect(branches()).not.toContain('feat/merged');
+      expect(existsSync(marker('merged'))).toBe(false);
     },
     TIMEOUT_MS,
   );
@@ -334,6 +366,7 @@ describe('worktree:clean', () => {
         });
         expect(readFileSync(late, 'utf8')).toBe('late edit');
         expectUntouched(wt, 'feat/late', ['late.md']);
+        expect(existsSync(marker('late'))).toBe(false);
       },
       TIMEOUT_MS,
     );
@@ -364,6 +397,7 @@ describe('worktree:clean', () => {
         });
         expect(readFileSync(late, 'utf8')).toBe('late edit');
         expectUntouched(wt, 'feat/late-query', ['late-query.md']);
+        expect(existsSync(marker('late-query'))).toBe(false);
       },
       TIMEOUT_MS,
     );
@@ -441,8 +475,7 @@ describe('worktree:clean', () => {
           stdout: '',
           stderr: `[worktree-clean] refused: ${main} is the main checkout\n`,
         });
-        expect(existsSync(join(main, 'readme.md'))).toBe(true);
-        expect(branches()).toContain('main');
+        expectUntouched(main, 'main', ['readme.md']);
       },
       TIMEOUT_MS,
     );
@@ -452,13 +485,13 @@ describe('worktree:clean', () => {
       () => {
         const outside = `${root.replaceAll('\\', '/')}/elsewhere`;
         sh(['git', 'worktree', 'add', '-q', '-b', 'feat/out', outside], main);
+        commit(outside, 'out.md');
         expect(clean([outside, '--yes'])).toEqual({
           exitCode: 1,
           stdout: '',
           stderr: `[worktree-clean] refused: ${outside} is outside ${main}-worktrees/\n`,
         });
-        expect(existsSync(outside)).toBe(true);
-        expect(branches()).toContain('feat/out');
+        expectUntouched(outside, 'feat/out', ['out.md']);
       },
       TIMEOUT_MS,
     );
@@ -501,13 +534,95 @@ describe('worktree:clean', () => {
         expect(clean(['plain', '--yes'])).toEqual({
           exitCode: 1,
           stdout: '',
-          stderr: `[worktree-clean] refused: ${folder} is not a worktree of this repository\n`,
+          stderr: `[worktree-clean] refused: ${folder} ${ONLY_COPY}\n`,
         });
         expect(readFileSync(join(folder, 'keep.txt'), 'utf8')).toBe('keep.txt');
       },
       TIMEOUT_MS,
     );
+
+    test(
+      'a folder whose registration is gone when this command did not start removing it',
+      () => {
+        const wt = worktree('recloned', true);
+        writeFileSync(join(wt, 'work.md'), 'work.md');
+        // What a re-cloned main checkout or a hand-deleted .git/worktrees
+        // leaves: the .git file points to a registration that is gone.
+        rmSync(join(main, '.git', 'worktrees', 'recloned'), {
+          recursive: true,
+          force: true,
+        });
+        const gitFile = readFileSync(join(wt, '.git'), 'utf8');
+        expect(clean(['recloned', '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: ${wt} ${ONLY_COPY}\n`,
+        });
+        expect(readFileSync(join(wt, 'work.md'), 'utf8')).toBe('work.md');
+        expect(readFileSync(join(wt, 'recloned.md'), 'utf8')).toBe(
+          'recloned.md',
+        );
+        expect(readFileSync(join(wt, '.git'), 'utf8')).toBe(gitFile);
+        expect(worktreeList()).not.toContain(wt);
+        expect(branches()).toContain('feat/recloned');
+      },
+      TIMEOUT_MS,
+    );
   });
+
+  test(
+    'finishes deleting the folder when git drops the registration and fails',
+    () => {
+      const wt = worktree('stops', true);
+      const stopped = join(root, 'stopped');
+      expect(
+        clean(['stops', '--yes'], {
+          FAKE_GIT_REMOVE_STOPS: stopped,
+          [pathKey]: `${gitBin}${delimiter}${env[pathKey] ?? ''}`,
+        }),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          `[worktree-clean] run: git worktree remove ${wt}`,
+          '[worktree-clean] run: git worktree prune',
+          '[worktree-clean] run: git branch -D feat/stops (merged into origin/main)',
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      // The marker existed when git started the removal.
+      expect(readFileSync(stopped, 'utf8').split(',')).toContain('stops');
+      expect(existsSync(wt)).toBe(false);
+      expect(worktreeList()).not.toContain(wt);
+      expect(branches()).not.toContain('feat/stops');
+      expect(existsSync(marker('stops'))).toBe(false);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'deletes a leftover folder that lost its .git file, by its marker',
+    () => {
+      const wt = worktree('no-git-file', true);
+      stopHalfway('no-git-file', wt);
+      rmSync(join(wt, '.git'));
+      expect(clean(['no-git-file', '--yes'])).toEqual({
+        exitCode: 0,
+        stdout: [
+          `[worktree-clean] warning: ${wt} ${LEFTOVER}`,
+          `[worktree-clean] run: delete the leftover folder ${wt}`,
+          '[worktree-clean] run: git worktree prune',
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(existsSync(wt)).toBe(false);
+      expect(existsSync(marker('no-git-file'))).toBe(false);
+    },
+    TIMEOUT_MS,
+  );
 
   test(
     'deletes a leftover folder whose registration is gone, with a warning',
@@ -515,11 +630,8 @@ describe('worktree:clean', () => {
       const wt = worktree('leftover', true);
       // What Windows leaves when git dropped the registration but a locked
       // file kept the folder.
-      rmSync(join(main, '.git', 'worktrees', 'leftover'), {
-        recursive: true,
-        force: true,
-      });
-      const warning = `[worktree-clean] warning: ${wt} is left over from a removal that stopped halfway: its registration is gone, so git cannot check it for uncommitted work`;
+      stopHalfway('leftover', wt);
+      const warning = `[worktree-clean] warning: ${wt} ${LEFTOVER}`;
       expect(clean(['leftover'])).toEqual({
         exitCode: 0,
         stdout: [
@@ -532,6 +644,7 @@ describe('worktree:clean', () => {
         stderr: '',
       });
       expect(existsSync(wt)).toBe(true);
+      expect(existsSync(marker('leftover'))).toBe(true);
       expect(clean(['leftover', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
@@ -544,6 +657,7 @@ describe('worktree:clean', () => {
         stderr: '',
       });
       expect(existsSync(wt)).toBe(false);
+      expect(existsSync(marker('leftover'))).toBe(false);
     },
     TIMEOUT_MS,
   );
@@ -552,10 +666,7 @@ describe('worktree:clean', () => {
     'deletes a leftover folder whose .git file holds a relative gitdir',
     () => {
       const wt = worktree('relative', true);
-      rmSync(join(main, '.git', 'worktrees', 'relative'), {
-        recursive: true,
-        force: true,
-      });
+      stopHalfway('relative', wt);
       // What `git worktree add` writes with worktree.useRelativePaths.
       writeFileSync(
         join(wt, '.git'),
@@ -564,7 +675,7 @@ describe('worktree:clean', () => {
       expect(clean(['relative', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] warning: ${wt} is left over from a removal that stopped halfway: its registration is gone, so git cannot check it for uncommitted work`,
+          `[worktree-clean] warning: ${wt} ${LEFTOVER}`,
           `[worktree-clean] run: delete the leftover folder ${wt}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',

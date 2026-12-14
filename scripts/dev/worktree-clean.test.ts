@@ -4,6 +4,7 @@ import { dirname, join, sep } from 'node:path';
 
 import {
   leftoverAdminDir,
+  markerPath,
   parseArgs,
   parseWorktrees,
   planWorktreeClean,
@@ -146,6 +147,25 @@ describe('leftoverAdminDir', () => {
   });
 });
 
+describe('markerPath', () => {
+  const common = `${MAIN}/.git`;
+
+  test('one file per worktree under <git common dir>/worktree-clean', () => {
+    expect(markerPath(common, MAIN, TARGET)).toBe(
+      `${MAIN}/.git/worktree-clean/feature`,
+    );
+    // A nested folder gets a file, not a folder that would mark its parent.
+    expect(markerPath(common, MAIN, `${MAIN}-worktrees/a/b`)).toBe(
+      `${MAIN}/.git/worktree-clean/a%2Fb`,
+    );
+  });
+
+  test('none for a folder outside <main>-worktrees', () => {
+    expect(markerPath(common, MAIN, MAIN)).toBeNull();
+    expect(markerPath(common, MAIN, `${MAIN}-worktrees`)).toBeNull();
+  });
+});
+
 function input(overrides: Partial<CleanInput> = {}): CleanInput {
   return {
     target: TARGET,
@@ -229,8 +249,22 @@ describe('planWorktreeClean', () => {
       planWorktreeClean(input({ target: 'C:/dev/other/feature' })).blockers,
     ).toEqual([`C:/dev/other/feature is outside ${MAIN}-worktrees/`]);
     expect(
-      planWorktreeClean(input({ worktrees: [input().worktrees[0]!] })).blockers,
+      planWorktreeClean(
+        input({ worktrees: [input().worktrees[0]!], present: false }),
+      ).blockers,
     ).toEqual([`${TARGET} is not a worktree of this repository`]);
+  });
+
+  test('an unregistered folder that this command did not start removing is refused', () => {
+    expect(
+      planWorktreeClean(input({ worktrees: [input().worktrees[0]!] })),
+    ).toEqual({
+      blockers: [
+        `${TARGET} is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune`,
+      ],
+      warnings: [],
+      steps: [],
+    });
   });
 
   test('it runs only from the main checkout', () => {
