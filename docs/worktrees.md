@@ -43,6 +43,14 @@ It runs `git worktree remove` without `--force`, so git checks again for uncommi
 
 On Windows, `git worktree remove` can drop the registration and leave part of the folder behind when a terminal, editor or agent session holds a file in it. When git already dropped the registration, the command deletes the rest itself. If the folder is still locked, close what holds it and run the same command again: it finishes the removal.
 
+To see what holds it, run PowerToys File Locksmith from a terminal. A per-user install keeps it under `%LOCALAPPDATA%/PowerToys`, a per-machine install under `C:/Program Files/PowerToys`; check which one exists:
+
+```sh
+"$LOCALAPPDATA/PowerToys/FileLocksmithCLI.exe" "C:/dev/cotizador-worktrees/<name>"
+```
+
+It lists each process with its PID. Closing an agent session's tab does not always stop it: its agent process and its CodeGraph server (`codegraph serve --mcp --path .`) can keep running with the worktree as their working folder, and an empty folder stays locked while they do. Stop that process tree only after checking it belongs to a session you closed. In PowerShell or cmd run `taskkill /T /F /PID <pid of the session's root process>`; in Git Bash prefix it with `MSYS_NO_PATHCONV=1`, or Git Bash turns `/T`, `/F` and `/PID` into paths.
+
 To recognize such a leftover folder, the command writes a marker, `.git/worktree-clean/<name>` in the main checkout, before it runs `git worktree remove`, and deletes the marker once the folder is gone. The marker holds the folder's identity: its device and inode number (the NTFS file ID on Windows), plus its creation time when the filesystem reports one. A folder counts as a leftover only when its marker exists and holds the identity of that very folder, so a new folder made at the same path after the old one was deleted is refused like any unregistered folder. The leftover may have lost its `.git` file, because git deletes the folder's files before its registration; if the `.git` file is still there, it points to a registration that no longer exists. For a leftover, the command warns that git can no longer check it for uncommitted work, and deletes it.
 
 A folder can also lose its registration in other ways: the main checkout was cloned again, someone deleted `.git/worktrees` by hand, or `git worktree prune` ran while the folder was moved. Then its uncommitted files may be the only copy, so the command refuses the folder. Check its files, copy what you need, then delete the folder by hand and run `git worktree prune`.
