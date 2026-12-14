@@ -4,7 +4,7 @@ This app stores each company's costs, mix designs, tariffs, quotes, and customer
 
 ## Reporting a vulnerability
 
-Contact the maintainer privately through the GitHub profile [`ydafy`](https://github.com/ydafy). Do not open an issue, a pull request, or a discussion about it, and do not test against the production project or real accounts.
+Report it privately through GitHub: the repository's Security tab, "Report a vulnerability" (private vulnerability reporting is on). Do not open an issue, a pull request, or a discussion about it, and do not test against the production project or real accounts.
 
 Include what is affected, how to reproduce it, and what an attacker could do. This is a single-maintainer project, so there is no fixed response time.
 

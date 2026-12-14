@@ -13,8 +13,8 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@expo-google-fonts/barlow": "0.4.1",
-    "@expo-google-fonts/barlow-condensed": "0.4.1",
+    "@cotizador/design-tokens": "workspace:*",
+    "@expo-google-fonts/roboto-slab": "0.4.2",
     "@sentry/react-native": "~8.28.1",
     "@shopify/restyle": "2.4.5",
     "expo": "~58.1.2",
@@ -31,6 +31,7 @@
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
+    "react-native-svg": "15.16.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -23,8 +23,8 @@ export function HomeScreen() {
   const { appEnv } = useEnv();
   return (
     <Box flex={1} backgroundColor="background">
-      {/* The header is always safety yellow, so the status bar text is always dark. */}
-      <StatusBar style="dark" />
+      {/* The header is dark blue in both modes, so the status bar text is always light. */}
+      <StatusBar style="light" />
       <AppHeader>
         <EnvBadge appEnv={appEnv} />
       </AppHeader>

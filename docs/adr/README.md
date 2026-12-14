@@ -23,4 +23,5 @@ Engram keeps how a decision was reached (the discussion, the dead ends). The rec
 | [0005](0005-version-tariffs-and-freeze-them-in-quotes.md)                 | Version tariffs and keep each quote's version and prices              | Accepted            |
 | [0006](0006-own-the-brand-with-semantic-tokens.md)                        | Own the product brand with semantic tokens                            | Accepted            |
 | [0007](0007-negotiate-above-a-margin-floor-per-volume.md)                 | Negotiate above a margin floor per order volume, with owner approval  | Accepted as a model |
+| [0008](0008-build-own-components-on-headless-layers.md)                   | Build our own components on our tokens and headless layers            | Accepted            |
 | [0009](0009-merge-delicate-pull-requests-after-an-independent-verdict.md) | Merge delicate pull requests only after an independent verdict        | Accepted            |

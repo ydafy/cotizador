@@ -1,0 +1,64 @@
+# CodeRabbit pull request reviews (odd/tasks/setup.md, T6b).
+# Keys: https://docs.coderabbit.ai/reference/configuration and the schema it
+# names, https://www.coderabbit.ai/integrations/schema.v2.json.
+# Settings not listed here keep CodeRabbit's defaults. Review rules come from the
+# guideline files under knowledge_base, so path_instructions add only what those
+# files do not say.
+language: en-US
+
+reviews:
+  profile: chill
+  auto_review:
+    # Every pull request that is not a draft, to any base branch.
+    enabled: true
+    drafts: false
+    base_branches:
+      - '.*'
+    # Only the first reviewed commit is reviewed on its own. After fixing the
+    # findings, comment `@coderabbitai review` once.
+    auto_pause_after_reviewed_commits: 1
+  # A review that errors fails CodeRabbit's own check instead of ending neutral.
+  # A rate-limited or skipped review still passes that check, so the required
+  # check is coderabbit-gate, which waits for a completed review.
+  fail_commit_status: true
+  # Generated files, the lockfile, and HTML artboards: reviewing them is noise.
+  # coderabbit-gate reads these `!` entries from the base branch: a change only
+  # to these paths needs no new review.
+  path_filters:
+    - '!packages/db-types/src/database.types.ts'
+    - '!bun.lock'
+    - '!design/**'
+  path_instructions:
+    - path: 'supabase/**'
+      instructions: >-
+        Every table has a pgTAP test per role (owner, seller, another company,
+        anonymous) that proves its RLS policies. A SECURITY DEFINER function is
+        allowed only when it is listed in the allowlist of
+        supabase/tests/database/security_definer_functions.test.sql.
+    - path: '.github/**'
+      instructions: >-
+        These files are controls. Every third-party action is pinned to a full
+        commit SHA with its tag in a comment, every job has the least
+        permissions it needs, and a failure blocks instead of passing silently.
+    - path: 'scripts/ci/**'
+      instructions: >-
+        These files are controls. Every check they run fails on a problem
+        instead of passing silently, and needs no more access than it uses.
+    - path: 'apps/*/src/**'
+      instructions: >-
+        No raw color values outside the theme tokens and no user-facing strings
+        outside the es-MX locale. UI copy is Spanish for Mexico with "tú",
+        never voseo.
+    - path: 'packages/pricing/**'
+      instructions: >-
+        Money is integer cents and percentages are basis points, never floats.
+        Every formula, floor, and rate comes from the partners; flag any that
+        has no source.
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - '**/AGENTS.md'
+      - 'docs/conventions.md'
+      - 'docs/adr/*.md'
