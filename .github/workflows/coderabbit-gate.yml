@@ -77,7 +77,7 @@ jobs:
       # passed: the head filter alone would pick one pull request's run for every
       # pull request with that head. A run lists its pull requests only when the
       # head branch is in this repository, so a run that lists none (a fork) is
-      # the fallback. A failure for one
+      # matched by its head branch and head repository. A failure for one
       # pull request does not stop the others; the job fails at the end. Each gh
       # call in the loop reads /dev/null so it cannot consume the list.
       - name: Re-run the gate
@@ -88,12 +88,14 @@ jobs:
         run: |
           set -euo pipefail
           prs="$(gh api "repos/$GH_REPO/commits/$CHECK_SHA/pulls" \
-            --jq ".[] | select(.state == \"open\" and .head.sha == \"$CHECK_SHA\") | .number")"
+            --jq ".[] | select(.state == \"open\" and .head.sha == \"$CHECK_SHA\") | \"\(.number) \(.head.ref) \(.head.repo.full_name)\"")"
           runs="repos/$GH_REPO/actions/workflows/coderabbit-gate.yml/runs?event=pull_request&head_sha=$CHECK_SHA&per_page=100"
           failed=0
-          for pr in $prs; do
+          while read -r pr head_ref head_repo; do
+            [[ -n "${pr:-}" ]] || continue
             newest='[.workflow_runs[] | select(any(.pull_requests[]?; .number == '"$pr"'))][0]'
-            newest+=' // [.workflow_runs[] | select((.pull_requests | length) == 0)][0]'
+            newest+=' // [.workflow_runs[] | select((.pull_requests | length) == 0'
+            newest+=' and .head_branch == "'"$head_ref"'" and .head_repository.full_name == "'"$head_repo"'")][0]'
             newest+=' // empty | "\(.id) \(.status) \(.conclusion)"'
             if ! latest="$(gh api "$runs" --jq "$newest" < /dev/null)"; then
               echo "::error::reading the coderabbit-gate runs of #$pr failed"
@@ -115,5 +117,5 @@ jobs:
               echo "::error::re-running coderabbit-gate run $id for #$pr failed"
               failed=1
             fi
-          done
+          done <<< "$prs"
           exit "$failed"
