@@ -28,7 +28,7 @@ Rule for every task: a foundation (cheap now, expensive later) goes in now; a ca
 | ID  | Specs        | Work                                                                                                                                          | Route  | Commit  |
 | --- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------- |
 | T1  | S2-S4, S10   | Monorepo skeleton: root config, `tooling/`, Turbo, Oxlint, Prettier, Husky, commit-message check with tests, `bun run check`, Renovate config | worker | d557bc4 |
-| T2  | S7, S8, S16  | `AGENTS.md`, docs, ADRs, skills, issue and PR templates, `SECURITY.md`                                                                        | inline |         |
+| T2  | S7, S8, S16  | `AGENTS.md`, docs, ADRs, skills, issue and PR templates, `SECURITY.md`                                                                        | worker | e9b14c5 |
 | T3  | S5, S6       | Supabase init (ports, declarative schemas, pgTAP harness, `db:types`, migration lint)                                                         | inline |         |
 | T4  | S11-S13      | `apps/mobile` from the prototype: Restyle tokens, env validation, Sentry, minimum app version, tests                                          | inline |         |
 | T5  | S3, S11, S12 | `apps/admin`: Vite + React, env validation, Sentry, Playwright smoke                                                                          | inline |         |

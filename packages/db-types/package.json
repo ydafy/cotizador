@@ -1,0 +1,16 @@
+{
+  "name": "@cotizador/db-types",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/database.types.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cotizador/tsconfig": "workspace:*",
+    "typescript": "6.0.3"
+  }
+}

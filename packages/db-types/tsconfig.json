@@ -1,0 +1,4 @@
+{
+  "extends": "@cotizador/tsconfig/base.json",
+  "include": ["src/**/*.ts"]
+}

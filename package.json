@@ -18,6 +18,14 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "bun test scripts",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:types": "bun scripts/dev/database-types.ts",
+    "db:types:check": "bun scripts/dev/database-types.ts --check",
+    "db:lint:migrations": "squawk \"supabase/migrations/*.sql\"",
+    "test:db": "supabase test db",
+    "verify:harnesses": "bun scripts/verify/run-harnesses.ts",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -35,6 +43,7 @@
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
     "prettier": "3.10.2",
+    "squawk-cli": "2.75.0",
     "turbo": "2.11.14",
     "typescript": "6.0.3"
   }
