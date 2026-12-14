@@ -9,9 +9,10 @@
 // It refuses uncommitted or untracked work, the branch of an open pull
 // request, a detached HEAD outside origin/main, the main checkout, and a
 // folder outside <main checkout>-worktrees/. Before `git worktree remove` it
-// writes a marker under <git common dir>/worktree-clean/; a folder that
-// Windows could not delete after git dropped its registration keeps that
-// marker, and only such a folder is deleted, with a warning. Every other
+// writes a marker under <git common dir>/worktree-clean/ with the identity of
+// the folder; a folder that Windows could not delete after git dropped its
+// registration keeps that marker, and only such a folder, the same one and not
+// a new folder at its path, is deleted, with a warning. Every other
 // folder without a registration is refused.
 import {
   existsSync,
@@ -324,14 +325,49 @@ function registrationOf(dir: string, gitCommonDir: string) {
 }
 
 /**
+ * Which folder is at a path: `dev:ino[:birthtime]`. The inode (the NTFS file
+ * ID on Windows) stays while the folder exists, whatever happens to its files;
+ * a new folder at the same path gets another one. The birthtime guards against
+ * an inode reused on Linux; it is left out when the filesystem reports 0 or
+ * the ctime instead, because the ctime changes as files are deleted.
+ */
+export function folderIdentity(dir: string) {
+  const stats = statSync(dir, { bigint: true });
+  const birth =
+    stats.birthtimeNs > 0n && stats.birthtimeNs !== stats.ctimeNs
+      ? `:${stats.birthtimeNs}`
+      : '';
+  return `${stats.dev}:${stats.ino}${birth}`;
+}
+
+/** The marker of a folder names its path, then its identity. */
+const markerText = (target: string, identity: string) =>
+  `${target}\n${identity}\n`;
+
+/** The folder at dir is the one whose identity the marker holds. */
+function isMarkedFolder(marker: string, dir: string) {
+  const marked = readFileSync(marker, 'utf8').split('\n')[1]?.split(':');
+  if (marked === undefined || marked.length < 2) return false;
+  const stats = statSync(dir, { bigint: true });
+  const [dev, ino, birth] = marked;
+  return (
+    dev === `${stats.dev}` &&
+    ino === `${stats.ino}` &&
+    (birth === undefined || birth === `${stats.birthtimeNs}`)
+  );
+}
+
+/**
  * Only a folder whose marker exists is a leftover: git can drop a
  * registration for other reasons (a re-cloned main checkout, a hand-deleted
  * .git/worktrees), and then the folder may hold the only copy of its files.
- * A leftover may have lost its `.git` file; if it still has one, it points to
- * a registration that is gone.
+ * The marker must name this very folder: one made at the path after the
+ * marked one was deleted is not a leftover. A leftover may have lost its
+ * `.git` file; if it still has one, it points to a registration that is gone.
  */
 function isLeftover(dir: string, gitCommonDir: string, marker: string | null) {
   if (marker === null || !existsSync(marker)) return false;
+  if (!isMarkedFolder(marker, dir)) return false;
   const admin = registrationOf(dir, gitCommonDir);
   return admin === 'missing' || (admin !== null && !existsSync(admin));
 }
@@ -339,7 +375,7 @@ function isLeftover(dir: string, gitCommonDir: string, marker: string | null) {
 function writeMarker(marker: string, target: string) {
   try {
     mkdirSync(posix.dirname(marker), { recursive: true });
-    writeFileSync(marker, `${target}\n`);
+    writeFileSync(marker, markerText(target, folderIdentity(target)));
     return null;
   } catch (error) {
     return String(error);

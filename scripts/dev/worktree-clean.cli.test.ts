@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { folderIdentity } from './worktree-clean';
 
 // Runs the real command against a throwaway repository: a bare origin, a main
 // clone named `repo`, and worktrees under `repo-worktrees`. A stub `gh` first
@@ -18,9 +19,10 @@ import { delimiter, join } from 'node:path';
 // saves during the checks. Tests that put `gitbin` first on PATH get a stub
 // `git` that runs the real one, except `git worktree list` fails while the
 // file named by FAKE_GIT_LIST_FAILS_AFTER exists, and `git worktree remove`
-// stops halfway when FAKE_GIT_REMOVE_STOPS names a file: it writes there the
-// markers that exist under .git/worktree-clean, drops the registration and the `.git` file, keeps the rest and fails, like
-// git on Windows when a file is locked. Nothing outside the temp folder is touched.
+// stops halfway when FAKE_GIT_REMOVE_STOPS names a file: it writes there, as
+// JSON, the markers that exist under .git/worktree-clean and their text, drops
+// the registration and the `.git` file, keeps the rest and fails, like git on
+// Windows when a file is locked. Nothing outside the temp folder is touched.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 const LEFTOVER =
@@ -92,10 +94,13 @@ function worktree(name: string, merged: boolean) {
 /** The file the command writes before `git worktree remove`. */
 const marker = (name: string) => join(main, '.git', 'worktree-clean', name);
 
+/** The marker text: the folder path, then its identity. */
+const markerText = (wt: string) => `${wt}\n${folderIdentity(wt)}\n`;
+
 /** What a run leaves when it stopped after git dropped the registration. */
 function stopHalfway(name: string, wt: string) {
   mkdirSync(join(main, '.git', 'worktree-clean'), { recursive: true });
-  writeFileSync(marker(name), wt);
+  writeFileSync(marker(name), markerText(wt));
   rmSync(join(main, '.git', 'worktrees', name), {
     recursive: true,
     force: true,
@@ -155,7 +160,8 @@ beforeAll(() => {
       "  const admin = /^gitdir:\\s*(.+?)\\s*$/m.exec(readFileSync(gitFile, 'utf8'))?.[1] ?? '';",
       '  // The markers that exist when git starts the removal.',
       '  const markers = `${admin}/../../worktree-clean`;',
-      "  writeFileSync(process.env.FAKE_GIT_REMOVE_STOPS, existsSync(markers) ? readdirSync(markers).join(',') : '');",
+      '  const found = existsSync(markers) ? readdirSync(markers) : [];',
+      "  writeFileSync(process.env.FAKE_GIT_REMOVE_STOPS, JSON.stringify(Object.fromEntries(found.map((name) => [name, readFileSync(`${markers}/${name}`, 'utf8')]))));",
       '  rmSync(admin, { recursive: true, force: true });',
       '  rmSync(gitFile);',
       "  console.error(`error: failed to delete '${target}': Permission denied`);",
@@ -568,12 +574,43 @@ describe('worktree:clean', () => {
       },
       TIMEOUT_MS,
     );
+
+    test.each([
+      ['without a .git file', false],
+      ['with the .git file of the removed worktree', true],
+    ])(
+      'a new folder at the path of a leftover whose marker survived, %s',
+      (_, keepGitFile) => {
+        const name = keepGitFile ? 'replaced-git' : 'replaced';
+        const wt = worktree(name, true);
+        const gitFile = readFileSync(join(wt, '.git'), 'utf8');
+        // A run stopped after git deleted the folder, before the marker went.
+        stopHalfway(name, wt);
+        rmSync(wt, { recursive: true, force: true });
+        mkdirSync(wt);
+        writeFileSync(join(wt, 'new-work.md'), 'new-work.md');
+        if (keepGitFile) writeFileSync(join(wt, '.git'), gitFile);
+        expect(clean([name, '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: ${wt} ${ONLY_COPY}\n`,
+        });
+        expect(readFileSync(join(wt, 'new-work.md'), 'utf8')).toBe(
+          'new-work.md',
+        );
+        if (keepGitFile)
+          expect(readFileSync(join(wt, '.git'), 'utf8')).toBe(gitFile);
+        expect(existsSync(marker(name))).toBe(true);
+      },
+      TIMEOUT_MS,
+    );
   });
 
   test(
     'finishes deleting the folder when git drops the registration and fails',
     () => {
       const wt = worktree('stops', true);
+      const text = markerText(wt);
       const stopped = join(root, 'stopped');
       expect(
         clean(['stops', '--yes'], {
@@ -591,8 +628,8 @@ describe('worktree:clean', () => {
         ].join('\n'),
         stderr: '',
       });
-      // The marker existed when git started the removal.
-      expect(readFileSync(stopped, 'utf8').split(',')).toContain('stops');
+      // The marker held the folder's identity when git started the removal.
+      expect(JSON.parse(readFileSync(stopped, 'utf8')).stops).toBe(text);
       expect(existsSync(wt)).toBe(false);
       expect(worktreeList()).not.toContain(wt);
       expect(branches()).not.toContain('feat/stops');
