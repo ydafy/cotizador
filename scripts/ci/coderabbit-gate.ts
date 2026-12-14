@@ -21,6 +21,9 @@
 //   that edits them can pass itself; both paths are critical, so the maintainer
 //   reads that diff before merging.
 //
+// Past ROUND_CAP completed reviews of the pull request, the gate prints the
+// round so the cap in docs/reviews.md is visible; it never blocks on it.
+//
 // Usage: bun scripts/ci/coderabbit-gate.ts --pr <number> --head <sha> --base <ref>
 //   Reads the pull request through gh (GH_REPO, GH_TOKEN) and git. <ref> is the
 //   base branch as git knows it, such as origin/main. Needs full history.
@@ -42,6 +45,7 @@ export const CRITICAL_PATHS = [
   '**/AGENTS.md',
 ];
 
+const ROUND_CAP = 2;
 const CODERABBIT_APP = 'coderabbitai';
 const CHECK_NAME = 'CodeRabbit';
 const REVIEW_COMPLETED = 'Result: Success - Review completed';
@@ -131,13 +135,37 @@ function coveringReviews(state: GateState) {
   return { reviewed: [...reviewed], notes: [...notes.values()] };
 }
 
+// Every completed review of this pull request is a round, including one made
+// before the base changed: it spent CodeRabbit's quota all the same.
+function withRound(state: GateState, result: GateResult): GateResult {
+  const rounds = new Set(
+    state.checkRuns
+      .filter(
+        (run) => isCompletedReview(run) && linksPullRequest(run, state.pr),
+      )
+      .map((run) => run.id),
+  ).size;
+  if (rounds <= ROUND_CAP) return result;
+  return {
+    ...result,
+    lines: [
+      ...result.lines,
+      `CodeRabbit review round ${rounds} of ${ROUND_CAP}: minor findings after round ${ROUND_CAP} go to an issue`,
+    ],
+  };
+}
+
 export function decideGate(state: GateState): GateResult {
   const { headSha: head, diffIds } = state;
   if (!state.files.some(isCriticalPath))
     return { exitCode: 0, lines: [NOT_CRITICAL] };
-  const headId = diffIds[head];
-  if (headId === '') return { exitCode: 0, lines: [NOTHING_TO_REVIEW] };
+  if (diffIds[head] === '') return { exitCode: 0, lines: [NOTHING_TO_REVIEW] };
+  return withRound(state, decideReview(state));
+}
 
+function decideReview(state: GateState): GateResult {
+  const { headSha: head, diffIds } = state;
+  const headId = diffIds[head];
   const { reviewed, notes } = coveringReviews(state);
   if (reviewed.includes(head))
     return { exitCode: 0, lines: [`CodeRabbit reviewed ${head}`] };
@@ -265,7 +293,7 @@ export function changedFiles(cwd: string, base: string, head: string) {
 }
 
 // The base branch's exclusions; a base without the file excludes nothing.
-function reviewExcludesAt(cwd: string, base: string): string[] {
+export function reviewExcludesAt(cwd: string, base: string): string[] {
   const config = spawn('git', cwd)(['show', `${base}:.coderabbit.yaml`]);
   return config.exitCode === 0 ? reviewExcludes(config.stdout) : [];
 }
@@ -372,8 +400,8 @@ export type LiveResult = {
 };
 
 // Reads the pull request through `gh` and git in `cwd`, and decides. The head's
-// check runs come first; the other commits, newest first, only until one
-// covers the head.
+// check runs come first, then those of every other commit, newest first: all
+// of them count the review rounds.
 export function runLive(gh: Exec, cwd: string, opts: LiveOptions): LiveResult {
   try {
     const { repo, pr, head, base } = opts;
@@ -390,32 +418,32 @@ export function runLive(gh: Exec, cwd: string, opts: LiveOptions): LiveResult {
       if (state.diffIds[head] !== '') {
         state.baseChangedAt = readBaseChange(gh, repo, pr);
         state.checkRuns.push(...readRuns(gh, repo, head));
-        if (decideGate(state).exitCode !== 0) {
-          const commits = must(
-            gh([
-              'api',
-              '--paginate',
-              `repos/${repo}/pulls/${pr}/commits`,
-              '--jq',
-              '.[].sha',
-            ]),
-            'reading commits',
+        const commits = must(
+          gh([
+            'api',
+            '--paginate',
+            `repos/${repo}/pulls/${pr}/commits`,
+            '--jq',
+            '.[].sha',
+          ]),
+          'reading commits',
+        )
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((sha) => sha !== '' && sha !== head)
+          .toReversed();
+        for (const sha of commits) {
+          const runs = readRuns(gh, repo, sha);
+          state.checkRuns.push(...runs);
+          // A commit dropped by a force push is no longer in the history.
+          // Once a review covers the head, the others only count rounds.
+          if (
+            decideGate(state).exitCode !== 0 &&
+            runs.some(isCompletedReview) &&
+            spawn('git', cwd)(['cat-file', '-e', `${sha}^{commit}`])
+              .exitCode === 0
           )
-            .split('\n')
-            .map((line) => line.trim())
-            .filter((sha) => sha !== '' && sha !== head)
-            .toReversed();
-          for (const sha of commits) {
-            const runs = readRuns(gh, repo, sha);
-            state.checkRuns.push(...runs);
-            // A commit dropped by a force push is no longer in the history.
-            const exists =
-              spawn('git', cwd)(['cat-file', '-e', `${sha}^{commit}`])
-                .exitCode === 0;
-            if (exists && runs.some(isCompletedReview))
-              state.diffIds[sha] = diffIdAt(cwd, base, sha, excludes);
-            if (decideGate(state).exitCode === 0) break;
-          }
+            state.diffIds[sha] = diffIdAt(cwd, base, sha, excludes);
         }
       }
     }

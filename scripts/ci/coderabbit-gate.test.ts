@@ -31,6 +31,8 @@ const NOTHING_TO_REVIEW =
   'every change is in .coderabbit.yaml path_filters: nothing for CodeRabbit to review';
 const WAITING = (sha: string) =>
   `waiting for a CodeRabbit review of ${sha}; after fixing its findings, comment \`@coderabbitai review\``;
+const ROUND = (round: number) =>
+  `CodeRabbit review round ${round} of 2: minor findings after round 2 go to an issue`;
 const IN_PROGRESS = (sha: string) =>
   `a CodeRabbit review of ${sha} is in progress; this check re-runs when it finishes`;
 
@@ -212,6 +214,47 @@ describe('decideGate', () => {
       decideGate(state({ checkRuns: [after], baseChangedAt: changed }))
         .exitCode,
     ).toBe(0);
+  });
+
+  test('prints the review round past the cap of 2 and still passes', () => {
+    const reviews = [run(HEAD, { id: 3 }), run(OLDER, { id: 2 }), run(OLDER)];
+    expect(decideGate(state({ checkRuns: reviews }))).toEqual({
+      exitCode: 0,
+      lines: [`CodeRabbit reviewed ${HEAD}`, ROUND(3)],
+    });
+  });
+
+  test('prints the review round past the cap of 2 and still only waits', () => {
+    const reviews = [run(OLDER, { id: 3 }), run(OLDER, { id: 2 }), run(OLDER)];
+    expect(
+      decideGate(
+        state({
+          checkRuns: reviews,
+          diffIds: { [HEAD]: 'new', [OLDER]: 'old' },
+        }),
+      ),
+    ).toEqual({ exitCode: 1, lines: [WAITING(HEAD), ROUND(3)] });
+  });
+
+  test('prints no round line up to round 2, and counts only completed reviews of this pull request', () => {
+    const other = run(OLDER, {
+      id: 4,
+      output: {
+        title: 'Review completed',
+        summary:
+          'Result: Success - Review completed\n\n[Review details](https://app.coderabbit.ai/github/ydafy/cotizador/pull/70?utm_source=github)',
+      },
+    });
+    const limited = run(OLDER, {
+      id: 3,
+      conclusion: 'neutral',
+      output: { title: 'Rate limited', summary: 'Result: Rate limited' },
+    });
+    const reviews = [run(HEAD, { id: 2 }), other, limited, run(OLDER)];
+    expect(decideGate(state({ checkRuns: reviews }))).toEqual({
+      exitCode: 0,
+      lines: [`CodeRabbit reviewed ${HEAD}`],
+    });
   });
 });
 
@@ -525,6 +568,26 @@ describe('runLive', () => {
       baseChangedAt: changed,
     });
     expect(live(cwd, gh, head).exitCode).toBe(1);
+  });
+
+  test('counts the review rounds of every commit, even when the head is reviewed', () => {
+    const cwd = repo();
+    const first = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    const second = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'b\n' });
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'c\n' });
+    const gh = fakeGh({
+      runs: {
+        [first]: [run(first, { id: 1 })],
+        [second]: [run(second, { id: 2 })],
+        [head]: [run(head, { id: 3 })],
+      },
+      commits: [first, second, head],
+    });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 0,
+      lines: [`CodeRabbit reviewed ${head}`, ROUND(3)],
+      errors: [],
+    });
   });
 
   test('fails with 2 when the API fails', () => {
