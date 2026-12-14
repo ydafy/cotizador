@@ -42,7 +42,8 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["VITE_*", "EXPO_PUBLIC_*"]
     }
   }
 }
