@@ -21,14 +21,25 @@ const GUARD_FILES = [
 ];
 
 function exposedSchemas(): string[] {
-  const config = Bun.JSONC.parse(
+  const config: unknown = Bun.JSONC.parse(
     readFileSync(join(ROOT, 'supabase', 'config.jsonc'), 'utf8'),
-  ) as {
-    api: { schemas: string[] };
-  };
-  return config.api.schemas
+  );
+  const api =
+    typeof config === 'object' && config !== null && 'api' in config
+      ? config.api
+      : undefined;
+  const schemas =
+    typeof api === 'object' && api !== null && 'schemas' in api
+      ? api.schemas
+      : undefined;
+  if (!Array.isArray(schemas) || !schemas.every((s) => typeof s === 'string')) {
+    throw new Error(
+      'supabase/config.jsonc: api.schemas must be a list of strings',
+    );
+  }
+  return schemas
     .filter((schema) => !SUPABASE_SCHEMAS.includes(schema))
-    .sort();
+    .toSorted();
 }
 
 // Reads the array literal in the first `pg_temp.guarded_schemas()` definition.
@@ -41,7 +52,7 @@ function guardedSchemas(file: string): string[] | undefined {
   if (!match) return undefined;
   return [...(match[1] ?? '').matchAll(/'([^']+)'/g)]
     .map((m) => m[1] ?? '')
-    .sort();
+    .toSorted();
 }
 
 describe('guarded schemas', () => {
