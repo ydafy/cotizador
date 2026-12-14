@@ -608,6 +608,49 @@ describe('runLive', () => {
     });
   });
 
+  test('prints a partial round count as a lower bound when an older commit cannot be read', () => {
+    const cwd = repo();
+    const zero = commit(cwd, { 'supabase/schemas/10_quotes.sql': '0\n' });
+    const first = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    const second = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'b\n' });
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'c\n' });
+    const gh = fakeGh({
+      runs: {
+        [first]: [run(first, { id: 1 })],
+        [second]: [run(second, { id: 2 })],
+        [head]: [run(head, { id: 3 })],
+      },
+      commits: [zero, first, second, head],
+      fail: zero,
+    });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 0,
+      lines: [
+        `CodeRabbit reviewed ${head}`,
+        'CodeRabbit review round 3 or later of 2: minor findings after round 2 go to an issue',
+      ],
+      errors: [
+        `could not count the CodeRabbit review rounds: reading check runs of ${zero} failed: HTTP 502: Bad Gateway`,
+      ],
+    });
+  });
+
+  test('reports an incomplete round count when GitHub lists only the first 250 commits', () => {
+    const cwd = repo();
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    const commits = Array.from({ length: 250 }, (_, i) =>
+      i.toString(16).padStart(40, 'c'),
+    );
+    const gh = fakeGh({ runs: { [head]: [run(head)] }, commits });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 0,
+      lines: [`CodeRabbit reviewed ${head}`],
+      errors: [
+        'could not count the CodeRabbit review rounds: GitHub lists at most 250 commits of a pull request, and it listed 250',
+      ],
+    });
+  });
+
   test('fails with 2 when an older commit cannot be read and no review covers the head', () => {
     const cwd = repo();
     const first = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });

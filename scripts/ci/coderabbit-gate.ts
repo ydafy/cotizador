@@ -86,6 +86,9 @@ export type GateState = {
   diffIds: Record<string, string>;
   // When the pull request's base last changed, or null.
   baseChangedAt?: string | null;
+  // The check runs of some commits could not be read, so the round count is
+  // a lower bound.
+  roundsIncomplete?: boolean;
 };
 
 export type GateResult = { exitCode: 0 | 1; lines: string[] };
@@ -146,11 +149,12 @@ function withRound(state: GateState, result: GateResult): GateResult {
       .map((run) => run.id),
   ).size;
   if (rounds <= ROUND_CAP) return result;
+  const round = state.roundsIncomplete ? `${rounds} or later` : `${rounds}`;
   return {
     ...result,
     lines: [
       ...result.lines,
-      `CodeRabbit review round ${rounds} of ${ROUND_CAP}: minor findings after round ${ROUND_CAP} go to an issue`,
+      `CodeRabbit review round ${round} of ${ROUND_CAP}: minor findings after round ${ROUND_CAP} go to an issue`,
     ],
   };
 }
@@ -439,6 +443,7 @@ export function runLive(gh: Exec, cwd: string, opts: LiveOptions): LiveResult {
           readOlderRuns(gh, cwd, opts, state, excludes);
         } catch (error) {
           if (decideGate(state).exitCode !== 0) throw error;
+          state.roundsIncomplete = true;
           errors.push(
             `could not count the CodeRabbit review rounds: ${errorMessage(error)}`,
           );
@@ -456,8 +461,12 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+// GitHub lists at most this many commits of a pull request, even paginated.
+const MAX_PR_COMMITS = 250;
+
 // The check runs of every commit of the pull request but the head, newest
 // first, and the diff ids of the reviewed ones while no review covers the head.
+// Throws after reading them when the list may be cut short.
 function readOlderRuns(
   gh: Exec,
   cwd: string,
@@ -465,7 +474,7 @@ function readOlderRuns(
   state: GateState,
   excludes: string[],
 ) {
-  const commits = must(
+  const listed = must(
     gh([
       'api',
       '--paginate',
@@ -477,8 +486,8 @@ function readOlderRuns(
   )
     .split('\n')
     .map((line) => line.trim())
-    .filter((sha) => sha !== '' && sha !== head)
-    .toReversed();
+    .filter((sha) => sha !== '');
+  const commits = listed.filter((sha) => sha !== head).toReversed();
   for (const sha of commits) {
     const runs = readRuns(gh, repo, sha);
     state.checkRuns.push(...runs);
@@ -491,6 +500,10 @@ function readOlderRuns(
     )
       state.diffIds[sha] = diffIdAt(cwd, base, sha, excludes);
   }
+  if (listed.length >= MAX_PR_COMMITS)
+    throw new Error(
+      `GitHub lists at most ${MAX_PR_COMMITS} commits of a pull request, and it listed ${listed.length}`,
+    );
 }
 
 function main(): number {
