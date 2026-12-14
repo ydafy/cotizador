@@ -13,9 +13,10 @@
 // origin/main without the .coderabbit.yaml exclusions. A merge of main that
 // touches other paths keeps the stamp.
 //
-// Rounds: when a stamp exists for an earlier pushed commit of the branch, the
-// review covers only the commits since that commit (--base-commit). From
-// round 3 it runs no CLI review and prints the CODERABBIT_CLI_SKIP push.
+// Rounds: when a stamp exists for an earlier commit of the branch, the review
+// covers only the commits since that commit (--base-commit; CLI 0.9.9 or later
+// accepts a commit that is not pushed). From round 3 it runs no CLI review and
+// prints the CODERABBIT_CLI_SKIP push.
 
 import {
   existsSync,
@@ -116,14 +117,15 @@ function fingerprintOf(cwd: string, sha: string): string {
 // origin/main's does not: a new exclusion, or a positive filter, which limits
 // the review to the paths it matches. The CLI reads the branch's config, so it
 // would skip them while the fingerprint, which uses origin/main's exclusions,
-// covers them. CodeRabbit matches path_filters without case (icase).
+// covers them. CodeRabbit matches path_filters without case (icase) and the
+// fingerprint does not, so even origin/main's own exclusions skip a path that
+// differs from them only in case.
 function skippedByBranchConfig(cwd: string, head: string): string[] {
   const base = reviewExcludesAt(cwd, BASE);
   const extra = reviewExcludesAt(cwd, head).filter(
     (path) => !base.includes(path),
   );
   const includes = reviewIncludesAt(cwd, head);
-  if (extra.length === 0 && includes.length === 0) return [];
   const mergeBase = git(cwd, ['merge-base', BASE, head]);
   const changed = (paths: string[], excludes: string[], magic: string) =>
     git(cwd, [
@@ -309,22 +311,38 @@ function review(deps: Deps): number {
     CAP(round).forEach((line) => err(line));
     return 1;
   }
+  // With --committed the CLI reads its config from HEAD, and without
+  // .coderabbit.yaml it uses the next name it finds (.coderabbit.yml, ...),
+  // whose filters this script never reads.
+  if (
+    Bun.spawnSync(['git', 'cat-file', '-e', `${head}:.coderabbit.yaml`], {
+      cwd,
+      env: GIT_ENV,
+      stdin: 'ignore',
+    }).exitCode !== 0
+  ) {
+    err(
+      `${PREFIX} the branch has no .coderabbit.yaml, so the CodeRabbit CLI would use another configuration that review:local does not check, and the stamp could cover paths it skips`,
+    );
+    err('Keep .coderabbit.yaml on the branch, or push without a CLI review:');
+    err('  CODERABBIT_CLI_SKIP="<reason>" git push');
+    return 1;
+  }
   const skipped = skippedByBranchConfig(cwd, head);
   if (skipped.length > 0) {
     err(
-      `${PREFIX} the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:`,
+      `${PREFIX} the CodeRabbit CLI would skip changed paths that the stamp would cover, because the branch's .coderabbit.yaml filters them out (CodeRabbit matches filters without case):`,
     );
     skipped.slice(0, MAX_LISTED).forEach((path) => err(`  ${path}`));
     if (skipped.length > MAX_LISTED)
       err(`  and ${skipped.length - MAX_LISTED} more`);
     err(
-      'Move that exclusion to its own pull request, or push without a CLI review:',
+      "Move the filter change to its own pull request or fix the path's case, or push without a CLI review:",
     );
     err('  CODERABBIT_CLI_SKIP="<reason>" git push');
     return 1;
   }
-  // The CLI reads --base-commit from the remote, so only a pushed commit
-  // works; after a merge commit the commits since the stamp include main's.
+  // After a merge commit the commits since the stamp include main's.
   const merges = prior
     ? gitLines(cwd, ['rev-list', '--merges', `${prior.head}..${head}`])
     : [];
@@ -335,11 +353,8 @@ function review(deps: Deps): number {
     prior !== undefined &&
     prior.head !== head &&
     fingerprintOf(cwd, prior.head) === prior.fingerprint;
-  const pushed =
-    prior !== undefined &&
-    gitLines(cwd, ['branch', '-r', '--contains', prior.head]).length > 0;
   const baseCommit =
-    prior && prior.head !== head && merges.length === 0 && covered && pushed
+    prior && prior.head !== head && merges.length === 0 && covered
       ? prior.head
       : undefined;
   if (baseCommit !== undefined)
@@ -355,9 +370,7 @@ function review(deps: Deps): number {
             ? 'origin/main moved and changed the diff, HEAD did not'
             : merges.length > 0
               ? `merge commit since ${prior.head}`
-              : !covered
-                ? `the stamp of ${prior.head} covers another diff than ${prior.head} has now, so origin/main's exclusions changed`
-                : `${prior.head} is not on origin yet, and the CLI compares only with a pushed commit`
+              : `the stamp of ${prior.head} covers another diff than ${prior.head} has now, so origin/main's exclusions changed`
       }`,
     );
   const args =
@@ -510,7 +523,12 @@ function prePush(deps: Deps): number {
       // Past the cap, review:local would refuse too.
       const round = (priorStamp(cwd, localSha)?.round ?? 0) + 1;
       if (round > ROUND_CAP) CAP(round).forEach((cap) => err(cap));
-      else {
+      else if (localSha !== git(cwd, ['rev-parse', 'HEAD'])) {
+        // review:local reviews HEAD, not the pushed ref.
+        err('Check it out and review it with:');
+        err(`  git checkout ${branch}`);
+        err('  bun run review:local');
+      } else {
         err('Review it with:');
         err('  bun run review:local');
       }

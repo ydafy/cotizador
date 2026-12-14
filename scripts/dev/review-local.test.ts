@@ -38,6 +38,10 @@ const CAP = (round: number) => [
   `review-local: CLI round ${round} of this branch is past the cap of 2 rounds (docs/reviews.md); fix only critical or major findings, file the others as an issue, then push with:`,
   `  CODERABBIT_CLI_SKIP="CLI round cap: round ${round}: <what the fix changes>" git push`,
 ];
+const SKIPPED =
+  "review-local: the CodeRabbit CLI would skip changed paths that the stamp would cover, because the branch's .coderabbit.yaml filters them out (CodeRabbit matches filters without case):";
+const SKIPPED_FIX =
+  "Move the filter change to its own pull request or fix the path's case, or push without a CLI review:";
 const HELP = [
   'usage: bun run review:local          review the committed branch against origin/main with the CodeRabbit CLI and stamp its diff',
   '       bun scripts/dev/review-local.ts --pre-push   check the refs Git pushes (stdin); run by .husky/pre-push',
@@ -420,17 +424,111 @@ describe('review:local', () => {
     });
   });
 
-  test('round 2 reviews the whole diff when the stamped commit is not on origin', () => {
+  test('round 2 reviews only the commits since a stamped commit that is not on origin', () => {
     const cwd = repo();
     const first = commit(cwd, { 'notes/a.txt': 'one\n' });
     writeStamp(cwd, fingerprint(cwd), { head: first, round: 1 });
-    commit(cwd, { 'notes/a.txt': 'two\n' });
+    const head = commit(cwd, { 'notes/a.txt': 'two\n' });
+    const fp = fingerprint(cwd);
+    const args = ['review', '--agent', '--committed', '--base-commit', first];
     const result = run(cwd, [], { cli: completeCli() });
-    expect(result.code).toBe(0);
-    expect(result.calls).toEqual([{ args: CLI_ARGS, cwd }]);
-    expect(result.out[0]).toBe(
-      `review-local: full review (round 2): ${first} is not on origin yet, and the CLI compares only with a pushed commit`,
-    );
+    expect(result).toEqual({
+      code: 0,
+      out: [
+        `review-local: incremental review (round 2) of the commits since ${first}`,
+        `review-local: running coderabbit ${args.join(' ')} on ${head} (${fp})`,
+        'review-local: 0 findings',
+        `review-local: stamp written for ${fp} (round 2)`,
+      ],
+      err: [],
+      calls: [{ args, cwd }],
+    });
+  });
+
+  test('runs no CLI review when the branch has no .coderabbit.yaml, because the CLI would read another config file', () => {
+    const cwd = repo();
+    git(cwd, 'rm', '--quiet', '.coderabbit.yaml');
+    commit(cwd, {
+      '.coderabbit.yml':
+        "reviews:\n  path_filters:\n    - '!bun.lock'\n    - '!auth/**'\n",
+      'auth/check.ts': 'x\n',
+      'supabase/schemas/10_quotes.sql': 'a\n',
+    });
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        'review-local: the branch has no .coderabbit.yaml, so the CodeRabbit CLI would use another configuration that review:local does not check, and the stamp could cover paths it skips',
+        'Keep .coderabbit.yaml on the branch, or push without a CLI review:',
+        '  CODERABBIT_CLI_SKIP="<reason>" git push',
+      ],
+      calls: [],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
+  test('reviews a branch with .coderabbit.yml next to .coderabbit.yaml, which the CLI reads first', () => {
+    const cwd = repo();
+    const head = commit(cwd, {
+      '.coderabbit.yml': "reviews:\n  path_filters:\n    - '!auth/**'\n",
+      'auth/check.ts': 'x\n',
+    });
+    const fp = fingerprint(cwd);
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 0,
+      out: [
+        FIRST_ROUND,
+        `review-local: running coderabbit ${CLI_ARGS.join(' ')} on ${head} (${fp})`,
+        'review-local: 0 findings',
+        `review-local: stamp written for ${fp} (round 1)`,
+      ],
+      err: [],
+      calls: [{ args: CLI_ARGS, cwd }],
+    });
+  });
+
+  test('runs no CLI review when origin/main excludes a changed path only in another case', () => {
+    const cwd = repo();
+    commit(cwd, {
+      'Bun.lock': 'x\n',
+      'supabase/schemas/10_quotes.sql': 'a\n',
+    });
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        SKIPPED,
+        '  Bun.lock',
+        SKIPPED_FIX,
+        '  CODERABBIT_CLI_SKIP="<reason>" git push',
+      ],
+      calls: [],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
+  test('reviews a branch that changes a path origin/main excludes in the same case', () => {
+    const cwd = repo();
+    const head = commit(cwd, {
+      'bun.lock': 'x\n',
+      'supabase/schemas/10_quotes.sql': 'a\n',
+    });
+    const fp = fingerprint(cwd);
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 0,
+      out: [
+        FIRST_ROUND,
+        `review-local: running coderabbit ${CLI_ARGS.join(' ')} on ${head} (${fp})`,
+        'review-local: 0 findings',
+        `review-local: stamp written for ${fp} (round 1)`,
+      ],
+      err: [],
+      calls: [{ args: CLI_ARGS, cwd }],
+    });
   });
 
   test('a stamp that names another fingerprint is neither a review nor a round', () => {
@@ -525,10 +623,10 @@ describe('review:local', () => {
       code: 1,
       out: [],
       err: [
-        "review-local: the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:",
+        SKIPPED,
         '  auth/check.ts',
         '  auth/role.ts',
-        'Move that exclusion to its own pull request, or push without a CLI review:',
+        SKIPPED_FIX,
         '  CODERABBIT_CLI_SKIP="<reason>" git push',
       ],
       calls: [],
@@ -549,10 +647,10 @@ describe('review:local', () => {
       code: 1,
       out: [],
       err: [
-        "review-local: the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:",
+        SKIPPED,
         '  .coderabbit.yaml',
         '  auth/check.ts',
-        'Move that exclusion to its own pull request, or push without a CLI review:',
+        SKIPPED_FIX,
         '  CODERABBIT_CLI_SKIP="<reason>" git push',
       ],
       calls: [],
@@ -573,9 +671,9 @@ describe('review:local', () => {
       code: 1,
       out: [],
       err: [
-        "review-local: the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:",
+        SKIPPED,
         '  auth/check.ts',
-        'Move that exclusion to its own pull request, or push without a CLI review:',
+        SKIPPED_FIX,
         '  CODERABBIT_CLI_SKIP="<reason>" git push',
       ],
       calls: [],
@@ -681,6 +779,28 @@ describe('review:local --pre-push', () => {
     );
     const result = run(cwd, ['--pre-push'], { stdin: pushLine(head) });
     expect(result.code).toBe(1);
+  });
+
+  test('a refused branch that is not checked out is reviewed after checking it out', () => {
+    const cwd = repo();
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    const fp = fingerprint(cwd);
+    git(cwd, 'checkout', '--quiet', 'main');
+    const result = run(cwd, ['--pre-push'], { stdin: pushLine(head) });
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        `review-local: feature changes critical paths without a CodeRabbit CLI review of its diff (${fp}):`,
+        '  supabase/schemas/10_quotes.sql',
+        'Check it out and review it with:',
+        '  git checkout feature',
+        '  bun run review:local',
+        STALE_BASE,
+        ...BYPASS,
+      ],
+      calls: [],
+    });
   });
 
   test('passes a critical push with a stamp for its diff', () => {
