@@ -5,3 +5,6 @@ dist/
 
 # Design artboards are generated HTML
 design/
+
+# Third-party skills are installed unmodified (skills-lock.json)
+.agents/skills/pr-review-discipline/

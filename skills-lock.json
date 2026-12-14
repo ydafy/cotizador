@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "pr-review-discipline": {
+      "commit": "c8a67b51201a27f3f4c20854e56fc88f4ebdefb6",
+      "computedHash": "33d66cb28d05791cf41bfe582b9b817854544fd6ae951d78c29bbf11b955c50a",
+      "installMode": "copy",
+      "skillPath": "skills/pr-review-discipline/SKILL.md",
+      "source": "decode2/pr-review-discipline",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
