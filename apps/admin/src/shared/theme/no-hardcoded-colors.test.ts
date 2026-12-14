@@ -2,10 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-// ADR 0006: components and styles use the CSS variables of tokens.css only.
-// tokens.css is the one file with raw colors, so T7 can generate it.
+// ADR 0006: components and styles use the CSS variables that
+// @cotizador/design-tokens generates. The admin holds no raw color at all.
 const APP_ROOT = join(import.meta.dir, '..', '..', '..');
-const TOKENS_FILE = 'src/shared/theme/tokens.css';
 
 // In a script: a quoted hex literal. In CSS or HTML: a hex after a property
 // colon, so an id selector such as `#root` does not count.
@@ -37,7 +36,7 @@ const sourceFiles = (dir: string): string[] =>
       : [];
   });
 
-describe('raw colors stay in tokens.css', () => {
+describe('the admin holds no raw color', () => {
   test('the matcher finds hex and functional colors and skips selectors', () => {
     expect(findRawColors('a.tsx', "const c = '#FFC20E';")).toEqual([
       'a.tsx:1 #FFC20E',
@@ -53,7 +52,7 @@ describe('raw colors stay in tokens.css', () => {
     ).toEqual([]);
   });
 
-  test('no raw color outside src/shared/theme/tokens.css', () => {
+  test('no raw color in index.html or src', () => {
     const files = [
       join(APP_ROOT, 'index.html'),
       ...sourceFiles(join(APP_ROOT, 'src')),
@@ -62,9 +61,6 @@ describe('raw colors stay in tokens.css', () => {
     let scanned = 0;
     for (const file of files) {
       const rel = relative(APP_ROOT, file).split(sep).join('/');
-      if (rel === TOKENS_FILE) {
-        continue;
-      }
       scanned += 1;
       offenders.push(...findRawColors(rel, readFileSync(file, 'utf8')));
     }
