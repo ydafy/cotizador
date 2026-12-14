@@ -1,0 +1,32 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "lint": {
+      "outputs": []
+    },
+    "typecheck": {
+      "outputs": []
+    },
+    "test": {
+      "outputs": []
+    },
+    "//#lint": {
+      "inputs": ["$TURBO_DEFAULT$", "oxlint.config.ts"],
+      "outputs": []
+    },
+    "//#typecheck": {
+      "inputs": [
+        "scripts/**/*.ts",
+        "oxlint.config.ts",
+        "tsconfig.json",
+        "tooling/typescript/*.json",
+        "package.json"
+      ],
+      "outputs": []
+    },
+    "//#test": {
+      "inputs": ["scripts/**", "package.json", "bunfig.toml"],
+      "outputs": []
+    }
+  }
+}
