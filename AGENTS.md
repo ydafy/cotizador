@@ -96,4 +96,5 @@ When you find a bug, gap, or idea that is not part of the task, do not fix it. O
 
 - Code, identifiers, comments, tests, commits, and docs are in English. UI copy is Spanish for Mexico with "tú" ([`docs/conventions.md`](docs/conventions.md)).
 - Speak up. When you see a risk or a better practice, say so with a recommendation and ask for a decision. Sort it by the foundation-versus-capacity rule in [`docs/conventions.md`](docs/conventions.md).
+- CodeRabbit reviews every pull request. The `coderabbit-gate` check blocks a pull request that touches a critical path ([`scripts/ci/coderabbit-gate.ts`](scripts/ci/coderabbit-gate.ts)) until its review of the head commit completes. After you fix its findings, comment `@coderabbitai review` once.
 - If an unrelated failure blocks verification, report the command and its output and stop for a decision. Never weaken a test to get green.
