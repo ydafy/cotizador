@@ -12,9 +12,10 @@
 // - The base branch's .coderabbit.yaml for the excluded paths, never the pull
 //   request's copy: a pull request could exclude its own changes.
 // - A review of an older commit of the pull request covers the head when the
-//   pull request's own diff, without the excluded paths, has the same
-//   `git patch-id` at both: a merge of the base or a change to a generated file
-//   needs no new review. A review that started before the base branch changed
+//   pull request's own diff, without the excluded paths, changes the same paths
+//   from the same blobs to the same blobs at both (diffIdAt): a merge of the
+//   base that touches other paths or a change to a generated file needs no new
+//   review. A review that started before the base branch changed
 //   (retargeted or force-pushed) does not count.
 // - The workflow and this script as the pull request has them. A pull request
 //   that edits them can pass itself; both paths are critical, so the maintainer
@@ -77,8 +78,8 @@ export type GateState = {
   files: string[];
   // CodeRabbit check runs on the pull request's commits, newest first.
   checkRuns: CheckRun[];
-  // patchIdAt() of the head and of each reviewed commit; '' is an empty diff.
-  patchIds: Record<string, string>;
+  // diffIdAt() of the head and of each reviewed commit; '' is an empty diff.
+  diffIds: Record<string, string>;
   // When the pull request's base last changed, or null.
   baseChangedAt?: string | null;
 };
@@ -131,10 +132,10 @@ function coveringReviews(state: GateState) {
 }
 
 export function decideGate(state: GateState): GateResult {
-  const { headSha: head, patchIds } = state;
+  const { headSha: head, diffIds } = state;
   if (!state.files.some(isCriticalPath))
     return { exitCode: 0, lines: [NOT_CRITICAL] };
-  const headId = patchIds[head];
+  const headId = diffIds[head];
   if (headId === '') return { exitCode: 0, lines: [NOTHING_TO_REVIEW] };
 
   const { reviewed, notes } = coveringReviews(state);
@@ -143,7 +144,7 @@ export function decideGate(state: GateState): GateResult {
   const same =
     headId === undefined
       ? undefined
-      : reviewed.find((sha) => patchIds[sha] === headId);
+      : reviewed.find((sha) => diffIds[sha] === headId);
   if (same)
     return {
       exitCode: 0,
@@ -212,12 +213,12 @@ const GIT_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
 );
 
-function spawn(command: string, cwd: string, stdin?: Uint8Array): Exec {
+function spawn(command: string, cwd: string): Exec {
   return (args) => {
     const result = Bun.spawnSync([command, ...args], {
       cwd,
       env: GIT_ENV,
-      stdin: stdin ?? 'ignore',
+      stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
     });
@@ -269,51 +270,40 @@ function reviewExcludesAt(cwd: string, base: string): string[] {
   return config.exitCode === 0 ? reviewExcludes(config.stdout) : [];
 }
 
-// The stable patch id of the pull request's own diff at `sha` (merge base to
-// `sha`, without the excluded paths), or '' for an empty diff. Without context
-// lines, a merge of the base keeps it; whitespace counts (`--verbatim`). A text
-// diff hides a binary file's content, so the blob ids of binary changes are
-// hashed in.
-export function patchIdAt(
+// The id of the pull request's own changes at `sha`: a hash of the raw diff
+// from the merge base to `sha` without the excluded paths, or '' when that
+// diff is empty. Each line holds a path, its old and new mode, and its old and
+// new blob, so two commits share an id only when every reviewed path goes from
+// the same content to the same content. A merge of the base that touches other
+// paths keeps the id; an edit moved to another place, a binary, an empty file
+// or a mode change does not. -z keeps a non-ASCII path unquoted.
+export function diffIdAt(
   cwd: string,
   base: string,
   sha: string,
   excludes: string[],
 ): string {
-  const git = spawn('git', cwd);
-  const range = [
-    '--no-renames',
-    mergeBase(cwd, base, sha),
-    sha,
-    '--',
-    '.',
-    ...excludes.map((path) => `:(exclude,glob)${path}`),
-  ];
-  const diff = Bun.spawnSync(
-    ['git', 'diff', '--no-color', '--no-ext-diff', '-U0', ...range],
-    { cwd, env: GIT_ENV, stdout: 'pipe', stderr: 'pipe' },
-  );
-  if (diff.exitCode !== 0)
-    throw new Error(`git diff failed: ${diff.stderr.toString().trim()}`);
-  const id = spawn('git', cwd, diff.stdout)(['patch-id', '--verbatim']);
-  const textId = must(id, 'git patch-id').trim().split(/\s+/)[0] ?? '';
-  // `--raw` lines read `:<mode> <mode> <old blob> <new blob> <status>\t<path>`;
-  // `--numstat` shows `-\t-` for a binary file.
-  const binary = new Set(
-    must(git(['diff', '--numstat', '-z', ...range]), 'git diff --numstat')
-      .split('\0')
-      .filter((entry) => entry.startsWith('-\t-\t'))
-      .map((entry) => entry.slice(4)),
-  );
-  if (binary.size === 0) return textId;
-  const blobs = must(
-    git(['diff', '--raw', '--no-abbrev', ...range]),
+  const raw = must(
+    spawn(
+      'git',
+      cwd,
+    )([
+      'diff',
+      '--raw',
+      '-z',
+      '--no-abbrev',
+      '--no-renames',
+      mergeBase(cwd, base, sha),
+      sha,
+      '--',
+      '.',
+      ...excludes.map((path) => `:(exclude,glob)${path}`),
+    ]),
     'git diff --raw',
-  )
-    .split('\n')
-    .filter((line) => binary.has(line.split('\t')[1] ?? ''));
-  const hasher = new Bun.CryptoHasher('sha1');
-  hasher.update([textId, ...blobs].join('\n'));
+  );
+  if (raw === '') return '';
+  const hasher = new Bun.CryptoHasher('sha256');
+  hasher.update(raw);
   return hasher.digest('hex');
 }
 
@@ -392,12 +382,12 @@ export function runLive(gh: Exec, cwd: string, opts: LiveOptions): LiveResult {
       headSha: head,
       files: changedFiles(cwd, base, head),
       checkRuns: [],
-      patchIds: {},
+      diffIds: {},
     };
     if (state.files.some(isCriticalPath)) {
       const excludes = reviewExcludesAt(cwd, base);
-      state.patchIds[head] = patchIdAt(cwd, base, head, excludes);
-      if (state.patchIds[head] !== '') {
+      state.diffIds[head] = diffIdAt(cwd, base, head, excludes);
+      if (state.diffIds[head] !== '') {
         state.baseChangedAt = readBaseChange(gh, repo, pr);
         state.checkRuns.push(...readRuns(gh, repo, head));
         if (decideGate(state).exitCode !== 0) {
@@ -423,7 +413,7 @@ export function runLive(gh: Exec, cwd: string, opts: LiveOptions): LiveResult {
               spawn('git', cwd)(['cat-file', '-e', `${sha}^{commit}`])
                 .exitCode === 0;
             if (exists && runs.some(isCompletedReview))
-              state.patchIds[sha] = patchIdAt(cwd, base, sha, excludes);
+              state.diffIds[sha] = diffIdAt(cwd, base, sha, excludes);
             if (decideGate(state).exitCode === 0) break;
           }
         }

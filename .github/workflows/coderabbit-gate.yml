@@ -73,7 +73,11 @@ jobs:
       # For each open pull request whose head is the reviewed commit: a gate run
       # still running may have read the check runs before the review finished,
       # so the job waits for it (at most 6 minutes; the gate's own limit is 5).
-      # Then it re-runs the latest gate run unless it passed. A failure for one
+      # Then it re-runs the latest gate run of that pull request unless it
+      # passed: the head filter alone would pick one pull request's run for every
+      # pull request with that head. A run lists its pull requests only when the
+      # head branch is in this repository, so a run that lists none (a fork) is
+      # the fallback. A failure for one
       # pull request does not stop the others; the job fails at the end. Each gh
       # call in the loop reads /dev/null so it cannot consume the list.
       - name: Re-run the gate
@@ -85,10 +89,13 @@ jobs:
           set -euo pipefail
           prs="$(gh api "repos/$GH_REPO/commits/$CHECK_SHA/pulls" \
             --jq ".[] | select(.state == \"open\" and .head.sha == \"$CHECK_SHA\") | .number")"
-          runs="repos/$GH_REPO/actions/workflows/coderabbit-gate.yml/runs?event=pull_request&head_sha=$CHECK_SHA&per_page=1"
+          runs="repos/$GH_REPO/actions/workflows/coderabbit-gate.yml/runs?event=pull_request&head_sha=$CHECK_SHA&per_page=100"
           failed=0
           for pr in $prs; do
-            if ! latest="$(gh api "$runs" --jq '.workflow_runs[0] // empty | "\(.id) \(.status) \(.conclusion)"' < /dev/null)"; then
+            newest='[.workflow_runs[] | select(any(.pull_requests[]?; .number == '"$pr"'))][0]'
+            newest+=' // [.workflow_runs[] | select((.pull_requests | length) == 0)][0]'
+            newest+=' // empty | "\(.id) \(.status) \(.conclusion)"'
+            if ! latest="$(gh api "$runs" --jq "$newest" < /dev/null)"; then
               echo "::error::reading the coderabbit-gate runs of #$pr failed"
               failed=1
               continue

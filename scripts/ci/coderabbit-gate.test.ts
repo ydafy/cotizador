@@ -58,7 +58,7 @@ function state(overrides: Partial<GateState> = {}): GateState {
     headSha: HEAD,
     files: ['supabase/schemas/10_quotes.sql'],
     checkRuns: [],
-    patchIds: { [HEAD]: 'head-id' },
+    diffIds: { [HEAD]: 'head-id' },
     ...overrides,
   };
 }
@@ -113,7 +113,7 @@ describe('decideGate', () => {
   });
 
   test('passes when every change is in the excluded paths', () => {
-    expect(decideGate(state({ patchIds: { [HEAD]: '' } }))).toEqual({
+    expect(decideGate(state({ diffIds: { [HEAD]: '' } }))).toEqual({
       exitCode: 0,
       lines: [NOTHING_TO_REVIEW],
     });
@@ -173,7 +173,7 @@ describe('decideGate', () => {
       decideGate(
         state({
           checkRuns: [run(OLDER)],
-          patchIds: { [HEAD]: 'same', [OLDER]: 'same' },
+          diffIds: { [HEAD]: 'same', [OLDER]: 'same' },
         }),
       ),
     ).toEqual({
@@ -189,7 +189,7 @@ describe('decideGate', () => {
       decideGate(
         state({
           checkRuns: [run(OLDER)],
-          patchIds: { [HEAD]: 'new', [OLDER]: 'old' },
+          diffIds: { [HEAD]: 'new', [OLDER]: 'old' },
         }),
       ),
     ).toEqual({ exitCode: 1, lines: [WAITING(HEAD)] });
@@ -380,6 +380,116 @@ describe('runLive', () => {
     const cwd = repo();
     const reviewed = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
     const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'b\n' });
+    const gh = fakeGh({
+      runs: { [reviewed]: [run(reviewed)] },
+      commits: [reviewed, head],
+    });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 1,
+      lines: [WAITING(head)],
+      errors: [],
+    });
+  });
+
+  test('waits when a later commit makes the same edit at another place', () => {
+    const cwd = repo();
+    git(cwd, ['checkout', '--quiet', 'main']);
+    commit(cwd, { 'supabase/schemas/10_quotes.sql': 'x\nm\nx\n' });
+    git(cwd, ['checkout', '--quiet', 'pr']);
+    git(cwd, ['merge', '--quiet', '--no-edit', 'main']);
+    const reviewed = commit(cwd, {
+      'supabase/schemas/10_quotes.sql': 'y\nm\nx\n',
+    });
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'x\nm\ny\n' });
+    const gh = fakeGh({
+      runs: { [reviewed]: [run(reviewed)] },
+      commits: [reviewed, head],
+    });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 1,
+      lines: [WAITING(head)],
+      errors: [],
+    });
+  });
+
+  test('waits when a later commit changes a binary file at a non-ASCII path', () => {
+    const cwd = repo();
+    const reviewed = commit(cwd, { 'supabase/señal.bin': 'a\0b\n' });
+    const head = commit(cwd, { 'supabase/señal.bin': 'a\0c\n' });
+    const gh = fakeGh({
+      runs: { [reviewed]: [run(reviewed)] },
+      commits: [reviewed, head],
+    });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 1,
+      lines: [WAITING(head)],
+      errors: [],
+    });
+  });
+
+  test('waits for a review of a change without lines, such as an empty file', () => {
+    const cwd = repo();
+    const head = commit(cwd, { 'supabase/schemas/20_empty.sql': '' });
+    const gh = fakeGh({ commits: [head] });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 1,
+      lines: [WAITING(head)],
+      errors: [],
+    });
+  });
+
+  test('waits for a review of a change to the mode of a file only', () => {
+    const cwd = repo();
+    git(cwd, ['checkout', '--quiet', 'main']);
+    commit(cwd, { 'scripts/ci/run.sh': 'echo\n' });
+    git(cwd, ['checkout', '--quiet', 'pr']);
+    git(cwd, ['merge', '--quiet', '--no-edit', 'main']);
+    git(cwd, ['update-index', '--chmod=+x', 'scripts/ci/run.sh']);
+    git(cwd, ['commit', '--quiet', '-m', 'chore: make it executable']);
+    const head = git(cwd, ['rev-parse', 'HEAD']);
+    const gh = fakeGh({ commits: [head] });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 1,
+      lines: [WAITING(head)],
+      errors: [],
+    });
+  });
+
+  test('keeps a review when the base is merged and touched other files', () => {
+    const cwd = repo();
+    const reviewed = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    git(cwd, ['checkout', '--quiet', 'main']);
+    commit(cwd, { 'docs/notes.md': 'n\n' });
+    git(cwd, ['checkout', '--quiet', 'pr']);
+    git(cwd, ['merge', '--quiet', '--no-edit', 'main']);
+    const head = git(cwd, ['rev-parse', 'HEAD']);
+    const gh = fakeGh({
+      runs: { [reviewed]: [run(reviewed)] },
+      commits: [reviewed, head],
+    });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 0,
+      lines: [
+        `CodeRabbit reviewed ${reviewed}, and the pull request's changes are the same at ${head}`,
+      ],
+      errors: [],
+    });
+  });
+
+  test('waits when the merged base changed a file the pull request changes', () => {
+    const cwd = repo();
+    git(cwd, ['checkout', '--quiet', 'main']);
+    commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\nm\nm\nm\nz\n' });
+    git(cwd, ['checkout', '--quiet', 'pr']);
+    git(cwd, ['merge', '--quiet', '--no-edit', 'main']);
+    const reviewed = commit(cwd, {
+      'supabase/schemas/10_quotes.sql': 'b\nm\nm\nm\nz\n',
+    });
+    git(cwd, ['checkout', '--quiet', 'main']);
+    commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\nm\nm\nm\ny\n' });
+    git(cwd, ['checkout', '--quiet', 'pr']);
+    git(cwd, ['merge', '--quiet', '--no-edit', 'main']);
+    const head = git(cwd, ['rev-parse', 'HEAD']);
     const gh = fakeGh({
       runs: { [reviewed]: [run(reviewed)] },
       commits: [reviewed, head],
