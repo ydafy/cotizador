@@ -95,9 +95,11 @@ jobs:
             [[ -n "${pr:-}" ]] || continue
             newest='[.workflow_runs[] | select(any(.pull_requests[]?; .number == '"$pr"'))][0]'
             newest+=' // [.workflow_runs[] | select((.pull_requests | length) == 0'
-            newest+=' and .head_branch == "'"$head_ref"'" and .head_repository.full_name == "'"$head_repo"'")][0]'
+            newest+=' and .head_branch == env.HEAD_REF and .head_repository.full_name == env.HEAD_REPO)][0]'
             newest+=' // empty | "\(.id) \(.status) \(.conclusion)"'
-            if ! latest="$(gh api "$runs" --jq "$newest" < /dev/null)"; then
+            # The branch and repository reach jq as environment values, never
+            # spliced into the filter: a branch name may contain a quote.
+            if ! latest="$(HEAD_REF="$head_ref" HEAD_REPO="$head_repo" gh api "$runs" --jq "$newest" < /dev/null)"; then
               echo "::error::reading the coderabbit-gate runs of #$pr failed"
               failed=1
               continue
