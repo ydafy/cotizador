@@ -111,6 +111,34 @@ function fingerprintOf(cwd: string, sha: string): string {
   return diffIdAt(cwd, BASE, sha, reviewExcludesAt(cwd, BASE));
 }
 
+// The changed paths that the branch's own .coderabbit.yaml excludes and
+// origin/main's does not. The CLI reads the branch's config, so it would skip
+// them while the fingerprint, which uses origin/main's exclusions, covers them.
+function skippedByBranchConfig(cwd: string, head: string): string[] {
+  const base = reviewExcludesAt(cwd, BASE);
+  const extra = reviewExcludesAt(cwd, head).filter(
+    (path) => !base.includes(path),
+  );
+  if (extra.length === 0) return [];
+  const mergeBase = git(cwd, ['merge-base', BASE, head]);
+  const changed = (excludes: string[]) =>
+    git(cwd, [
+      'diff',
+      '-z',
+      '--name-only',
+      '--no-renames',
+      mergeBase,
+      head,
+      '--',
+      '.',
+      ...excludes.map((path) => `:(exclude,glob)${path}`),
+    ])
+      .split('\0')
+      .filter(Boolean);
+  const reviewed = new Set(changed([...base, ...extra]));
+  return changed(base).filter((path) => !reviewed.has(path));
+}
+
 function stampDir(cwd: string): string {
   return join(
     resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir'])),
@@ -193,7 +221,9 @@ type CliEvent = {
 };
 
 // The CLI's --agent output: one JSON event per line, among plain text lines
-// such as tips, which are ignored.
+// such as tips, which are ignored. The first real run, with CLI 0.9.9
+// (2026-12-14), matched this format: `finding` events with the fields above
+// and a final `complete` event with status `review_completed`.
 function parseEvents(stdout: string): CliEvent[] {
   const events: CliEvent[] = [];
   for (const line of stdout.split('\n')) {
@@ -254,6 +284,20 @@ function review(deps: Deps): number {
   const round = prior ? prior.round + 1 : 1;
   if (round > ROUND_CAP) {
     CAP(round).forEach((line) => err(line));
+    return 1;
+  }
+  const skipped = skippedByBranchConfig(cwd, head);
+  if (skipped.length > 0) {
+    err(
+      `${PREFIX} the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:`,
+    );
+    skipped.slice(0, MAX_LISTED).forEach((path) => err(`  ${path}`));
+    if (skipped.length > MAX_LISTED)
+      err(`  and ${skipped.length - MAX_LISTED} more`);
+    err(
+      'Move that exclusion to its own pull request, or push without a CLI review:',
+    );
+    err('  CODERABBIT_CLI_SKIP="<reason>" git push');
     return 1;
   }
   // The CLI reads --base-commit from the remote, so only a pushed commit
@@ -332,11 +376,15 @@ function review(deps: Deps): number {
     `${PREFIX} ${findings.length} finding${findings.length === 1 ? '' : 's'}`,
   );
 
-  // The stamp counts only for the diff the CLI saw.
+  // The stamp counts only for the diff the CLI saw: a new commit or a fetch
+  // of origin/main during the run can change it.
   const after = git(cwd, ['rev-parse', 'HEAD']);
-  if (after !== head && fingerprintOf(cwd, after) !== fingerprint) {
+  const afterFingerprint = fingerprintOf(cwd, after);
+  if (afterFingerprint !== fingerprint) {
     err(
-      `${PREFIX} HEAD changed while the CLI ran (${head} -> ${after}); no stamp written, run it again`,
+      after !== head
+        ? `${PREFIX} HEAD changed while the CLI ran (${head} -> ${after}); no stamp written, run it again`
+        : `${PREFIX} the comparison with origin/main changed while the CLI ran (${fingerprint} -> ${afterFingerprint}); no stamp written, run it again`,
     );
     return 1;
   }

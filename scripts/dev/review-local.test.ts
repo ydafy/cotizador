@@ -399,6 +399,117 @@ describe('review:local', () => {
     expect(result.calls).toEqual([{ args: CLI_ARGS, cwd }]);
   });
 
+  test('writes no stamp when HEAD changes the diff while the CLI runs', () => {
+    const cwd = repo();
+    const head = commit(cwd, { 'notes/a.txt': 'one\n' });
+    const fp = fingerprint(cwd);
+    let after = '';
+    const result = run(cwd, [], {
+      cli: () => {
+        after = commit(cwd, { 'notes/a.txt': 'two\n' });
+        return completeCli()();
+      },
+    });
+    expect(result).toEqual({
+      code: 1,
+      out: [
+        FIRST_ROUND,
+        `review-local: running coderabbit ${CLI_ARGS.join(' ')} on ${head} (${fp})`,
+        'review-local: 0 findings',
+      ],
+      err: [
+        `review-local: HEAD changed while the CLI ran (${head} -> ${after}); no stamp written, run it again`,
+      ],
+      calls: [{ args: CLI_ARGS, cwd }],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
+  test('writes no stamp when origin/main changes the diff while the CLI runs and HEAD does not', () => {
+    const cwd = repo();
+    const head = commit(cwd, {
+      'notes/a.txt': 'one\n',
+      'notes/b.md': 'two\n',
+    });
+    const fp = fingerprint(cwd);
+    let moved = '';
+    const result = run(cwd, [], {
+      cli: () => {
+        // origin/main now excludes notes/*.md: a fetch during the review.
+        git(cwd, 'checkout', '--quiet', '--detach', 'origin/main');
+        moved = commit(cwd, {
+          '.coderabbit.yaml':
+            "reviews:\n  path_filters:\n    - '!bun.lock'\n    - '!notes/*.md'\n",
+        });
+        git(cwd, 'update-ref', 'refs/remotes/origin/main', moved);
+        git(cwd, 'checkout', '--quiet', 'feature');
+        return completeCli()();
+      },
+    });
+    const now = fingerprint(cwd, head);
+    expect(now).not.toBe(fp);
+    expect(result).toEqual({
+      code: 1,
+      out: [
+        FIRST_ROUND,
+        `review-local: running coderabbit ${CLI_ARGS.join(' ')} on ${head} (${fp})`,
+        'review-local: 0 findings',
+      ],
+      err: [
+        `review-local: the comparison with origin/main changed while the CLI ran (${fp} -> ${now}); no stamp written, run it again`,
+      ],
+      calls: [{ args: CLI_ARGS, cwd }],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
+  test('runs no CLI review when the branch excludes changed paths that origin/main reviews', () => {
+    const cwd = repo();
+    commit(cwd, {
+      '.coderabbit.yaml':
+        "reviews:\n  path_filters:\n    - '!bun.lock'\n    - '!auth/**'\n",
+      'auth/check.ts': 'x\n',
+      'auth/role.ts': 'y\n',
+      'notes/a.txt': 'one\n',
+    });
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        "review-local: the branch's .coderabbit.yaml excludes changed paths that origin/main's does not, so the CodeRabbit CLI would skip them and the stamp would cover them unreviewed:",
+        '  auth/check.ts',
+        '  auth/role.ts',
+        'Move that exclusion to its own pull request, or push without a CLI review:',
+        '  CODERABBIT_CLI_SKIP="<reason>" git push',
+      ],
+      calls: [],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
+  test('reviews a branch whose new exclusions match none of its changes', () => {
+    const cwd = repo();
+    const head = commit(cwd, {
+      '.coderabbit.yaml':
+        "reviews:\n  path_filters:\n    - '!bun.lock'\n    - '!design/**'\n",
+      'auth/check.ts': 'x\n',
+    });
+    const fp = fingerprint(cwd);
+    const result = run(cwd, [], { cli: completeCli() });
+    expect(result).toEqual({
+      code: 0,
+      out: [
+        FIRST_ROUND,
+        `review-local: running coderabbit ${CLI_ARGS.join(' ')} on ${head} (${fp})`,
+        'review-local: 0 findings',
+        `review-local: stamp written for ${fp} (round 1)`,
+      ],
+      err: [],
+      calls: [{ args: CLI_ARGS, cwd }],
+    });
+  });
+
   test('from round 3 it runs no CLI review and prints the skip command', () => {
     const cwd = repo();
     const second = commit(cwd, { 'notes/a.txt': 'one\n' });

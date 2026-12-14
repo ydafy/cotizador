@@ -401,8 +401,11 @@ export type LiveResult = {
 
 // Reads the pull request through `gh` and git in `cwd`, and decides. The head's
 // check runs come first, then those of every other commit, newest first: all
-// of them count the review rounds.
+// of them count the review rounds. Once a review covers the head, a failed
+// read of the older commits only leaves the round count short, so it is
+// reported and the gate still passes.
 export function runLive(gh: Exec, cwd: string, opts: LiveOptions): LiveResult {
+  const errors: string[] = [];
   try {
     const { repo, pr, head, base } = opts;
     const state: GateState = {
@@ -418,40 +421,61 @@ export function runLive(gh: Exec, cwd: string, opts: LiveOptions): LiveResult {
       if (state.diffIds[head] !== '') {
         state.baseChangedAt = readBaseChange(gh, repo, pr);
         state.checkRuns.push(...readRuns(gh, repo, head));
-        const commits = must(
-          gh([
-            'api',
-            '--paginate',
-            `repos/${repo}/pulls/${pr}/commits`,
-            '--jq',
-            '.[].sha',
-          ]),
-          'reading commits',
-        )
-          .split('\n')
-          .map((line) => line.trim())
-          .filter((sha) => sha !== '' && sha !== head)
-          .toReversed();
-        for (const sha of commits) {
-          const runs = readRuns(gh, repo, sha);
-          state.checkRuns.push(...runs);
-          // A commit dropped by a force push is no longer in the history.
-          // Once a review covers the head, the others only count rounds.
-          if (
-            decideGate(state).exitCode !== 0 &&
-            runs.some(isCompletedReview) &&
-            spawn('git', cwd)(['cat-file', '-e', `${sha}^{commit}`])
-              .exitCode === 0
-          )
-            state.diffIds[sha] = diffIdAt(cwd, base, sha, excludes);
+        try {
+          readOlderRuns(gh, cwd, opts, state, excludes);
+        } catch (error) {
+          if (decideGate(state).exitCode !== 0) throw error;
+          errors.push(
+            `could not count the CodeRabbit review rounds: ${errorMessage(error)}`,
+          );
         }
       }
     }
     const result = decideGate(state);
-    return { ...result, errors: [] };
+    return { ...result, errors };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { exitCode: 2, lines: [], errors: [message] };
+    return { exitCode: 2, lines: [], errors: [errorMessage(error)] };
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// The check runs of every commit of the pull request but the head, newest
+// first, and the diff ids of the reviewed ones while no review covers the head.
+function readOlderRuns(
+  gh: Exec,
+  cwd: string,
+  { repo, pr, head, base }: LiveOptions,
+  state: GateState,
+  excludes: string[],
+) {
+  const commits = must(
+    gh([
+      'api',
+      '--paginate',
+      `repos/${repo}/pulls/${pr}/commits`,
+      '--jq',
+      '.[].sha',
+    ]),
+    'reading commits',
+  )
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((sha) => sha !== '' && sha !== head)
+    .toReversed();
+  for (const sha of commits) {
+    const runs = readRuns(gh, repo, sha);
+    state.checkRuns.push(...runs);
+    // A commit dropped by a force push is no longer in the history.
+    // Once a review covers the head, the others only count rounds.
+    if (
+      decideGate(state).exitCode !== 0 &&
+      runs.some(isCompletedReview) &&
+      spawn('git', cwd)(['cat-file', '-e', `${sha}^{commit}`]).exitCode === 0
+    )
+      state.diffIds[sha] = diffIdAt(cwd, base, sha, excludes);
   }
 }
 

@@ -590,6 +590,36 @@ describe('runLive', () => {
     });
   });
 
+  test('keeps the review of the head when the round history of an older commit cannot be read', () => {
+    const cwd = repo();
+    const first = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'b\n' });
+    const gh = fakeGh({
+      runs: { [head]: [run(head)] },
+      commits: [first, head],
+      fail: first,
+    });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 0,
+      lines: [`CodeRabbit reviewed ${head}`],
+      errors: [
+        `could not count the CodeRabbit review rounds: reading check runs of ${first} failed: HTTP 502: Bad Gateway`,
+      ],
+    });
+  });
+
+  test('fails with 2 when an older commit cannot be read and no review covers the head', () => {
+    const cwd = repo();
+    const first = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'b\n' });
+    const gh = fakeGh({ commits: [first, head], fail: first });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 2,
+      lines: [],
+      errors: [`reading check runs of ${first} failed: HTTP 502: Bad Gateway`],
+    });
+  });
+
   test('fails with 2 when the API fails', () => {
     const cwd = repo();
     const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
