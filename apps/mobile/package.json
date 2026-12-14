@@ -13,8 +13,8 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@expo-google-fonts/barlow": "0.4.1",
-    "@expo-google-fonts/barlow-condensed": "0.4.1",
+    "@cotizador/design-tokens": "workspace:*",
+    "@expo-google-fonts/roboto-slab": "0.4.2",
     "@sentry/react-native": "~8.28.1",
     "@shopify/restyle": "2.4.5",
     "expo": "~58.1.2",

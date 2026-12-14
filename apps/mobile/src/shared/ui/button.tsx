@@ -14,7 +14,6 @@ export function Button({
       {({ pressed }) => (
         <Box
           backgroundColor={pressed ? 'accentPressed' : 'accent'}
-          borderRadius="m"
           paddingVertical="m"
           paddingHorizontal="xl"
           alignItems="center"
