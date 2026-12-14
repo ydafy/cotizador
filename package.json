@@ -16,8 +16,9 @@
     "lint": "oxlint --deny-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "bun test scripts",
+    "test:e2e": "playwright test",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@cotizador/tsconfig": "workspace:*",
+    "@playwright/test": "1.65.2",
     "@types/bun": "1.4.5",
     "husky": "9.1.7",
     "lint-staged": "17.7.0",

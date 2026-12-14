@@ -2,3 +2,6 @@ bun.lock
 .turbo/
 coverage/
 dist/
+
+# Design artboards are generated HTML
+design/

@@ -1,0 +1,20 @@
+{
+  "extends": "@cotizador/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    // Bun's types only: they and vite/client both declare `import.meta.env` and
+    // `import.meta.hot` with different types. src/env.d.ts lists the variables.
+    "types": ["bun"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite.config.ts",
+    "oxlint.config.ts"
+  ]
+}
