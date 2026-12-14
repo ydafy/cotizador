@@ -39,6 +39,11 @@
     "//#test": {
       "inputs": ["scripts/**", "package.json", "bunfig.toml"],
       "outputs": []
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["VITE_*", "EXPO_PUBLIC_*"]
     }
   }
 }

@@ -16,6 +16,9 @@
   ],
   "scripts": {
     "check": "turbo run lint typecheck test && bun run format:check",
+    "mobile": "cd apps/mobile && bun run start",
+    "admin": "cd apps/admin && bun run dev",
+    "dev": "turbo run dev",
     "lint": "oxlint --deny-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
