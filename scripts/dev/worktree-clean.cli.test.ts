@@ -15,7 +15,10 @@ import { delimiter, join } from 'node:path';
 // on PATH answers `gh pr list` from FAKE_OPEN_PRS (comma-separated branches
 // with an open pull request) or fails when FAKE_GH_FAILS is set. When
 // FAKE_GH_WRITES names a file, it writes that file first, like an editor that
-// saves during the checks. Nothing outside the temp folder is touched.
+// saves during the checks. Tests that put `gitbin` first on PATH get a stub
+// `git` that runs the real one, except `git worktree list` fails while the
+// file named by FAKE_GIT_LIST_FAILS_AFTER exists. Nothing outside the temp
+// folder is touched.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 // Every test spawns git several times: slow on Windows.
@@ -24,6 +27,8 @@ const TIMEOUT_MS = 30_000;
 let root = '';
 let main = '';
 let env: Record<string, string> = {};
+let pathKey = 'PATH';
+let gitBin = '';
 
 function sh(cmd: string[], cwd: string) {
   const result = Bun.spawnSync(cmd, {
@@ -113,13 +118,35 @@ beforeAll(() => {
     { mode: 0o755 },
   );
   writeFileSync(join(bin, 'gh.cmd'), '@bun "%~dp0gh.ts" %*\r\n');
+  gitBin = join(root, 'gitbin');
+  mkdirSync(gitBin);
+  writeFileSync(
+    join(gitBin, 'git.ts'),
+    [
+      "import { existsSync } from 'node:fs';",
+      'const args = Bun.argv.slice(2);',
+      'const marker = process.env.FAKE_GIT_LIST_FAILS_AFTER;',
+      "if (marker && existsSync(marker) && args.includes('worktree') && args.includes('list')) {",
+      "  console.error('fatal: unable to read the worktree list');",
+      '  process.exit(128);',
+      '}',
+      "const real = Bun.spawnSync([process.env.FAKE_REAL_GIT ?? 'git', ...args], { stdio: ['inherit', 'inherit', 'inherit'] });",
+      'process.exit(real.exitCode ?? 1);',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(gitBin, 'git'),
+    '#!/bin/sh\nexec bun "$(dirname "$0")/git.ts" "$@"\n',
+    { mode: 0o755 },
+  );
+  writeFileSync(join(gitBin, 'git.cmd'), '@bun "%~dp0git.ts" %*\r\n');
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] =>
         entry[1] !== undefined && !entry[0].toUpperCase().startsWith('GIT_'),
     ),
   );
-  const pathKey =
+  pathKey =
     Object.keys(inherited).find((key) => key.toUpperCase() === 'PATH') ??
     'PATH';
   env = {
@@ -127,6 +154,7 @@ beforeAll(() => {
     [pathKey]: `${bin}${delimiter}${inherited[pathKey] ?? ''}`,
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: gitConfig,
+    FAKE_REAL_GIT: Bun.which('git') ?? 'git',
   };
   sh(['git', 'init', '-q', '--bare', '-b', 'main', 'origin.git'], root);
   sh(['git', 'clone', '-q', 'origin.git', 'repo'], root);
@@ -306,6 +334,36 @@ describe('worktree:clean', () => {
         });
         expect(readFileSync(late, 'utf8')).toBe('late edit');
         expectUntouched(wt, 'feat/late', ['late.md']);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'a late change, when git refuses the removal and the registration query fails',
+      () => {
+        const wt = worktree('late-query', true);
+        const late = join(wt, 'late-edit.md');
+        const result = clean(['late-query', '--yes'], {
+          FAKE_GH_WRITES: late,
+          FAKE_GIT_LIST_FAILS_AFTER: late,
+          [pathKey]: `${gitBin}${delimiter}${env[pathKey] ?? ''}`,
+        });
+        expect(result).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree remove ${wt}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/late-query (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: [
+            `[worktree-clean] failed: git worktree remove: fatal: '${wt}' contains modified or untracked files, use --force to delete it`,
+            '[worktree-clean] failed: git worktree list: fatal: unable to read the worktree list',
+            '',
+          ].join('\n'),
+        });
+        expect(readFileSync(late, 'utf8')).toBe('late edit');
+        expectUntouched(wt, 'feat/late-query', ['late-query.md']);
       },
       TIMEOUT_MS,
     );

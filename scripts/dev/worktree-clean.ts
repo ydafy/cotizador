@@ -397,9 +397,16 @@ function cleanWorktree(arg: string, apply: boolean): number {
       worktree.path,
     ]);
     if (!removed.ok) {
-      const stillRegistered = parseWorktrees(
-        run(['git', 'worktree', 'list', '--porcelain']).out,
-      ).some((wt) => samePath(wt.path, target));
+      const listed = run(['git', 'worktree', 'list', '--porcelain']);
+      // Without the list, git may still register the folder: keep it.
+      if (!listed.ok) {
+        fail(`failed: git worktree remove: ${removed.err}`);
+        fail(`failed: git worktree list: ${listed.err}`);
+        return 1;
+      }
+      const stillRegistered = parseWorktrees(listed.out).some((wt) =>
+        samePath(wt.path, target),
+      );
       // Git refused before deleting anything: keep the folder.
       if (stillRegistered) {
         fail(`failed: git worktree remove: ${removed.err}`);
