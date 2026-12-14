@@ -1,0 +1,14 @@
+{
+  "extends": "@cotizador/tsconfig/base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "types": ["bun"]
+  },
+  "include": [
+    "generated/**/*.ts",
+    "plugins/**/*.ts",
+    "test/**/*.ts",
+    "terrazzo.config.ts",
+    "oxlint.config.ts"
+  ]
+}

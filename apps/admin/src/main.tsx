@@ -6,7 +6,7 @@ import '@/shared/i18n/i18n';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/shared/theme/fonts';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
-import '@/shared/theme/tokens.css';
+import '@cotizador/design-tokens/tokens.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/shared/theme/global.css';
 

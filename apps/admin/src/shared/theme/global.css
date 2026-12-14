@@ -1,4 +1,8 @@
-/* Base styles. Colors, spacing and fonts come from tokens.css only. */
+/*
+ * Base styles in the Sillar direction (design/brand-form-language/01-sillar.html).
+ * Colors, spacing, borders and type come only from the variables of
+ * @cotizador/design-tokens/tokens.css, never from raw values (ADR 0006).
+ */
 *,
 *::before,
 *::after {
@@ -10,69 +14,64 @@ body {
   min-height: 100vh;
   background: var(--color-background);
   color: var(--color-text-primary);
-  font-family: var(--font-body);
-  font-weight: var(--font-weight-regular);
-  line-height: 1.5;
+  font: var(--typography-body);
+  letter-spacing: var(--typography-body-letter-spacing);
+}
+
+/* Sillar fields are square. */
+input,
+select,
+textarea {
+  border-radius: 0;
+  font: var(--typography-input);
 }
 
 .app-header {
   background: var(--color-header);
   color: var(--color-on-header);
-  padding: var(--spacing-m) var(--spacing-xl);
+  padding: var(--space-m) var(--space-l);
 }
 
 .app-header__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-l);
+  gap: var(--space-l);
 }
 
 .app-header__brand {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-bold);
-  font-size: 1.75rem;
-  letter-spacing: 0.02em;
+  font: var(--typography-brand);
+  letter-spacing: var(--typography-brand-letter-spacing);
 }
 
-/* Hazard stripe: the one decorative element of the brand. */
-.app-header__stripe {
-  height: 6px;
-  margin-top: var(--spacing-m);
-  border-radius: var(--radius-s);
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--color-on-header) 0 12px,
-    var(--color-header) 12px 24px
-  );
-}
-
+/* Not production: the notice pill of the artboard, warning on surface. */
 .env-badge {
-  border-radius: var(--radius-pill);
-  padding: var(--spacing-xxs) var(--spacing-m);
-  font-weight: var(--font-weight-semibold);
-  font-size: 0.875rem;
-  background: var(--color-warning);
-  color: var(--color-on-inverse);
+  padding: var(--space-xs) var(--space-m);
+  border: var(--border-width-default) solid var(--color-warning);
+  background: var(--color-surface);
+  color: var(--color-warning);
+  font: var(--typography-label);
+  letter-spacing: var(--typography-label-letter-spacing);
 }
 
+/* Production: an outline in the top bar's own colors. */
 .env-badge--production {
-  background: var(--color-inverse);
-  color: var(--color-on-inverse);
+  border-color: var(--color-on-header);
+  background: var(--color-header);
+  color: var(--color-on-header);
 }
 
 .page {
   max-width: 960px;
   margin: 0 auto;
-  padding: var(--spacing-xl);
+  padding: var(--space-xl);
 }
 
 .page__title {
-  margin: 0 0 var(--spacing-s);
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-semibold);
-  font-size: 1.5rem;
+  margin: 0 0 var(--space-s);
+  font: var(--typography-heading);
+  letter-spacing: var(--typography-heading-letter-spacing);
 }
 
 .page__text {
@@ -82,15 +81,15 @@ body {
 
 .config-error {
   max-width: 560px;
-  margin: var(--spacing-xxl) auto;
-  padding: var(--spacing-xl);
+  margin: var(--space-xxl) auto;
+  padding: var(--space-xl);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-left: 6px solid var(--color-danger);
-  border-radius: var(--radius-m);
+  border: var(--border-width-default) solid var(--color-border);
+  border-left: var(--border-width-focus) solid var(--color-danger);
 }
 
 .config-error__variables {
-  margin: var(--spacing-l) 0 0;
-  font-weight: var(--font-weight-medium);
+  margin: var(--space-l) 0 0;
+  font: var(--typography-label);
+  letter-spacing: var(--typography-label-letter-spacing);
 }

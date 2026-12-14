@@ -76,4 +76,6 @@ src/
 
 ## Docs
 
-Markdown goes under `docs/`. A decision and its reason go in `docs/adr/` ([`adr/README.md`](adr/README.md)). What a feature asks goes in `odd/tasks/<feature>.md`. Other Markdown homes are `odd/`, `.agents/`, `.github/`, and the root `AGENTS.md`, `README.md`, and `SECURITY.md`. Write docs with the `technical-writing` skill.
+Markdown goes under `docs/`. A decision and its reason go in `docs/adr/` ([`adr/README.md`](adr/README.md)). What a feature asks goes in `odd/tasks/<feature>.md`. Other Markdown homes are `odd/`, `.agents/`, `.github/`, and the root `AGENTS.md`, `DESIGN.md`, `README.md`, and `SECURITY.md`. Write docs with the `technical-writing` skill.
+
+For UI work, read the root `DESIGN.md` for the brand, shapes, and components, and take every value from `packages/design-tokens/tokens.json`, the source of truth that `DESIGN.md` mirrors.
