@@ -1,1 +1,5 @@
+# Refuses a push that changes a critical path without a CodeRabbit CLI review
+# of its diff (bun run review:local, docs/reviews.md). It reads the refs Git
+# sends on stdin.
+bun scripts/dev/review-local.ts --pre-push || exit $?
 bunx turbo run test --affected

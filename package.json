@@ -32,6 +32,7 @@
     "db:lint:migrations": "squawk \"supabase/migrations/*.sql\"",
     "test:db": "supabase test db",
     "verify:harnesses": "bun scripts/verify/run-harnesses.ts",
+    "review:local": "bun scripts/dev/review-local.ts",
     "prepare": "husky"
   },
   "lint-staged": {
