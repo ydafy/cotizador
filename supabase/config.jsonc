@@ -11,6 +11,8 @@
   "api": {
     "enabled": true,
     "port": 55321,
+    // When you add a schema here, add it to `pg_temp.guarded_schemas()` in every guard in
+    // supabase/tests/database/. scripts/ci/guarded-schemas.test.ts fails until you do.
     "schemas": ["public", "graphql_public"],
     "extra_search_path": ["public", "extensions"],
     "max_rows": 1000,

@@ -33,6 +33,8 @@ Money is integer cents, percentages are basis points, and physical quantities ar
 
 Views in `public` use `security_invoker = true`, so the RLS of the tables beneath them applies. SECURITY DEFINER functions are the exception: each one is listed in the allowlist of `supabase/tests/database/security_definer_functions.test.sql` with its `company_id` check and the pgTAP test that proves it.
 
+Extensions are created `with schema extensions`, never in `public`. An extension's functions belong to its own owner, so the execute defaults in `supabase/schemas/00_defaults.sql` do not cover them and `anon` could call them through the Data API. `supabase/tests/database/extensions_schema.test.sql` fails on an extension in a schema the Data API exposes.
+
 ## Naming
 
 - Files use kebab-case: `quote-card.tsx` exports `QuoteCard`. Windows and macOS ignore case in file names and the Linux CI does not, so lowercase names avoid imports that work only locally.
