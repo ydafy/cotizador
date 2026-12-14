@@ -49,9 +49,14 @@ function repo(base: string[], added: string[]) {
   return cwd;
 }
 
-function run(cwd: string, args: string[]) {
-  const result = Bun.spawnSync(['bun', SCRIPT, ...args], {
+function run(
+  cwd: string,
+  args: string[],
+  env: Record<string, string | undefined> = process.env,
+) {
+  const result = Bun.spawnSync([process.execPath, SCRIPT, ...args], {
     cwd,
+    env,
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -128,6 +133,17 @@ describe('fails', () => {
     });
   });
 
+  // Git quotes a non-ASCII path by default ("...cotizaci\303\263n.sql"), which
+  // would hide the file from the check.
+  test('a migration with a non-ASCII name older than the newest on the base branch', () => {
+    const cwd = repo(BASE, [M('20261213000000_cotización.sql')]);
+    expect(run(cwd, ['--base', 'HEAD^1'])).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr: tooOld('20261213000000_cotización.sql', '20261213000000'),
+    });
+  });
+
   test('a migration name without a 14-digit timestamp', () => {
     const cwd = repo(BASE, [M('quotes.sql')]);
     expect(run(cwd, ['--base', 'HEAD^1'])).toEqual({
@@ -159,5 +175,18 @@ describe('usage errors', () => {
     expect(result.stderr).toStartWith(
       'migration-order: git could not read the base commit no-such-ref: ',
     );
+  });
+
+  test('git cannot be started', () => {
+    const cwd = repo(BASE, []);
+    // An empty PATH leaves no git to start; bun runs from its absolute path.
+    const result = run(cwd, ['--base', 'HEAD^1'], {
+      ...process.env,
+      PATH: '',
+      Path: undefined,
+    });
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toStartWith('migration-order: could not start git: ');
   });
 });

@@ -42,6 +42,9 @@ const adminServer = (
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  // Traces and failure screenshots. ci.yml uploads this folder when e2e fails:
+  // change both together.
+  outputDir: 'test-results/e2e',
   // A committed test.only fails CI instead of silently skipping the rest.
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

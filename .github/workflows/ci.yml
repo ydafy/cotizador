@@ -85,7 +85,8 @@ jobs:
         if: failure()
         with:
           name: playwright-test-results
-          path: test-results/
+          # The outputDir of playwright.config.ts.
+          path: test-results/e2e/
           retention-days: 14
 
   # A commit made with --no-verify or in a clone without hooks still fails here.

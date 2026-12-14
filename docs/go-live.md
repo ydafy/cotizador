@@ -20,11 +20,11 @@ The workflows in `.github/workflows/` and `apps/mobile/.eas/workflows/` need the
 
 GitHub:
 
-- [ ] Environments `staging` and `production` (Settings, Environments), each limited to the `main` branch. `production` requires the maintainer's approval.
+- [ ] Environments `staging` and `production` (Settings, Environments), each limited to the `main` branch. `production` lists the maintainer as a required reviewer. Before that approval, `deploy-production.yml` refuses a commit whose `ci` run on main or whose `deploy-staging` deploy did not succeed.
 - [ ] Secrets in `staging`: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_STAGING_PROJECT_REF`, `SUPABASE_STAGING_DB_PASSWORD`. Secrets in `production`: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PRODUCTION_PROJECT_REF`, `SUPABASE_PRODUCTION_DB_PASSWORD`. The access token is a Supabase personal access token; the deploy fails and names any secret that is missing.
 - [ ] Required checks in the `main` ruleset: `check`, `database`, `e2e`, `commits`, `migration-order`.
 - [ ] Renovate GitHub app installed on this repository only, and its onboarding pull request merged.
-- [ ] The maintainer watches the repository, so the `ci-failure` issue that `main-failure-alert.yml` opens reaches their email.
+- [ ] The maintainer watches the repository, so the `ci-failure` issue that `main-failure-alert.yml` opens when `ci`, `deploy-staging` or `deploy-production` fails on main reaches their email.
 
 Supabase:
 

@@ -1,8 +1,9 @@
 # Applies the migrations of main to the production Supabase project. Manual only:
 # run it from main after deploy-staging.yml applied the same commit and staging
-# was checked (odd/tasks/setup.md, S5 and S9). The GitHub environment
-# `production` holds the secrets, and its protection rules (set by the
-# maintainer) decide who may approve a run. A missing secret fails the run
+# was checked (odd/tasks/setup.md, S5 and S9). The `promotion` job refuses a
+# commit whose ci run on main or whose staging deploy did not succeed. The GitHub
+# environment `production` holds the secrets, and its protection rules (set by
+# the maintainer) decide who may approve a run. A missing secret fails the run
 # before any command reaches Supabase (S12).
 name: deploy-production
 
@@ -12,10 +13,60 @@ on:
 permissions: {}
 
 jobs:
-  deploy:
-    name: deploy
+  # Runs before the environment approval and reads only workflow runs.
+  promotion:
+    name: promotion
     # Only the head of main is promoted.
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # No checkout: gh works on the repository through GH_REPO.
+      - name: Check that ci and deploy-staging passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ci=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push&per_page=1" \
+            --jq '.workflow_runs[0] | .conclusion // .status // "none"')
+          if [ "$ci" != "success" ]; then
+            echo "::error::Commit $SHA has no successful ci run on main (latest: $ci). Wait for ci to pass on main, or fix it, before promoting."
+            exit 1
+          fi
+          # A workflow_run run carries the head of main when it starts, so a late
+          # ci run of an older commit also adds a green deploy-staging run for this
+          # commit that skipped the deploy. The newest run that reached the
+          # "Apply migrations" step decides.
+          runs=$(gh api "repos/$GH_REPO/actions/workflows/deploy-staging.yml/runs?head_sha=$SHA&event=workflow_run&per_page=20" \
+            --jq '.workflow_runs[] | "\(.id) \(.conclusion // .status)"')
+          staging=none
+          while read -r run conclusion; do
+            [ -n "$run" ] || continue
+            applied=$(gh api "repos/$GH_REPO/actions/runs/$run/jobs" \
+              --jq '[.jobs[].steps[]? | select(.name == "Apply migrations") | .conclusion // "pending"] | first // "none"')
+            if [ "$applied" = "skipped" ] || [ "$applied" = "none" ]; then
+              if [ "$conclusion" = "success" ] || [ "$conclusion" = "skipped" ]; then continue; fi
+            fi
+            staging="$conclusion (Apply migrations: $applied)"
+            if [ "$conclusion" = "success" ] && [ "$applied" = "success" ]; then staging=success; fi
+            break
+          done <<< "$runs"
+          if [ "$staging" != "success" ]; then
+            echo "::error::Commit $SHA has no successful deploy-staging run that applied its migrations (latest: $staging). Staging gets every commit before production."
+            exit 1
+          fi
+          echo "Commit $SHA passed ci on main and was applied to staging."
+
+  deploy:
+    name: deploy
+    needs: promotion
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production

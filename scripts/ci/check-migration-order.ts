@@ -18,19 +18,32 @@ interface Outcome {
   stderr: string[];
 }
 
-/** The migration paths git prints, or git's error message. */
+class GitSpawnError extends Error {}
+
+/**
+ * The migration paths git prints, or git's error message. Paths come unquoted
+ * and NUL-separated, so a non-ASCII or newline in a name reaches the check as is.
+ * Throws GitSpawnError when git cannot be started.
+ */
 function gitMigrations(
   args: string[],
 ): { paths: string[] } | { error: string } {
-  const result = Bun.spawnSync(['git', ...args], {
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
+  let result;
+  try {
+    result = Bun.spawnSync(['git', '-c', 'core.quotePath=false', ...args], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+  } catch (error) {
+    throw new GitSpawnError(
+      error instanceof Error ? error.message : String(error),
+    );
+  }
   if (result.exitCode !== 0) return { error: result.stderr.toString().trim() };
   return {
     paths: result.stdout
       .toString()
-      .split('\n')
+      .split('\0')
       .filter((path) => MIGRATION.test(path)),
   };
 }
@@ -82,8 +95,22 @@ function main(args: string[]): Outcome {
   const [flag, base, ...rest] = args;
   if (flag !== '--base' || base === undefined || rest.length > 0)
     return { exitCode: 2, stdout: [], stderr: [USAGE] };
+  try {
+    return compare(base);
+  } catch (error) {
+    if (!(error instanceof GitSpawnError)) throw error;
+    return {
+      exitCode: 2,
+      stdout: [],
+      stderr: [`migration-order: could not start git: ${error.message}`],
+    };
+  }
+}
+
+function compare(base: string): Outcome {
   const onBase = gitMigrations([
     'ls-tree',
+    '-z',
     '--name-only',
     base,
     '--',
@@ -100,6 +127,7 @@ function main(args: string[]): Outcome {
   // --no-renames lists a migration that git would pair with a deleted file as added.
   const added = gitMigrations([
     'diff',
+    '-z',
     '--name-only',
     '--diff-filter=A',
     '--no-renames',
