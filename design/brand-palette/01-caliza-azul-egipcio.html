@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<title>01 · Caliza y azul egipcio — Paleta de marca</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1200px;height:900px;overflow:hidden;background:var(--background);color:var(--textPrimary);font:15px/1.4 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.top{height:76px;padding:14px 24px 0;overflow:hidden;display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+.eyebrow{margin:0;font-size:13px;color:var(--textSecondary);letter-spacing:.04em}
+.top h1{margin:0;font:700 24px/1.15 "Roboto Slab", "Rockwell", "Zilla Slab", "Georgia", serif;}
+.story{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 0;font-size:13px;color:var(--textSecondary);max-width:820px;line-height:1.35}
+#swap{flex:none;margin-top:6px;min-height:40px;padding:0 14px;border-radius:8px;border:2px solid var(--accentBorder);background:var(--surface);color:var(--textPrimary);font:600 14px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;cursor:pointer}
+#swap[aria-pressed="true"]{background:var(--accent);color:var(--onAccent)}
+.stage{display:flex;gap:16px;padding:6px 16px 0 16px;height:762px}
+#phones{display:flex;gap:16px;flex:none}
+.phone-wrap{margin:0;width:390px;display:flex;flex-direction:column;gap:4px}
+.phone-wrap figcaption{font-size:13px;font-weight:600;color:var(--textSecondary);padding-left:4px}
+.phone{width:390px;height:734px;border-radius:28px;overflow:hidden;border:2px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.app{height:100%;display:flex;flex-direction:column;background:var(--background);color:var(--textPrimary);font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif}
+.appbar{flex:none;height:58px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--header);color:var(--onHeader)}
+.mark{width:26px;height:22px}
+.mark-box{width:14px;height:14px;background:var(--onHeader);border-radius:3px}
+.ab-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.brand{font:700 13px/1 "Roboto Slab", "Rockwell", "Zilla Slab", "Georgia", serif;letter-spacing:.04em}
+.cust{font-size:17px;font-weight:700;line-height:1.1}
+.who{margin-left:auto;font-size:14px;font-weight:600;padding:4px 10px;border-radius:999px;border:1.5px solid var(--onHeader)}
+.stripe{display:none}
+.scroll{position:relative;flex:1;overflow:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
+.meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--warning);background:var(--surface);border:1.5px solid var(--warning);border-radius:999px;padding:2px 9px}
+.cap{font-size:13px;color:var(--textMuted);display:block}
+.meta .cap{color:var(--textMuted)}
+.card{background:var(--surface);border:1px solid var(--divider);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.card h3{margin:0;font:700 16px/1.2 "Roboto Slab", "Rockwell", "Zilla Slab", "Georgia", serif;color:var(--textPrimary)}
+.card-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.field{display:flex;flex-direction:column;gap:3px}
+.lbl{font-size:14px;font-weight:600;color:var(--textSecondary);display:block}
+.field input{height:44px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--textPrimary);font:16px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;padding:0 12px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{min-height:52px;border-radius:10px;border:1.5px solid var(--border);background:var(--surface);color:var(--textPrimary);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif}
+.chip[aria-checked="true"]{background:var(--accent);color:var(--onAccent);border:2px solid var(--accentBorder)}
+.chip-n{font-weight:700;font-size:15px}
+.chip-p{font-size:13px}
+.num{font-family:"Roboto Slab", "Rockwell", "Zilla Slab", "Georgia", serif;font-variant-numeric:tabular-nums lining-nums}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.step{width:48px;height:48px;border-radius:10px;border:1.5px solid var(--border);background:var(--surfaceMuted);color:var(--textPrimary);font:600 24px/1 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;cursor:pointer}
+.step:disabled{color:var(--textMuted);border-style:dashed;cursor:not-allowed}
+.center{text-align:center}
+.big{display:block;font-size:34px;font-weight:700;line-height:1.05;color:var(--textPrimary)}
+.danger-text{color:var(--danger)}
+.ok-text{color:var(--success)}
+.link{background:none;border:0;padding:6px 0;min-height:32px;color:var(--accentText);font:700 14px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.trow{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--divider);padding-top:8px}
+.switch{width:52px;height:30px;border-radius:999px;border:2px solid var(--accentBorder);background:var(--accent);position:relative;cursor:pointer;flex:none}
+.switch span{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:var(--onAccent)}
+.km{font-size:18px;font-weight:700}
+.bar{height:12px;border-radius:999px;background:var(--surfaceMuted);border:1px solid var(--border);overflow:hidden}
+.fill{display:block;height:100%}
+.fill.good{background:var(--success)}
+.fill.bad{background:var(--danger)}
+.range{display:flex;justify-content:space-between;margin-top:-4px}
+.status{margin:0;display:flex;align-items:flex-start;gap:7px;font-size:14px;font-weight:700}
+.ico{width:20px;height:20px;flex:none;vertical-align:-4px}
+.ico.sm{width:14px;height:14px}
+.alert{background:var(--surfaceMuted);border-left:5px solid var(--danger);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.alert-title{margin:0;font-weight:700;font-size:15px;display:flex;gap:7px;align-items:flex-start}
+.alert .cap{color:var(--textMuted)}
+.summary{background:var(--inverse);color:var(--onInverse);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.s-h{margin:0;font:700 14px/1.2 "Roboto Slab", "Rockwell", "Zilla Slab", "Georgia", serif;letter-spacing:.03em}
+.srow{display:flex;justify-content:space-between;gap:10px}
+.s-l{display:block;font-size:15px}
+.s-d{display:block;font-size:13px;color:var(--onInverseMuted)}
+.s-v{font-weight:700;font-size:15px}
+.summary hr{border:0;border-top:1px solid var(--onInverseMuted);margin:2px 0;width:100%}
+.total{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.t-v{font-size:30px;font-weight:700;line-height:1;color:var(--onInverseEmphasis)}
+.actions{flex:none;display:flex;gap:8px;padding:10px 12px 14px;background:var(--surface);border-top:1px solid var(--divider)}
+.btn{min-height:48px;border-radius:10px;font:700 16px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;padding:0 14px;cursor:pointer}
+.btn.primary{flex:1;background:var(--accent);color:var(--onAccent);border:2px solid var(--accentBorder)}
+.btn.secondary{background:var(--surface);color:var(--textPrimary);border:2px solid var(--border)}
+.alert .btn.secondary{align-self:flex-start;min-height:44px}
+.rail{flex:1;min-width:0;background:var(--surface);border:1px solid var(--divider);border-radius:12px;padding:12px;overflow:auto;font-size:13px}
+.rail h2{margin:0 0 6px;font:700 15px/1.2 "Roboto Slab", "Rockwell", "Zilla Slab", "Georgia", serif}
+.rail h2+p{margin:0 0 8px;color:var(--textSecondary)}
+.rail table{width:100%;border-collapse:collapse;margin-bottom:14px}
+.rail th,.rail td{text-align:left;vertical-align:top;padding:4px 3px;border-bottom:1px solid var(--divider);font-weight:400}
+.rail thead th{font-weight:700;color:var(--textSecondary)}
+.rn{display:block;font-weight:700;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.rd{display:block;color:var(--textSecondary);font-size:12.5px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--textSecondary);vertical-align:-2px;margin-right:4px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.min{color:var(--textSecondary);white-space:nowrap}
+.r{font-weight:700}
+.on{display:block;color:var(--textSecondary);font-size:12px}
+td.fail{color:var(--danger);font-weight:700}
+.verdict{font-weight:700;margin:0 0 8px}
+.verdict.fail{color:var(--danger)}
+abbr{text-decoration:none}
+.caption{height:62px;padding:6px 24px 0;display:flex;gap:24px;font-size:13px;line-height:1.35;color:var(--textSecondary)}
+.caption p{margin:0}
+.caption strong{color:var(--textPrimary)}
+/* v1: limestone, slab headings */
+.v1 .card h3{font-size:17px}
+/* v2: sandstone/electrum, borderless cards, tracked small caps labels */
+.v2 .card{border-color:transparent}
+.v2 .card h3,.v2 .s-h{font-family:system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;font-size:13px;text-transform:uppercase;letter-spacing:.09em}
+.v2 .stripe{display:block;height:5px;background:var(--detail);flex:none}
+.v2 .big{font-size:38px}
+.v2 .t-v{font-size:32px}
+/* v3: prototype look, condensed numbers */
+.v3 .big,.v3 .t-v{font-stretch:condensed}
+.v3 .who{border-color:var(--onHeader)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body class="v1">
+<header class="top">
+  <div>
+    <p class="eyebrow">Paleta de marca · 01</p>
+    <h1>Caliza y azul egipcio</h1>
+    <p class="story">El revestimiento de las pirámides era caliza de Tura, la misma roca con la que se hace el cemento. El azul egipcio fue el primer pigmento sintético: arena, cobre y cal. El oro sólo corona la marca, como el piramidión.</p>
+  </div>
+  <button type="button" id="swap" aria-pressed="false">Intercambiar estados</button>
+</header>
+<main class="stage">
+  <section id="phones" aria-label="Pantalla de cotización en modo claro y oscuro"></section>
+  <aside class="rail" tabindex="0" aria-label="Roles semánticos y contraste">
+    <h2>Roles semánticos</h2>
+    <p>◆ = lo reemplaza el acento de la empresa (ADR 0006).</p>
+    <table id="roles"></table>
+    <h2>Contraste WCAG</h2>
+    <p id="verdict" class="verdict"></p>
+    <table id="pairs"></table>
+  </aside>
+</main>
+<footer class="caption">
+  <p><strong>Tradeoff:</strong> Lo más legible al sol y el acento más lejano de los estados: ningún estado es azul, así que verde, naranja y rojo nunca se confunden con la marca. A cambio, se siente más institucional que de obra, y el oro casi no se ve.</p>
+  <p><strong>Tipografía:</strong> Se enviaría Roboto Slab (Apache 2.0, variable 100–900) para títulos y números grandes, con cifras tabulares; el cuerpo usa la fuente del sistema (Roboto en Android, SF en iOS). Aquí se muestra con la pila del sistema, sin fuentes remotas, y puede caer a Rockwell o Georgia.</p>
+</footer>
+<script>
+(function () {
+  'use strict';
+  var CFG = {"order":["light","dark"],"chrome":"light","tokens":{"light":{"background":"#EAE4D3","surface":"#F7F4EC","surfaceMuted":"#E6DFCC","divider":"#D6CDB6","border":"#857C6A","textPrimary":"#2A2926","textSecondary":"#4F4B43","textMuted":"#5F594E","accent":"#1034A6","accentPressed":"#0B2780","onAccent":"#FFFFFF","accentText":"#1034A6","accentBorder":"#1034A6","focus":"#1034A6","header":"#1034A6","onHeader":"#FFFFFF","inverse":"#2A2926","onInverse":"#F7F4EC","onInverseMuted":"#BDB6A5","onInverseEmphasis":"#F7F4EC","success":"#1E6B34","warning":"#A64B00","danger":"#B3261E","detail":"#C9A43A"},"dark":{"background":"#171614","surface":"#23221E","surfaceMuted":"#2E2C27","divider":"#3A3832","border":"#7D776B","textPrimary":"#F2EEE3","textSecondary":"#CFC8B8","textMuted":"#A8A190","accent":"#7B9BFF","accentPressed":"#A3B9FF","onAccent":"#0A1433","accentText":"#9DB3FF","accentBorder":"#7B9BFF","focus":"#9DB3FF","header":"#102A7A","onHeader":"#FFFFFF","inverse":"#EAE4D3","onInverse":"#2A2926","onInverseMuted":"#5A554B","onInverseEmphasis":"#2A2926","success":"#6CCB86","warning":"#F0A050","danger":"#FF8A80","detail":"#D9B64C"}},"roles":[["background","Fondo de pantalla",false],["surface","Tarjetas y campos",false],["surfaceMuted","Zonas secundarias, riel de barra",false],["divider","Separadores (decorativo)",false],["border","Borde de controles",false],["textPrimary","Texto principal y números",false],["textSecondary","Texto de apoyo",false],["textMuted","Leyendas",false],["accent","Botón principal, selección",true],["accentPressed","Botón presionado",true],["onAccent","Texto sobre acento",true],["accentText","Enlaces y acciones de texto",true],["accentBorder","Borde de botón y selección",true],["focus","Anillo de foco",true],["header","Barra superior",false],["onHeader","Texto sobre barra",false],["inverse","Resumen",false],["onInverse","Texto sobre resumen",false],["onInverseMuted","Leyendas sobre resumen",false],["onInverseEmphasis","Total grande",false],["success","Estado: dentro de rango",false],["warning","Estado: aviso",false],["danger","Estado: necesita autorización",false],["detail","Oro del piramidión (sólo en la marca)",false]],"pairs":[["textPrimary","background",4.5,"texto"],["textPrimary","surface",4.5,"texto"],["textPrimary","surfaceMuted",4.5,"texto"],["textSecondary","surface",4.5,"texto"],["textSecondary","background",4.5,"texto"],["textMuted","surface",4.5,"texto"],["textMuted","background",4.5,"texto"],["textMuted","surfaceMuted",4.5,"texto"],["accentText","surface",4.5,"texto"],["onAccent","accent",4.5,"texto"],["onAccent","accentPressed",4.5,"texto"],["onHeader","header",4.5,"texto"],["onInverse","inverse",4.5,"texto"],["onInverseMuted","inverse",4.5,"texto"],["onInverseEmphasis","inverse",3,"número grande"],["success","surface",4.5,"texto"],["warning","surface",4.5,"texto"],["danger","surface",4.5,"texto"],["danger","surfaceMuted",4.5,"texto"],["border","surface",3,"no texto"],["accentBorder","surface",3,"no texto"],["success","surfaceMuted",3,"no texto"],["danger","surfaceMuted",3,"no texto"],["focus","surface",3,"no texto"],["focus","background",3,"no texto"],["detail",{"light":"header","dark":"header"},3,"no texto"]],"mark":"capstone"};
+  var MODE_LABEL = { light: 'Modo claro', dark: 'Modo oscuro' };
+  var STATE_LABEL = { ok: 'Dentro de rango', approval: 'Necesita autorización' };
+
+  function lum(h) {
+    var c = [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }).map(function (v) {
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function ratio(a, b) {
+    var x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  function vars(t) {
+    return Object.keys(t).map(function (k) { return '--' + k + ':' + t[k]; }).join(';');
+  }
+
+  var QUOTES = {
+    ok: {
+      price: '$2,620', priceNote: 'por m³ · precio de lista', below: false, fill: 100, plusDisabled: true,
+      lines: [
+        ['Concreto f\u2019c 250', '14 m³ × $2,620.00', '$36,680.00'],
+        ['Bombeo', '14 m³ × $180.00', '$2,520.00'],
+        ['Flete adicional', '7 km × 2 viajes', '$840.00']
+      ],
+      total: '$40,040.00', split: 'Subtotal $34,517.24 + IVA $5,522.76'
+    },
+    approval: {
+      price: '$2,450', priceNote: 'por m³ · $170.00 de descuento', below: true, fill: 4, plusDisabled: false,
+      lines: [
+        ['Concreto f\u2019c 250', '14 m³ × $2,450.00', '$34,300.00'],
+        ['Bombeo', '14 m³ × $180.00', '$2,520.00'],
+        ['Flete adicional', '7 km × 2 viajes', '$840.00']
+      ],
+      total: '$37,660.00', split: 'Subtotal $32,465.52 + IVA $5,194.48'
+    }
+  };
+
+  var ICON_OK = '<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M5.5 10.5l3 3 6-7" fill="none" stroke="var(--surface)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ICON_WARN = '<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l9 16.5H1z" fill="currentColor"/><path d="M10 7.5v5" stroke="var(--surfaceMuted)" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="15.4" r="1.3" fill="var(--surfaceMuted)"/></svg>';
+  var ICON_INFO = '<svg class="ico sm" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l9 16.5H1z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.8" r="1.1" fill="currentColor"/></svg>';
+
+  function mark() {
+    if (CFG.mark === 'capstone') {
+      return '<svg class="mark" viewBox="0 0 28 24" aria-hidden="true"><path d="M14 2L27 22H1z" fill="var(--onHeader)"/><path d="M14 2l4.6 7.1H9.4z" fill="var(--detail)"/></svg>';
+    }
+    if (CFG.mark === 'electrum') {
+      return '<svg class="mark" viewBox="0 0 28 24" aria-hidden="true"><path d="M14 2L27 22H1z" fill="none" stroke="var(--onHeader)" stroke-width="2"/><path d="M14 2l4.6 7.1H9.4z" fill="var(--accent)"/></svg>';
+    }
+    return '<span class="mark-box" aria-hidden="true"></span>';
+  }
+
+  function nego(q) {
+    var priceCls = q.below ? 'big num danger-text' : 'big num';
+    var status = q.below
+      ? '<div class="alert" role="status"><p class="alert-title"><span class="danger-text">' + ICON_WARN + '</span>Este precio necesita autorización del dueño.</p>' +
+        '<p class="cap">Para 14 m³ puedes cerrar solo hasta $2,490.00 por m³.</p>' +
+        '<button type="button" class="btn secondary">Pedir autorización</button></div>'
+      : '<p class="status ok-text" role="status">' + ICON_OK + '<span>Dentro de tu rango: puedes cerrar sin pedir permiso.</span></p>';
+    return '<section class="card nego" aria-label="Negociación">' +
+      '<div class="card-h"><h3>Negociación</h3><span class="cap">Pedido de 14 m³</span></div>' +
+      '<div class="stepper"><button type="button" class="step" aria-label="Bajar $10 por m³">−</button>' +
+      '<div class="center"><span class="' + priceCls + '">' + q.price + '</span><span class="cap">' + q.priceNote + '</span></div>' +
+      '<button type="button" class="step" aria-label="Subir $10 por m³"' + (q.plusDisabled ? ' disabled' : '') + '>+</button></div>' +
+      '<div class="bar" role="img" aria-label="' + (q.below ? 'Precio debajo del mínimo' : 'Precio en la lista') + '"><span class="fill ' + (q.below ? 'bad' : 'good') + '" style="width:' + q.fill + '%"></span></div>' +
+      '<div class="range"><span class="cap">Mínimo $2,490.00</span><span class="cap">Lista $2,620.00</span></div>' +
+      status + '</section>';
+  }
+
+  function summary(q) {
+    var rows = q.lines.map(function (l) {
+      return '<div class="srow"><div><span class="s-l">' + l[0] + '</span><span class="s-d">' + l[1] + '</span></div><span class="s-v num">' + l[2] + '</span></div>';
+    }).join('');
+    return '<section class="summary" aria-label="Resumen">' +
+      '<h3 class="s-h">Resumen</h3>' + rows + '<hr>' +
+      '<div class="total"><span class="s-l">Total · IVA incluido</span><span class="t-v num">' + q.total + '</span></div>' +
+      '<span class="s-d">' + q.split + (q.below ? ' · sujeto a autorización' : '') + '</span></section>';
+  }
+
+  function screen(mode, state) {
+    var q = QUOTES[state];
+    return '<div class="app" style="' + vars(CFG.tokens[mode]) + '">' +
+      '<div class="appbar">' + mark() + '<div class="ab-t"><span class="brand">Cotizador</span><span class="cust">Constructora Robles</span></div><span class="who">Vendedor</span></div>' +
+      '<div class="stripe" aria-hidden="true"></div>' +
+      '<div class="scroll" tabindex="0" aria-label="Contenido de la cotización, ' + MODE_LABEL[mode].toLowerCase() + '">' +
+      '<div class="meta"><span class="pill">' + ICON_INFO + 'Datos de ejemplo</span><span class="cap">Precios con IVA · 11 dic 2026</span></div>' +
+      '<section class="card" aria-label="Cliente y obra"><h3>Cliente y obra</h3>' +
+      '<label class="field"><span class="lbl">Cliente</span><input type="text" value="Constructora Robles"></label>' +
+      '<label class="field"><span class="lbl">Ubicación de la obra</span><input type="text" value="Av. Patria 1450, Zapopan"></label></section>' +
+      '<section class="card" aria-label="Diseño de concreto"><h3>Diseño de concreto</h3><div class="chips" role="radiogroup" aria-label="Diseño">' +
+      [["f\u2019c 200", '$2,450'], ["f\u2019c 250", '$2,620'], ["f\u2019c 300", '$2,810']].map(function (c, i) {
+        return '<button type="button" class="chip" role="radio" aria-checked="' + (i === 1) + '"><span class="chip-n">' + c[0] + '</span><span class="chip-p num">' + c[1] + '/m³</span></button>';
+      }).join('') + '</div></section>' +
+      '<section class="card" aria-label="Metros cúbicos y servicios"><div class="card-h"><h3>Metros cúbicos</h3><button type="button" class="link">Calcular losa</button></div>' +
+      '<div class="stepper"><button type="button" class="step" aria-label="Quitar medio metro">−</button><div class="center"><span class="big num">14.0</span><span class="cap">m³ · 2 ollas de 7 m³</span></div><button type="button" class="step" aria-label="Agregar medio metro">+</button></div>' +
+      '<div class="trow"><div><span class="lbl">Bombeo</span><span class="cap">$180.00/m³ · mínimo $2,500.00</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Bombeo"><span></span></button></div>' +
+      '<div class="trow"><div><span class="lbl">Distancia a la obra</span><span class="cap">15 km incluidos</span></div><span class="km num">22 km</span></div></section>' +
+      nego(q) + summary(q) + '</div>' +
+      '<div class="actions"><button type="button" class="btn primary">Enviar por WhatsApp</button><button type="button" class="btn secondary">Copiar</button></div>' +
+      '</div>';
+  }
+
+  var states = ['ok', 'approval'];
+  function renderPhones() {
+    var host = document.getElementById('phones');
+    host.innerHTML = CFG.order.map(function (mode, i) {
+      var st = states[i];
+      return '<figure class="phone-wrap"><figcaption>' + MODE_LABEL[mode] + ' · ' + STATE_LABEL[st] + '</figcaption><div class="phone">' + screen(mode, st) + '</div></figure>';
+    }).join('');
+    // Open each phone scrolled so the negotiation block and the total are in view.
+    if (host.querySelectorAll) {
+      Array.prototype.forEach.call(host.querySelectorAll('.scroll'), function (el) {
+        var s = el.querySelector('.summary');
+        el.scrollTop = Math.max(0, s.offsetTop + s.offsetHeight - el.clientHeight + 12);
+      });
+    }
+  }
+
+  function swatch(hex) {
+    return '<span class="sw" style="background:' + hex + '" aria-hidden="true"></span><code>' + hex + '</code>';
+  }
+  function renderRail() {
+    var T = CFG.tokens;
+    document.getElementById('roles').innerHTML =
+      '<thead><tr><th scope="col">Rol</th><th scope="col">' + MODE_LABEL[CFG.order[0]].replace('Modo ', '') + '</th><th scope="col">' + MODE_LABEL[CFG.order[1]].replace('Modo ', '') + '</th></tr></thead><tbody>' +
+      CFG.roles.map(function (r) {
+        return '<tr><th scope="row"><span class="rn">' + r[0] + (r[2] ? ' <abbr title="Lo reemplaza el acento de la empresa">◆</abbr>' : '') + '</span><span class="rd">' + r[1] + '</span></th>' +
+          '<td>' + swatch(T[CFG.order[0]][r[0]]) + '</td><td>' + swatch(T[CFG.order[1]][r[0]]) + '</td></tr>';
+      }).join('') + '</tbody>';
+    var fails = 0;
+    var rows = CFG.pairs.map(function (p) {
+      var cells = CFG.order.map(function (mode) {
+        var bg = typeof p[1] === 'string' ? p[1] : p[1][mode];
+        var r = ratio(T[mode][p[0]], T[mode][bg]);
+        var ok = r >= p[2];
+        if (!ok) fails++;
+        return '<td class="' + (ok ? 'pass' : 'fail') + '"><span class="r">' + r.toFixed(2) + '</span> ' + (ok ? '<span class="v">✓</span>' : '<span class="v">✕ falla</span>') +
+          (typeof p[1] === 'string' ? '' : '<span class="on">sobre ' + bg + '</span>') + '</td>';
+      }).join('');
+      var bgName = typeof p[1] === 'string' ? p[1] : 'ver celda';
+      return '<tr><th scope="row"><span class="rn">' + p[0] + '</span><span class="rd">sobre ' + bgName + ' · ' + p[3] + '</span></th><td class="min">' + p[2] + ':1</td>' + cells + '</tr>';
+    }).join('');
+    document.getElementById('pairs').innerHTML =
+      '<thead><tr><th scope="col">Par</th><th scope="col">Mín.</th><th scope="col">' + MODE_LABEL[CFG.order[0]].replace('Modo ', '') + '</th><th scope="col">' + MODE_LABEL[CFG.order[1]].replace('Modo ', '') + '</th></tr></thead><tbody>' + rows + '</tbody>';
+    document.getElementById('verdict').textContent = fails === 0
+      ? 'Los ' + CFG.pairs.length * 2 + ' pares pasan.'
+      : fails + ' de ' + CFG.pairs.length * 2 + ' pares no pasan (marcados con ✕).';
+    document.getElementById('verdict').className = fails === 0 ? 'verdict pass' : 'verdict fail';
+  }
+
+  document.body.setAttribute('style', vars(CFG.tokens[CFG.chrome]));
+  renderPhones();
+  renderRail();
+  var swap = document.getElementById('swap');
+  swap.addEventListener('click', function () {
+    states.reverse();
+    swap.setAttribute('aria-pressed', String(swap.getAttribute('aria-pressed') !== 'true'));
+    renderPhones();
+  });
+})();
+</script>
+</body>
+</html>

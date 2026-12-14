@@ -1,0 +1,28 @@
+{
+  "title": "Lenguaje de forma",
+  "brief": "Lenguaje de forma de la marca, tomado de cómo construían los egipcios (abstracción, no disfraz: la geometría de su ingeniería, sin adornos). Molde mínimo para arrancar: una o dos ideas de forma por dirección, usadas con constancia, y las formas más baratas de construir en React Native. Cada artboard muestra la pantalla de cotización del vendedor (Constructora Robles, f'c 250, 14 m³, bombeo, 22 km, total $40,040.00) y un panel con el kit de componentes (botones, tarjeta, chip, campo, interruptor, negociación dentro de rango a $2,620 y debajo del mínimo a $2,450 contra $2,490, y el total), la fuente egipcia de cada forma, su costo en React Native y el contraste WCAG AA. Paleta: caliza y azul egipcio de design/brand-palette/01.",
+  "feature": "odd/tasks/setup.md",
+  "artboards": [
+    {
+      "file": "01-sillar.html",
+      "title": "Sillar",
+      "tradeoff": "La más reconocible y la que mejor se lee como bloque de piedra (chaflán a 45° más hiladas para negociar); a cambio, el chaflán no existe en React Native: todo botón, chip y tarjeta pasa por un componente con Path de react-native-svg y onLayout, sin sombra ni ripple nativos.",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "file": "02-escalonada.html",
+      "title": "Escalonada",
+      "tradeoff": "La más barata de construir (todo son Views apiladas) y la negociación más clara: un escalón por cada $10 hasta el suelo del mínimo; a cambio, la silueta de pirámide de la pantalla sólo se lee con el scroll arriba, las secciones de arriba pierden ancho y es la que más ocupa en la negociación.",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "file": "03-talud-y-cornisa.html",
+      "title": "Talud y cornisa",
+      "tradeoff": "La más calmada y minimalista: sin cajas, registros con línea base, el talud sólo en lo que se toca primero y una cornisa arriba; a cambio, es la menos “egipcia” a primera vista y la negociación es una escala lineal, sin la imagen de la pirámide.",
+      "width": 1200,
+      "height": 900
+    }
+  ]
+}

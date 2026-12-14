@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<title>03 · Talud y cornisa — Lenguaje de forma</title>
+<style>
+:root{
+  --background:#EAE4D3;--surface:#F7F4EC;--surfaceMuted:#E6DFCC;--divider:#D6CDB6;--border:#857C6A;
+  --textPrimary:#2A2926;--textSecondary:#4F4B43;--textMuted:#5F594E;
+  --accent:#1034A6;--accentPressed:#0B2780;--onAccent:#FFFFFF;--accentText:#1034A6;--accentBorder:#1034A6;--focus:#1034A6;
+  --header:#1034A6;--onHeader:#FFFFFF;
+  --success:#1E6B34;--warning:#A64B00;--danger:#B3261E;--detail:#C9A43A;
+  /* Royal cubit: digit 4 px, palm 16 px. Registers breathe one and a half palms. */
+  --d1:4px;--d2:8px;--d3:12px;--palm:16px;--palm15:24px;--palm2:32px;
+  --sans:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --slab:"Roboto Slab","Rockwell","Zilla Slab","Georgia",serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1200px;height:900px;overflow:hidden;background:var(--background);color:var(--textPrimary);font:15px/1.4 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.num{font-family:var(--slab);font-variant-numeric:tabular-nums lining-nums}
+
+/* Batter (talud): the wall leans in as it rises, so the shape is wider at the base. Filled shapes only. */
+.tal{--b:8px;clip-path:polygon(var(--b) 0,calc(100% - var(--b)) 0,100% 100%,0 100%)}
+.tal:focus-visible{outline:2px solid var(--onAccent);outline-offset:-6px}
+
+.top{height:62px;padding:8px 24px 0}
+.top .hrow{display:flex;align-items:baseline;gap:12px}
+.eyebrow{font-size:12px;color:var(--textSecondary);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.top h1{font:700 22px/1.15 var(--slab)}
+.story{font-size:13px;color:var(--textSecondary);margin-top:2px}
+.stage{display:flex;gap:16px;padding:0 16px;height:826px}
+.phone-wrap{margin:0;width:390px;flex:none;display:flex;flex-direction:column;gap:4px}
+.phone-wrap figcaption{font-size:13px;font-weight:600;color:var(--textSecondary);padding-left:4px;height:18px}
+.phone{width:390px;height:802px;border-radius:28px;overflow:hidden;border:2px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.app{height:100%;display:flex;flex-direction:column;background:var(--surface)}
+
+.appbar{flex:none;height:60px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--header);color:var(--onHeader)}
+.mark{width:28px;height:24px;flex:none}
+.ab-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.brand{font:700 13px/1 var(--slab);letter-spacing:.05em}
+.cust{font-size:17px;font-weight:700;line-height:1.1}
+.who{margin-left:auto;font-size:14px;font-weight:600;padding:4px 10px;border:1.5px solid var(--onHeader)}
+/* Cavetto cornice: the header flares out at its base with a concave cove, the temple's top molding. */
+.cornice{flex:none;display:block;width:100%;height:16px;margin-top:-1px}
+
+.scroll{position:relative;flex:1;overflow:auto;padding:4px 20px 72px}
+.meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0 8px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--warning);border:1.5px solid var(--warning);padding:2px 9px}
+.cap{font-size:13px;color:var(--textMuted);display:block}
+/* Registers: bands of content, each closed by a baseline rule. No boxes, no shadows. */
+.reg{padding:14px 0 16px;border-bottom:2px solid var(--textPrimary);display:flex;flex-direction:column;gap:10px}
+.reg-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.reg-h h3{font:700 13px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--textSecondary)}
+.field{display:flex;flex-direction:column;gap:3px}
+.lbl{font-size:14px;font-weight:600;color:var(--textSecondary);display:block}
+.input{height:44px;width:100%;border:0;border-bottom:2px solid var(--textPrimary);border-radius:0;background:var(--background);color:var(--textPrimary);font:16px var(--sans);padding:0 12px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{min-height:52px;border:1.5px solid var(--border);background:transparent;color:var(--textPrimary);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;font-family:var(--sans)}
+.chip[aria-checked="true"]{border:0;background:var(--accent);color:var(--onAccent)}
+.chip-n{font-weight:700;font-size:15px}
+.chip-p{font-size:13px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.step{width:48px;height:48px;border:1.5px solid var(--border);background:transparent;color:var(--textPrimary);font:600 24px/1 var(--sans);cursor:pointer;border-radius:0}
+.step:disabled{border-style:dashed;color:var(--textMuted);cursor:not-allowed}
+.center{text-align:center}
+.big{display:block;font:700 34px/1.05 var(--slab)}
+.link{background:none;border:0;padding:6px 0;min-height:32px;color:var(--accentText);font:700 14px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--divider);padding-top:10px}
+.switch{width:52px;height:30px;border:0;background:var(--accent);position:relative;cursor:pointer;flex:none;padding:0}
+.switch .thumb{position:absolute;top:5px;right:5px;width:20px;height:20px;background:var(--onAccent)}
+.switch[aria-checked="false"]{background:transparent;box-shadow:inset 0 0 0 1.5px var(--border)}
+.switch[aria-checked="false"] .thumb{right:auto;left:5px;background:var(--textSecondary)}
+.km{font-size:18px;font-weight:700}
+
+/* Negotiation scale: a register line from the floor to the list price; the marker is a small battered block. */
+.scale{position:relative;height:58px}
+.scale .line{position:absolute;top:34px;height:3px;background:var(--textPrimary)}
+.scale .below{position:absolute;top:35px;height:0;border-top:2px dashed var(--danger)}
+.scale .tick{position:absolute;top:24px;width:2px;height:22px;background:var(--textPrimary)}
+.scale .mk{position:absolute;top:20px;width:22px;height:14px;margin-left:-11px;background:var(--accent);clip-path:polygon(4px 0,18px 0,100% 100%,0 100%)}
+.scale .mk.bad{background:var(--danger)}
+.scale .lab{position:absolute;top:0;font-size:13px;line-height:16px;color:var(--textSecondary);white-space:nowrap}
+.scale .lab b{color:var(--textPrimary)}
+.scale .lab.r{right:0;text-align:right}
+.scale .foot{position:absolute;top:42px;font-size:13px;line-height:16px;white-space:nowrap}
+.status{display:flex;align-items:flex-start;gap:7px;font-size:14px;font-weight:700;color:var(--success)}
+.ico{width:20px;height:20px;flex:none}
+.ico.sm{width:14px;height:14px}
+.alert{border-left:4px solid var(--danger);padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:4px}
+.alert-title{font-weight:700;font-size:15px;display:flex;gap:7px;align-items:flex-start}
+.danger-text{color:var(--danger)}
+
+.s-l{display:block;font-size:15px}
+.s-d{display:block;font-size:13px;color:var(--textMuted)}
+.s-v{font-weight:700;font-size:15px}
+/* Total register: closed by a double rule, the strongest baseline on the screen. */
+.treg{padding:14px 0 12px;border-top:2px solid var(--textPrimary);box-shadow:inset 0 5px 0 -3px var(--surface),inset 0 6px 0 -3px var(--textPrimary);display:flex;flex-direction:column;gap:2px}
+.treg .tr{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding-top:6px}
+.t-l{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--textSecondary)}
+.t-v{font:700 34px/1 var(--slab)}
+.actions{flex:none;display:flex;gap:8px;padding:10px 20px 14px;background:var(--surface);border-top:2px solid var(--textPrimary)}
+.btn{min-height:48px;border:0;font:700 16px var(--sans);padding:0 20px;cursor:pointer;color:var(--textPrimary);border-radius:0}
+.btn.primary{flex:1;background:var(--accent);color:var(--onAccent)}
+.btn.secondary{background:transparent;border:2px solid var(--border)}
+
+/* Side panel */
+.kit{flex:1;min-width:0;background:var(--surface);border:1.5px solid var(--divider);overflow:auto;padding:14px 20px;font-size:13px}
+.kit h2{font:700 17px/1.2 var(--slab)}
+.kit-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.lead{color:var(--textSecondary);margin-top:2px;max-width:500px}
+.verdict{flex:none;font-weight:700;color:var(--success);border:1.5px solid var(--success);padding:4px 8px}
+.verdict.fail{color:var(--danger);border-color:var(--danger)}
+.cubit{margin-top:10px;color:var(--textSecondary)}
+.cubit b{color:var(--textPrimary)}
+.tiles{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;column-gap:24px;border-top:2px solid var(--textPrimary)}
+.tile{padding:12px 0 14px;border-bottom:1px solid var(--divider);display:flex;flex-direction:column;gap:8px;min-width:0}
+.tile h3{font:700 14px/1.2 var(--slab)}
+.tile .reg-h h3{font:700 13px/1.2 var(--sans)}
+.spec{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.src,.rn{color:var(--textSecondary)}
+.src b{color:var(--textPrimary)}
+.cost{font-weight:700;color:var(--textPrimary)}
+.kit h2.sec{margin-top:18px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;vertical-align:top;padding:5px 4px;border-bottom:1px solid var(--divider);font-weight:400}
+thead th{font-weight:700;color:var(--textSecondary);border-bottom:2px solid var(--textPrimary)}
+td.k{font-weight:700;white-space:nowrap}
+.rec{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.rec p{border-top:2px solid var(--textPrimary);padding-top:6px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.pass{color:var(--success);font-weight:700}
+.fail{color:var(--danger);font-weight:700}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="hrow"><h1>Talud y cornisa</h1><p class="eyebrow">Lenguaje de forma · 03 · editorial</p></div>
+    <p class="story">Sin cajas: el contenido corre en registros cerrados por una línea base. El talud (más ancho abajo) marca sólo lo que se toca primero, y la cornisa remata el encabezado.</p>
+  </div>
+</header>
+<main class="stage">
+  <figure class="phone-wrap">
+    <figcaption>Modo claro · Dentro de rango</figcaption>
+    <div class="phone">
+      <div class="app">
+        <header class="appbar">
+          <svg class="mark" viewBox="0 0 28 24" aria-hidden="true"><path d="M14 2L27 22H1z" fill="var(--onHeader)"/><path d="M14 2l4.6 7.1H9.4z" fill="var(--detail)"/></svg>
+          <div class="ab-t"><span class="brand">Cotizador</span><span class="cust">Constructora Robles</span></div>
+          <span class="who">Vendedor</span>
+        </header>
+        <svg class="cornice" viewBox="0 0 386 16" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H386V16C366 16 356 5 330 5H56C30 5 20 16 0 16Z" fill="var(--header)"/></svg>
+        <div class="scroll" tabindex="0" aria-label="Contenido de la cotización">
+          <div class="meta"><span class="pill"><svg class="ico sm" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l9 16.5H1z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.8" r="1.1" fill="currentColor"/></svg>Datos de ejemplo</span><span class="cap">Precios con IVA · 11 dic 2026</span></div>
+          <section class="reg" aria-labelledby="h-cli">
+            <div class="reg-h"><h3 id="h-cli">Cliente y obra</h3></div>
+            <label class="field"><span class="lbl">Cliente</span><input class="input" type="text" value="Constructora Robles"></label>
+            <label class="field"><span class="lbl">Ubicación de la obra</span><input class="input" type="text" value="Av. Patria 1450, Zapopan"></label>
+          </section>
+          <section class="reg" aria-labelledby="h-dis">
+            <div class="reg-h"><h3 id="h-dis">Diseño de concreto</h3></div>
+            <div class="chips" role="radiogroup" aria-labelledby="h-dis">
+              <button type="button" class="chip" role="radio" aria-checked="false"><span class="chip-n">f’c 200</span><span class="chip-p num">$2,450/m³</span></button>
+              <button type="button" class="chip tal" role="radio" aria-checked="true"><span class="chip-n">f’c 250</span><span class="chip-p num">$2,620/m³</span></button>
+              <button type="button" class="chip" role="radio" aria-checked="false"><span class="chip-n">f’c 300</span><span class="chip-p num">$2,810/m³</span></button>
+            </div>
+          </section>
+          <section class="reg" aria-labelledby="h-m3">
+            <div class="reg-h"><h3 id="h-m3">Metros cúbicos</h3><button type="button" class="link">Calcular losa</button></div>
+            <div class="stepper"><button type="button" class="step" aria-label="Quitar medio metro">−</button><div class="center"><span class="big num">14.0</span><span class="cap">m³ · 2 ollas de 7 m³</span></div><button type="button" class="step" aria-label="Agregar medio metro">+</button></div>
+            <div class="row"><div><span class="lbl">Bombeo</span><span class="cap">$180.00/m³ · mínimo $2,500.00</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Bombeo"><span class="thumb"></span></button></div>
+            <div class="row"><div><span class="lbl">Distancia a la obra</span><span class="cap">15 km incluidos</span></div><span class="km num">22 km</span></div>
+          </section>
+          <section class="reg" aria-labelledby="h-neg">
+            <div class="reg-h"><h3 id="h-neg">Negociación</h3><span class="cap">Pedido de 14 m³</span></div>
+            <div class="stepper"><button type="button" class="step" aria-label="Bajar $10 por m³">−</button><div class="center"><span class="big num">$2,620</span><span class="cap">por m³ · precio de lista</span></div><button type="button" class="step" aria-label="Subir $10 por m³" disabled>+</button></div>
+            <div class="scale" data-price="2620" role="img" aria-label="Tu precio, $2,620.00, está en el precio de lista. Puedes bajar hasta $2,490.00."></div>
+            <p class="status" role="status"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M5.5 10.5l3 3 6-7" fill="none" stroke="var(--surface)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Dentro de tu rango: puedes cerrar sin pedir permiso.</span></p>
+          </section>
+          <section class="reg" aria-labelledby="h-res" style="border-bottom:0;padding-bottom:8px">
+            <div class="reg-h"><h3 id="h-res">Resumen</h3></div>
+            <div class="row" style="border-top:0;padding-top:0"><div><span class="s-l">Concreto f’c 250</span><span class="s-d">14 m³ × $2,620.00</span></div><span class="s-v num">$36,680.00</span></div>
+            <div class="row"><div><span class="s-l">Bombeo</span><span class="s-d">14 m³ × $180.00</span></div><span class="s-v num">$2,520.00</span></div>
+            <div class="row"><div><span class="s-l">Flete adicional</span><span class="s-d">7 km × 2 viajes</span></div><span class="s-v num">$840.00</span></div>
+          </section>
+          <section class="treg" aria-label="Total">
+            <div class="tr"><span class="t-l">Total</span><span class="t-v num">$40,040.00</span></div>
+            <span class="s-d">IVA incluido · Subtotal $34,517.24 + IVA $5,522.76</span>
+          </section>
+        </div>
+        <div class="actions"><button type="button" class="btn primary tal">Enviar por WhatsApp</button><button type="button" class="btn secondary">Copiar</button></div>
+      </div>
+    </div>
+  </figure>
+
+  <aside class="kit" tabindex="0" aria-labelledby="kit-h">
+    <div class="kit-head">
+      <div>
+        <h2 id="kit-h">Lenguaje de forma</h2>
+        <p class="lead">Dos ideas: registros con línea base en vez de tarjetas, y el talud sólo en lo que se toca primero. La cornisa aparece una vez, arriba.</p>
+      </div>
+      <p class="verdict" id="verdict">Contraste AA</p>
+    </div>
+    <p class="cubit"><b>Codo real:</b> dígito 4 px, palmo 16 px. Cada registro respira palmo y medio (24 px); el talud entra 2 dígitos por lado.</p>
+    <div class="tiles">
+      <section class="tile" aria-labelledby="t-btn">
+        <h3 id="t-btn">Botones</h3>
+        <div class="spec"><button type="button" class="btn primary tal" style="flex:none">Enviar por WhatsApp</button><button type="button" class="btn secondary">Copiar</button></div>
+        <p class="src"><b>Fuente:</b> el talud de los pilonos: el principal se ensancha abajo; el secundario es recto.</p>
+        <p class="rn"><span class="cost">React Native: bajo a medio.</span> Relleno: truco de bordes transparentes o un <code>Polygon</code> de alto fijo. Con contorno sería <code>Path</code>: por eso el secundario va recto.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-card">
+        <h3 id="t-card">Registro (en vez de tarjeta)</h3>
+        <div class="reg" style="width:100%;padding:6px 0 10px"><div class="reg-h"><h3>Cliente y obra</h3></div><span>Constructora Robles · Zapopan</span></div>
+        <p class="src"><b>Fuente:</b> los registros de los muros: bandas de texto sobre una línea base.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> <code>borderBottomWidth: 2</code>.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-chip">
+        <h3 id="t-chip">Chip de diseño</h3>
+        <div class="spec"><button type="button" class="chip" role="radio" aria-checked="false" style="width:96px"><span class="chip-n">f’c 200</span><span class="chip-p num">$2,450/m³</span></button><button type="button" class="chip tal" role="radio" aria-checked="true" style="width:96px"><span class="chip-n">f’c 250</span><span class="chip-p num">$2,620/m³</span></button></div>
+        <p class="src"><b>Fuente:</b> el elegido toma el perfil del pilono.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Alto fijo: un <code>Polygon</code> detrás del texto.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-in">
+        <h3 id="t-in">Campo de texto</h3>
+        <label class="field" style="width:100%"><span class="lbl">Ubicación de la obra</span><input class="input" type="text" value="Av. Patria 1450, Zapopan"></label>
+        <p class="src"><b>Fuente:</b> la línea base del registro, sobre un fondo de caliza.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> <code>borderBottomWidth: 2</code>.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-sw">
+        <h3 id="t-sw">Interruptor</h3>
+        <div class="spec"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Bombeo, activado"><span class="thumb"></span></button><span>Activado</span><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Bombeo, desactivado"><span class="thumb"></span></button><span>Desactivado</span></div>
+        <p class="src"><b>Fuente:</b> ninguna: recto, para no adornar lo que no lo necesita.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Views y <code>Animated</code>.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-tot">
+        <h3 id="t-tot">Total en registro doble</h3>
+        <div class="treg" style="width:100%"><div class="tr"><span class="t-l">Total</span><span class="t-v num" style="font-size:28px">$40,040.00</span></div></div>
+        <p class="src"><b>Fuente:</b> la línea doble que cierra el último registro.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Dos Views de 2 px.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-n1">
+        <h3 id="t-n1">Negociación · dentro de rango</h3>
+        <div class="scale" data-price="2620" role="img" aria-label="Tu precio, $2,620.00, está en el precio de lista."></div>
+        <p class="src"><b>Fuente:</b> una línea base de mínimo a lista; el marcador es un bloque en talud.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Views y un triángulo de bordes.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-n2">
+        <h3 id="t-n2">Negociación · debajo del mínimo</h3>
+        <div class="scale" data-price="2450" role="img" aria-label="Tu precio, $2,450.00, está debajo del mínimo de $2,490.00."></div>
+        <div class="alert" role="status"><p class="alert-title"><svg class="ico danger-text" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l9 16.5H1z" fill="currentColor"/><path d="M10 7.5v5" stroke="var(--surface)" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="15.4" r="1.3" fill="var(--surface)"/></svg>Necesita autorización del dueño.</p><span class="cap">Para 14 m³ puedes cerrar solo hasta $2,490.00 por m³.</span></div>
+      </section>
+    </div>
+
+    <h2 class="sec">Costo en React Native</h2>
+    <table>
+      <thead><tr><th scope="col">Forma</th><th scope="col">Cómo se construye</th><th scope="col">Costo</th><th scope="col">Uso</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Registros</th><td>Bordes inferiores</td><td class="k">Bajo</td><td>Todas las secciones y listas</td></tr>
+        <tr><th scope="row">Talud relleno</th><td>Bordes transparentes, o <code>Polygon</code> de react-native-svg en alto fijo</td><td class="k">Bajo</td><td>Botón principal, chip elegido, marcador</td></tr>
+        <tr><th scope="row">Talud con contorno o alto variable</th><td><code>Path</code> con <code>onLayout</code></td><td class="k">Medio</td><td>No usar (por eso no hay tarjetas en talud)</td></tr>
+        <tr><th scope="row">Cornisa</th><td>Un <code>Path</code> fijo a lo ancho</td><td class="k">Bajo</td><td>Una vez: encabezado</td></tr>
+      </tbody>
+    </table>
+    <div class="rec">
+      <p><b>Usar en todo:</b> registros y líneas base. Es lo más calmado y lo que mejor escala a pantallas largas.</p>
+      <p><b>Usar una vez:</b> la cornisa. El talud, sólo en rellenos de alto fijo.</p>
+    </div>
+
+    <h2 class="sec">Contraste WCAG 2.2 AA · modo claro</h2>
+    <table id="pairs"></table>
+  </aside>
+</main>
+<script type="application/json" id="pairs-data">[
+["textPrimary","surface",4.5,"texto"],["textPrimary","background",4.5,"texto"],["textSecondary","surface",4.5,"texto"],
+["textSecondary","background",4.5,"texto"],["textMuted","surface",4.5,"texto"],["textMuted","background",4.5,"texto"],
+["accentText","surface",4.5,"texto"],["onAccent","accent",4.5,"texto"],["onAccent","accentPressed",4.5,"texto"],
+["onHeader","header",4.5,"texto"],["success","surface",4.5,"texto"],["warning","surface",4.5,"texto"],
+["danger","surface",4.5,"texto"],["border","surface",3,"borde de control"],["textPrimary","background",3,"línea base del campo"],
+["textPrimary","surface",3,"línea de la escala"],["accent","surface",3,"marcador"],["danger","surface",3,"marcador y zona"],
+["textSecondary","surface",3,"interruptor apagado"],["focus","surface",3,"foco"],["focus","background",3,"foco"],["detail","header",3,"piramidión"]
+]</script>
+<script>
+(function () {
+  'use strict';
+  var css = getComputedStyle(document.documentElement);
+  function tok(n) { return css.getPropertyValue('--' + n).trim(); }
+  function lum(h) {
+    var c = [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }).map(function (v) {
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function ratio(a, b) {
+    var x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  function money(n) { return '$' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  // Scale from $2,440 to the list price; the floor tick sits at $2,490.
+  var LO = 2440, LIST = 2620, FLOOR = 2490;
+  function pct(p) { return ((p - LO) / (LIST - LO) * 100).toFixed(2) + '%'; }
+  Array.prototype.forEach.call(document.querySelectorAll('.scale'), function (host) {
+    var cur = Number(host.getAttribute('data-price'));
+    var bad = cur < FLOOR;
+    host.innerHTML = '<span aria-hidden="true">' +
+      '<span class="below" style="left:0;width:' + pct(FLOOR) + '"></span>' +
+      '<span class="line" style="left:' + pct(FLOOR) + ';right:0"></span>' +
+      '<span class="tick" style="left:' + pct(FLOOR) + '"></span>' +
+      '<span class="tick" style="right:0"></span>' +
+      '<span class="lab" style="left:' + pct(FLOOR) + ';transform:translateX(-50%)">Mínimo <b class="num">' + money(FLOOR) + '</b></span>' +
+      '<span class="lab r">Lista <b class="num">' + money(LIST) + '</b></span>' +
+      '<span class="mk' + (bad ? ' bad' : '') + '" style="left:' + (cur === LIST ? 'calc(100% - 11px)' : pct(cur)) + '"></span>' +
+      '<span class="foot ' + (bad ? 'danger-text' : 'cap') + '" style="left:0">' + (bad ? 'Tú: <b class="num">' + money(cur) + '</b> · autorización' : 'Debajo del mínimo: autorización') + '</span>' +
+      '</span>';
+  });
+
+  var pairs = JSON.parse(document.getElementById('pairs-data').textContent);
+  var fails = 0;
+  var rows = pairs.map(function (p) {
+    var r = ratio(tok(p[0]), tok(p[1]));
+    var ok = r >= p[2];
+    if (!ok) fails++;
+    return '<tr><th scope="row"><code>' + p[0] + '</code> sobre <code>' + p[1] + '</code></th><td>' + p[3] + '</td><td>' + p[2] + ':1</td><td class="' + (ok ? 'pass' : 'fail') + '">' + r.toFixed(2) + (ok ? ' ✓' : ' ✕ falla') + '</td></tr>';
+  }).join('');
+  document.getElementById('pairs').innerHTML = '<thead><tr><th scope="col">Par</th><th scope="col">Uso</th><th scope="col">Mín.</th><th scope="col">Razón</th></tr></thead><tbody>' + rows + '</tbody>';
+  var v = document.getElementById('verdict');
+  v.textContent = fails === 0 ? 'Contraste AA: los ' + pairs.length + ' pares pasan' : 'Contraste AA: ' + fails + ' de ' + pairs.length + ' pares fallan';
+  if (fails) v.className = 'verdict fail';
+  // Open the phone scrolled so the negotiation and the total are in view.
+  var sc = document.querySelector('.phone .scroll');
+  var rows = document.getElementById('h-m3').closest('.reg').querySelectorAll('.row');
+  sc.scrollTop = Math.max(0, rows[rows.length - 1].offsetTop - 12);
+})();
+</script>
+</body>
+</html>

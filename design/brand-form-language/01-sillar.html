@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<title>01 · Sillar — Lenguaje de forma</title>
+<style>
+:root{
+  --background:#EAE4D3;--surface:#F7F4EC;--surfaceMuted:#E6DFCC;--divider:#D6CDB6;--border:#857C6A;
+  --textPrimary:#2A2926;--textSecondary:#4F4B43;--textMuted:#5F594E;
+  --accent:#1034A6;--accentPressed:#0B2780;--onAccent:#FFFFFF;--accentText:#1034A6;--accentBorder:#1034A6;--focus:#1034A6;
+  --header:#1034A6;--onHeader:#FFFFFF;--inverse:#2A2926;--onInverse:#F7F4EC;--onInverseMuted:#BDB6A5;--onInverseEmphasis:#F7F4EC;
+  --success:#1E6B34;--warning:#A64B00;--danger:#B3261E;--detail:#C9A43A;
+  /* Royal cubit: digit 4 px, palm 16 px (4 digits), cubit 112 px (7 palms). */
+  --d1:4px;--d2:8px;--d3:12px;--palm:16px;--palm15:24px;--palm2:32px;
+  --sans:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --slab:"Roboto Slab","Rockwell","Zilla Slab","Georgia",serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1200px;height:900px;overflow:hidden;background:var(--background);color:var(--textPrimary);font:15px/1.4 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.num{font-family:var(--slab);font-variant-numeric:tabular-nums lining-nums}
+
+/* Ashlar: a cut block with 45° chamfered corners. Edge and fill are two clipped layers. */
+.ch{--c:8px;--bw:1.5px;--edge:var(--border);--fill:var(--surface);position:relative;isolation:isolate;background:var(--edge);
+  clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c))}
+.ch::before{--ci:calc(var(--c) - var(--bw) * .586);content:"";position:absolute;inset:var(--bw);z-index:-1;background:var(--fill);
+  clip-path:polygon(var(--ci) 0,calc(100% - var(--ci)) 0,100% var(--ci),100% calc(100% - var(--ci)),calc(100% - var(--ci)) 100%,var(--ci) 100%,0 calc(100% - var(--ci)),0 var(--ci))}
+/* clip-path cuts an outside outline, so focus thickens the edge and draws an inner ring. */
+.ch:focus-visible{outline:2px solid var(--focus);outline-offset:-7px;--edge:var(--focus);--bw:3px}
+
+.top{height:62px;padding:8px 24px 0}
+.top .row{display:flex;align-items:baseline;gap:12px}
+.eyebrow{font-size:12px;color:var(--textSecondary);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.top h1{font:700 22px/1.15 var(--slab)}
+.story{font-size:13px;color:var(--textSecondary);margin-top:2px}
+.stage{display:flex;gap:16px;padding:0 16px;height:826px}
+.phone-wrap{margin:0;width:390px;flex:none;display:flex;flex-direction:column;gap:4px}
+.phone-wrap figcaption{font-size:13px;font-weight:600;color:var(--textSecondary);padding-left:4px;height:18px}
+.phone{width:390px;height:802px;border-radius:28px;overflow:hidden;border:2px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.app{height:100%;display:flex;flex-direction:column;background:var(--background)}
+
+.appbar{flex:none;height:60px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--header);color:var(--onHeader)}
+.mark{width:28px;height:24px;flex:none}
+.ab-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.brand{font:700 13px/1 var(--slab);letter-spacing:.05em}
+.cust{font-size:17px;font-weight:700;line-height:1.1}
+.who{margin-left:auto;--c:6px;--edge:var(--onHeader);--fill:var(--header);font-size:14px;font-weight:600;padding:5px 12px}
+
+.scroll{position:relative;flex:1;overflow:auto;padding:12px 12px 16px;display:flex;flex-direction:column;gap:12px}
+.meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--warning);background:var(--surface);border:1.5px solid var(--warning);padding:2px 9px}
+.cap{font-size:13px;color:var(--textMuted);display:block}
+.card{--c:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card h3{font:700 17px/1.2 var(--slab)}
+.card-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.field{display:flex;flex-direction:column;gap:3px}
+.lbl{font-size:14px;font-weight:600;color:var(--textSecondary);display:block}
+.input{height:44px;width:100%;border:1.5px solid var(--border);border-radius:0;background:var(--surface);color:var(--textPrimary);font:16px var(--sans);padding:0 12px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{min-height:52px;border:0;color:var(--textPrimary);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;font-family:var(--sans)}
+.chip[aria-checked="true"]{--fill:var(--accent);--edge:var(--accentBorder);color:var(--onAccent)}
+.chip[aria-checked="true"]:focus-visible{--edge:var(--textPrimary);outline-color:var(--onAccent)}
+.chip-n{font-weight:700;font-size:15px}
+.chip-p{font-size:13px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.step{width:48px;height:48px;border:0;--fill:var(--surfaceMuted);color:var(--textPrimary);font:600 24px/1 var(--sans);cursor:pointer}
+.step:disabled{--edge:var(--divider);color:var(--textMuted);cursor:not-allowed}
+.center{text-align:center}
+.big{display:block;font-size:34px;font-weight:700;line-height:1.05}
+.link{background:none;border:0;padding:6px 0;min-height:32px;color:var(--accentText);font:700 14px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.crs{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1.5px solid var(--divider);padding-top:8px}
+.switch{--c:6px;--edge:var(--accentBorder);--fill:var(--accent);width:56px;height:32px;border:0;cursor:pointer;flex:none;background-clip:border-box}
+.switch .thumb{position:absolute;top:6px;right:6px;width:20px;height:20px;background:var(--onAccent);clip-path:polygon(4px 0,16px 0,20px 4px,20px 16px,16px 20px,4px 20px,0 16px,0 4px)}
+.switch[aria-checked="false"]{--fill:var(--surfaceMuted);--edge:var(--border)}
+.switch[aria-checked="false"] .thumb{right:auto;left:6px;background:var(--textSecondary)}
+.switch:focus-visible{outline-color:var(--onAccent)}
+.km{font-size:18px;font-weight:700}
+
+/* Negotiation: stone courses from list price (top) to the margin floor (ground line). */
+.pyr{position:relative;height:104px}
+.tier{position:absolute;left:var(--x);width:var(--w);top:var(--y);height:16px;display:flex;gap:2px;background:var(--border);padding:0 2px}
+.tier i{flex:1;background:var(--surfaceMuted);margin:1.5px 0}
+.tier.here{background:var(--accentBorder)}
+.tier.here i{background:var(--accent)}
+.tier .tag{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--onAccent);font:700 12px/1 var(--sans)}
+.ground{position:absolute;left:0;right:0;top:76px;height:3px;background:var(--textPrimary)}
+.pit{position:absolute;left:0;width:180px;top:82px;height:20px;border:1.5px dashed var(--danger)}
+.pit.here{border-style:solid;background:var(--danger)}
+.pit .tag{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--onAccent);font:700 12px/1 var(--sans)}
+.plab{position:absolute;left:192px;right:0;font-size:13px;line-height:16px;color:var(--textSecondary);white-space:nowrap}
+.plab b{color:var(--textPrimary)}
+.plab.danger{color:var(--danger);font-weight:700}
+.status{display:flex;align-items:flex-start;gap:7px;font-size:14px;font-weight:700;color:var(--success)}
+.ico{width:20px;height:20px;flex:none}
+.ico.sm{width:14px;height:14px}
+.alert{--c:8px;--edge:var(--danger);--fill:var(--surfaceMuted);--bw:2px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.alert-title{font-weight:700;font-size:15px;display:flex;gap:7px;align-items:flex-start}
+.danger-text{color:var(--danger)}
+
+.summary{--c:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.summary h3{font:700 17px/1.2 var(--slab)}
+.s-l{display:block;font-size:15px}
+.s-d{display:block;font-size:13px;color:var(--textMuted)}
+.s-v{font-weight:700;font-size:15px}
+/* Total: the same cut block, in dark stone. */
+.total{--c:12px;--edge:var(--inverse);--fill:var(--inverse);color:var(--onInverse);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.t-l{font-size:13px;line-height:1.25;color:var(--onInverseMuted)}
+.t-v{font-size:28px;font-weight:700;line-height:1;color:var(--onInverseEmphasis)}
+.actions{flex:none;display:flex;gap:8px;padding:10px 12px 14px;background:var(--surface);border-top:1.5px solid var(--divider)}
+.btn{min-height:48px;border:0;font:700 16px var(--sans);padding:0 16px;cursor:pointer;color:var(--textPrimary);--c:10px}
+.btn.primary{flex:1;--fill:var(--accent);--edge:var(--accentBorder);color:var(--onAccent)}
+.btn.primary:focus-visible{--edge:var(--textPrimary);outline-color:var(--onAccent)}
+.btn.secondary{--bw:2px}
+
+/* Side panel */
+.kit{flex:1;min-width:0;background:var(--surface);border:1.5px solid var(--divider);overflow:auto;padding:14px 16px;font-size:13px}
+.kit h2{font:700 17px/1.2 var(--slab)}
+.kit-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.lead{color:var(--textSecondary);margin-top:2px;max-width:500px}
+.verdict{flex:none;font-weight:700;color:var(--success);display:flex;gap:6px;align-items:center;border:1.5px solid var(--success);padding:4px 8px}
+.verdict.fail{color:var(--danger);border-color:var(--danger)}
+.cubit{margin-top:10px;display:flex;align-items:center;gap:12px;color:var(--textSecondary)}
+.ruler{display:flex;align-items:flex-end;height:14px;flex:none}
+.ruler i{display:block;width:16px;height:14px;border-left:1.5px solid var(--textSecondary);border-bottom:1.5px solid var(--textSecondary);background:repeating-linear-gradient(90deg,transparent 0 3px,var(--divider) 3px 4px) 0 100%/100% 6px no-repeat}
+.ruler i:last-child{border-right:1.5px solid var(--textSecondary)}
+.tiles{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;border-top:1.5px solid var(--divider)}
+.tile{padding:10px 12px 12px 0;border-bottom:1.5px solid var(--divider);display:flex;flex-direction:column;gap:7px;min-width:0}
+.tile:nth-child(even){padding:10px 0 12px 12px;border-left:1.5px solid var(--divider)}
+.tile h3{font:700 14px/1.2 var(--slab)}
+.spec{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.src{color:var(--textSecondary)}
+.src b,.rn b{color:var(--textPrimary)}
+.rn{color:var(--textSecondary)}
+.cost{font-weight:700;color:var(--textPrimary);white-space:nowrap}
+.tile .nego-demo{display:flex;flex-direction:column;gap:6px}
+.kit h2.sec{margin-top:16px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;vertical-align:top;padding:5px 4px;border-bottom:1.5px solid var(--divider);font-weight:400}
+thead th{font-weight:700;color:var(--textSecondary)}
+td.k{font-weight:700;white-space:nowrap}
+.rec{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rec p{border-top:3px solid var(--textPrimary);padding-top:6px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.pass{color:var(--success);font-weight:700}
+.fail{color:var(--danger);font-weight:700}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="row"><h1>Sillar</h1><p class="eyebrow">Lenguaje de forma · 01</p></div>
+    <p class="story">Cada componente es un bloque de caliza cortado, con esquinas a 45°. La negociación son hiladas de piedra sobre el suelo del mínimo.</p>
+  </div>
+</header>
+<main class="stage">
+  <figure class="phone-wrap">
+    <figcaption>Modo claro · Dentro de rango</figcaption>
+    <div class="phone">
+      <div class="app">
+        <header class="appbar">
+          <svg class="mark" viewBox="0 0 28 24" aria-hidden="true"><path d="M14 2L27 22H1z" fill="var(--onHeader)"/><path d="M14 2l4.6 7.1H9.4z" fill="var(--detail)"/></svg>
+          <div class="ab-t"><span class="brand">Cotizador</span><span class="cust">Constructora Robles</span></div>
+          <span class="who ch">Vendedor</span>
+        </header>
+        <div class="scroll" tabindex="0" aria-label="Contenido de la cotización">
+          <div class="meta"><span class="pill"><svg class="ico sm" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l9 16.5H1z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.8" r="1.1" fill="currentColor"/></svg>Datos de ejemplo</span><span class="cap">Precios con IVA · 11 dic 2026</span></div>
+          <section class="card ch" aria-label="Cliente y obra">
+            <h3>Cliente y obra</h3>
+            <label class="field"><span class="lbl">Cliente</span><input class="input" type="text" value="Constructora Robles"></label>
+            <label class="field"><span class="lbl">Ubicación de la obra</span><input class="input" type="text" value="Av. Patria 1450, Zapopan"></label>
+          </section>
+          <section class="card ch" aria-label="Diseño de concreto">
+            <h3>Diseño de concreto</h3>
+            <div class="chips" role="radiogroup" aria-label="Diseño">
+              <button type="button" class="chip ch" role="radio" aria-checked="false"><span class="chip-n">f’c 200</span><span class="chip-p num">$2,450/m³</span></button>
+              <button type="button" class="chip ch" role="radio" aria-checked="true"><span class="chip-n">f’c 250</span><span class="chip-p num">$2,620/m³</span></button>
+              <button type="button" class="chip ch" role="radio" aria-checked="false"><span class="chip-n">f’c 300</span><span class="chip-p num">$2,810/m³</span></button>
+            </div>
+          </section>
+          <section class="card ch" aria-label="Metros cúbicos y servicios">
+            <div class="card-h"><h3>Metros cúbicos</h3><button type="button" class="link">Calcular losa</button></div>
+            <div class="stepper"><button type="button" class="step ch" aria-label="Quitar medio metro">−</button><div class="center"><span class="big num">14.0</span><span class="cap">m³ · 2 ollas de 7 m³</span></div><button type="button" class="step ch" aria-label="Agregar medio metro">+</button></div>
+            <div class="crs"><div><span class="lbl">Bombeo</span><span class="cap">$180.00/m³ · mínimo $2,500.00</span></div><button type="button" class="switch ch" role="switch" aria-checked="true" aria-label="Bombeo"><span class="thumb"></span></button></div>
+            <div class="crs"><div><span class="lbl">Distancia a la obra</span><span class="cap">15 km incluidos</span></div><span class="km num">22 km</span></div>
+          </section>
+          <section class="card ch" aria-label="Negociación">
+            <div class="card-h"><h3>Negociación</h3><span class="cap">Pedido de 14 m³</span></div>
+            <div class="stepper"><button type="button" class="step ch" aria-label="Bajar $10 por m³">−</button><div class="center"><span class="big num">$2,620</span><span class="cap">por m³ · precio de lista</span></div><button type="button" class="step ch" aria-label="Subir $10 por m³" disabled>+</button></div>
+            <div class="pyr" role="img" aria-label="Rango para 14 m³: de $2,620.00 de lista a $2,490.00 de mínimo. Tu precio está en la hilada de arriba, el precio de lista.">
+              <div class="tier here" style="--x:66px;--w:48px;--y:0"><i></i><i></i><span class="tag">Tú</span></div>
+              <div class="tier" style="--x:44px;--w:92px;--y:19px"><i></i><i></i><i></i></div>
+              <div class="tier" style="--x:22px;--w:136px;--y:38px"><i></i><i></i><i></i><i></i></div>
+              <div class="tier" style="--x:0;--w:180px;--y:57px"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="ground"></div>
+              <div class="pit"></div>
+              <span class="plab" style="top:0"><b class="num">Lista $2,620.00</b></span>
+              <span class="plab" style="top:57px"><b class="num">Mínimo $2,490.00</b></span>
+              <span class="plab" style="top:84px">Abajo: pide autorización</span>
+            </div>
+            <p class="status" role="status"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M5.5 10.5l3 3 6-7" fill="none" stroke="var(--surface)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Dentro de tu rango: puedes cerrar sin pedir permiso.</span></p>
+          </section>
+          <section class="summary ch" aria-label="Resumen">
+            <h3>Resumen</h3>
+            <div class="crs"><div><span class="s-l">Concreto f’c 250</span><span class="s-d">14 m³ × $2,620.00</span></div><span class="s-v num">$36,680.00</span></div>
+            <div class="crs"><div><span class="s-l">Bombeo</span><span class="s-d">14 m³ × $180.00</span></div><span class="s-v num">$2,520.00</span></div>
+            <div class="crs"><div><span class="s-l">Flete adicional</span><span class="s-d">7 km × 2 viajes</span></div><span class="s-v num">$840.00</span></div>
+            <div class="total ch"><span class="t-l">Total<br>IVA incluido</span><span class="t-v num">$40,040.00</span></div>
+            <span class="s-d">Subtotal $34,517.24 + IVA $5,522.76</span>
+          </section>
+        </div>
+        <div class="actions"><button type="button" class="btn primary ch">Enviar por WhatsApp</button><button type="button" class="btn secondary ch">Copiar</button></div>
+      </div>
+    </div>
+  </figure>
+
+  <aside class="kit" tabindex="0" aria-labelledby="kit-h">
+    <div class="kit-head">
+      <div>
+        <h2 id="kit-h">Lenguaje de forma</h2>
+        <p class="lead">Dos ideas, nada más: el bloque cortado (chaflán a 45°) y las hiladas de la pirámide para negociar. Sin adornos; el oro sólo en el logo.</p>
+      </div>
+      <p class="verdict" id="verdict">Contraste AA</p>
+    </div>
+    <div class="cubit"><span class="ruler" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span><b>Espaciado: codo real.</b> Dígito 4 px, palmo 16 px. Tokens 4 · 8 · 12 · 16 · 24 · 32.</span></div>
+    <div class="tiles">
+      <section class="tile" aria-labelledby="t-btn">
+        <h3 id="t-btn">Botones</h3>
+        <div class="spec"><button type="button" class="btn primary ch" style="flex:none">Enviar por WhatsApp</button><button type="button" class="btn secondary ch">Copiar</button></div>
+        <p class="src"><b>Fuente:</b> el sillar de caliza, con chaflán en vez de esquina redonda.</p>
+        <p class="rn"><span class="cost">React Native: medio.</span> Sin <code>clip-path</code>: <code>Path</code> de react-native-svg con <code>onLayout</code>.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-card">
+        <h3 id="t-card">Tarjeta</h3>
+        <div class="card ch" style="width:100%"><h3>Cliente y obra</h3><div class="crs"><span class="lbl">Constructora Robles</span><span class="cap">Zapopan</span></div></div>
+        <p class="src"><b>Fuente:</b> cada sección es un bloque; sin sombra.</p>
+        <p class="rn"><span class="cost">React Native: medio.</span> El mismo componente <code>&lt;Sillar&gt;</code>.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-chip">
+        <h3 id="t-chip">Chip de diseño</h3>
+        <div class="spec"><button type="button" class="chip ch" role="radio" aria-checked="false" style="width:96px"><span class="chip-n">f’c 200</span><span class="chip-p num">$2,450/m³</span></button><button type="button" class="chip ch" role="radio" aria-checked="true" style="width:96px"><span class="chip-n">f’c 250</span><span class="chip-p num">$2,620/m³</span></button></div>
+        <p class="src"><b>Fuente:</b> bloque de cantera; el elegido, en azul egipcio.</p>
+        <p class="rn"><span class="cost">React Native: medio.</span> <code>&lt;Sillar&gt;</code> de alto fijo.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-in">
+        <h3 id="t-in">Campo de texto</h3>
+        <label class="field" style="width:100%"><span class="lbl">Ubicación de la obra</span><input class="input" type="text" value="Av. Patria 1450, Zapopan"></label>
+        <p class="src"><b>Fuente:</b> la cara plana del bloque: esquina recta.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> <code>borderRadius: 0</code>.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-sw">
+        <h3 id="t-sw">Interruptor</h3>
+        <div class="spec"><button type="button" class="switch ch" role="switch" aria-checked="true" aria-label="Bombeo, activado"><span class="thumb"></span></button><span>Activado</span><button type="button" class="switch ch" role="switch" aria-checked="false" aria-label="Bombeo, desactivado"><span class="thumb"></span></button><span>Desactivado</span></div>
+        <p class="src"><b>Fuente:</b> un bloque que corre por su ranura.</p>
+        <p class="rn"><span class="cost">React Native: bajo</span> con ranura recta (Views y <code>Animated</code>); medio con chaflán.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-tot">
+        <h3 id="t-tot">Total</h3>
+        <div class="total ch" style="width:100%"><span class="t-l">Total<br>IVA incluido</span><span class="t-v num">$40,040.00</span></div>
+        <p class="src"><b>Fuente:</b> el mismo bloque, en piedra oscura.</p>
+        <p class="rn"><span class="cost">React Native: medio.</span> <code>&lt;Sillar&gt;</code> con relleno.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-n1">
+        <h3 id="t-n1">Negociación · dentro de rango</h3>
+        <div class="pyr" style="width:100%" role="img" aria-label="Tu precio, $2,620.00, está en la hilada de arriba.">
+          <div class="tier here" style="--x:66px;--w:48px;--y:0"><i></i><i></i><span class="tag">Tú</span></div>
+          <div class="tier" style="--x:44px;--w:92px;--y:19px"><i></i><i></i><i></i></div>
+          <div class="tier" style="--x:22px;--w:136px;--y:38px"><i></i><i></i><i></i><i></i></div>
+          <div class="tier" style="--x:0;--w:180px;--y:57px"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="ground"></div><div class="pit"></div>
+          <span class="plab" style="top:0"><b class="num">Lista $2,620.00</b></span>
+          <span class="plab" style="top:57px"><b class="num">Mín. $2,490.00</b></span>
+          <span class="plab" style="top:84px">Autorización</span>
+        </div>
+        <p class="src"><b>Fuente:</b> las hiladas de Djoser; el suelo es el mínimo.</p>
+        <p class="rn"><span class="cost">React Native: bajo.</span> Views apiladas.</p>
+      </section>
+      <section class="tile" aria-labelledby="t-n2">
+        <h3 id="t-n2">Negociación · debajo del mínimo</h3>
+        <div class="pyr" style="width:100%" role="img" aria-label="Tu precio, $2,450.00, está debajo del suelo de $2,490.00.">
+          <div class="tier" style="--x:66px;--w:48px;--y:0"><i></i><i></i></div>
+          <div class="tier" style="--x:44px;--w:92px;--y:19px"><i></i><i></i><i></i></div>
+          <div class="tier" style="--x:22px;--w:136px;--y:38px"><i></i><i></i><i></i><i></i></div>
+          <div class="tier" style="--x:0;--w:180px;--y:57px"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="ground"></div><div class="pit here"><span class="tag">Tú</span></div>
+          <span class="plab" style="top:0"><b class="num">Lista $2,620.00</b></span>
+          <span class="plab" style="top:57px"><b class="num">Mín. $2,490.00</b></span>
+          <span class="plab danger num" style="top:84px">$2,450.00</span>
+        </div>
+        <div class="alert ch" role="status"><p class="alert-title"><svg class="ico danger-text" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l9 16.5H1z" fill="currentColor"/><path d="M10 7.5v5" stroke="var(--surfaceMuted)" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="15.4" r="1.3" fill="var(--surfaceMuted)"/></svg>Necesita autorización del dueño.</p><span class="cap">Para 14 m³ puedes cerrar solo hasta $2,490.00 por m³.</span></div>
+      </section>
+    </div>
+
+    <h2 class="sec">Costo en React Native</h2>
+    <table>
+      <thead><tr><th scope="col">Forma</th><th scope="col">Cómo se construye</th><th scope="col">Costo</th><th scope="col">Uso</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Chaflán 45°</th><td>Un solo <code>&lt;Sillar&gt;</code>: <code>Path</code> de react-native-svg medido con <code>onLayout</code>; el presionado se pinta en el trazo (el ripple de Android saldría cuadrado); sin sombra.</td><td class="k">Medio</td><td>Botones, chips, tarjetas</td></tr>
+        <tr><th scope="row">Campo e interruptor rectos</th><td><code>borderRadius: 0</code>, Views</td><td class="k">Bajo</td><td>Todos</td></tr>
+        <tr><th scope="row">Hiladas</th><td>Views apiladas con ancho fijo</td><td class="k">Bajo</td><td>Una vez: negociación</td></tr>
+        <tr><th scope="row">Piramidión</th><td>SVG fijo</td><td class="k">Bajo</td><td>Una vez: logo</td></tr>
+      </tbody>
+    </table>
+    <div class="rec">
+      <p><b>Usar en todo:</b> el chaflán, siempre por un solo componente, para que nadie dibuje trazos a mano.</p>
+      <p><b>Usar una vez:</b> las hiladas (negociación) y el piramidión (logo).</p>
+    </div>
+
+    <h2 class="sec">Contraste WCAG 2.2 AA · modo claro</h2>
+    <table id="pairs"></table>
+  </aside>
+</main>
+<script type="application/json" id="pairs-data">[
+["textPrimary","background",4.5,"texto"],["textPrimary","surface",4.5,"texto"],["textPrimary","surfaceMuted",4.5,"texto"],
+["textSecondary","surface",4.5,"texto"],["textSecondary","background",4.5,"texto"],["textMuted","surface",4.5,"texto"],
+["textMuted","background",4.5,"texto"],["textMuted","surfaceMuted",4.5,"texto"],["accentText","surface",4.5,"texto"],
+["onAccent","accent",4.5,"texto"],["onAccent","accentPressed",4.5,"texto"],["onHeader","header",4.5,"texto"],
+["onInverse","inverse",4.5,"texto"],["onInverseMuted","inverse",4.5,"texto"],["onInverseEmphasis","inverse",4.5,"texto"],
+["onAccent","danger",4.5,"texto: «Tú» en la excavación"],["success","surface",4.5,"texto"],["warning","surface",4.5,"texto"],
+["danger","surface",4.5,"texto"],["danger","surfaceMuted",4.5,"texto"],["border","surface",3,"borde de control"],
+["border","surfaceMuted",3,"borde de hilada"],["accentBorder","surface",3,"borde de control"],["textSecondary","surfaceMuted",3,"riel del interruptor apagado"],
+["textPrimary","surface",3,"línea de suelo"],["focus","surface",3,"foco"],["focus","background",3,"foco"],["detail","header",3,"piramidión"]
+]</script>
+<script>
+(function () {
+  'use strict';
+  var css = getComputedStyle(document.documentElement);
+  function tok(n) { return css.getPropertyValue('--' + n).trim(); }
+  function lum(h) {
+    var c = [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }).map(function (v) {
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function ratio(a, b) {
+    var x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  var pairs = JSON.parse(document.getElementById('pairs-data').textContent);
+  var fails = 0;
+  var rows = pairs.map(function (p) {
+    var r = ratio(tok(p[0]), tok(p[1]));
+    var ok = r >= p[2];
+    if (!ok) fails++;
+    return '<tr><th scope="row"><code>' + p[0] + '</code> sobre <code>' + p[1] + '</code></th><td>' + p[3] + '</td><td>' + p[2] + ':1</td><td class="' + (ok ? 'pass' : 'fail') + '">' + r.toFixed(2) + (ok ? ' ✓' : ' ✕ falla') + '</td></tr>';
+  }).join('');
+  document.getElementById('pairs').innerHTML = '<thead><tr><th scope="col">Par</th><th scope="col">Uso</th><th scope="col">Mín.</th><th scope="col">Razón</th></tr></thead><tbody>' + rows + '</tbody>';
+  var v = document.getElementById('verdict');
+  v.textContent = fails === 0 ? 'Contraste AA: los ' + pairs.length + ' pares pasan' : 'Contraste AA: ' + fails + ' de ' + pairs.length + ' pares fallan';
+  if (fails) v.className = 'verdict fail';
+  // Open the phone scrolled so the negotiation and the total are in view.
+  var sc = document.querySelector('.phone .scroll');
+  var s = sc.querySelector('.summary');
+  sc.scrollTop = Math.max(0, s.offsetTop + s.offsetHeight - sc.clientHeight + 16);
+})();
+</script>
+</body>
+</html>
