@@ -1,0 +1,24 @@
+# EAS Workflows (odd/tasks/setup.md, S9). An internal Android build of the
+# `preview` profile, pointed at staging, for every push to main that changes the
+# app or code it depends on. EAS reads this folder next to eas.json:
+# https://docs.expo.dev/eas/workflows/syntax/
+# The variables come from the EAS environment `preview` (docs/go-live.md).
+name: Build preview (Android)
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'tooling/**'
+      - 'package.json'
+      - 'bun.lock'
+
+jobs:
+  build_android:
+    name: Build Android preview
+    type: build
+    params:
+      platform: android
+      profile: preview

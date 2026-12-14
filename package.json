@@ -11,6 +11,9 @@
   "engines": {
     "node": "24"
   },
+  "trustedDependencies": [
+    "@sentry/cli"
+  ],
   "scripts": {
     "check": "turbo run lint typecheck test && bun run format:check",
     "lint": "oxlint --deny-warnings",

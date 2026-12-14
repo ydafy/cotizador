@@ -8,9 +8,11 @@
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "mx.cotizador.app"
     },
     "android": {
+      "package": "mx.cotizador.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFC20E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

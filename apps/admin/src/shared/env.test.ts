@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { parseEnv } from './env';
+import { deployEnvError, parseEnv } from './env';
 
 const valid = {
   VITE_APP_ENV: 'local',
@@ -96,5 +96,30 @@ describe('parseEnv', () => {
       VITE_SUPABASE_URL: 'secret-looking-value',
     });
     expect(JSON.stringify(result)).not.toContain('secret-looking-value');
+  });
+});
+
+describe('deployEnvError', () => {
+  test('stops a Vercel build and names every invalid variable, never a value', () => {
+    expect(
+      deployEnvError(
+        { VITE_SUPABASE_URL: 'secret-looking-value' },
+        { VERCEL: '1' },
+      ),
+    ).toBe(
+      'The deploy stops: these VITE_* variables are missing or invalid: ' +
+        'VITE_APP_ENV, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY. ' +
+        'Set them in the Vercel project for this environment (docs/go-live.md).',
+    );
+  });
+
+  test('lets a Vercel build with a valid environment continue', () => {
+    expect(deployEnvError(valid, { VERCEL: '1' })).toBeUndefined();
+  });
+
+  test('lets a build outside Vercel continue, so the error screen can be tested', () => {
+    for (const processEnv of [{}, { VERCEL: '' }]) {
+      expect(deployEnvError({}, processEnv)).toBeUndefined();
+    }
   });
 });

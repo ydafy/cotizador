@@ -14,6 +14,40 @@ The maintainer creates these accounts. Agents never create or change them.
 - [ ] GitHub repository ruleset on `main`: pull requests only, required checks, no force-push, no deletion.
 - [ ] Record who owns each account and where its billing goes.
 
+## CI and deploy setup
+
+The workflows in `.github/workflows/` and `apps/mobile/.eas/workflows/` need these. Secrets go only in the place named, never in the repository.
+
+GitHub:
+
+- [ ] Environments `staging` and `production` (Settings, Environments), each limited to the `main` branch. `production` requires the maintainer's approval.
+- [ ] Secrets in `staging`: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_STAGING_PROJECT_REF`, `SUPABASE_STAGING_DB_PASSWORD`. Secrets in `production`: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PRODUCTION_PROJECT_REF`, `SUPABASE_PRODUCTION_DB_PASSWORD`. The access token is a Supabase personal access token; the deploy fails and names any secret that is missing.
+- [ ] Required checks in the `main` ruleset: `check`, `database`, `e2e`, `commits`, `migration-order`.
+- [ ] Renovate GitHub app installed on this repository only, and its onboarding pull request merged.
+- [ ] The maintainer watches the repository, so the `ci-failure` issue that `main-failure-alert.yml` opens reaches their email.
+
+Supabase:
+
+- [ ] Staging and production projects in the same region, each with its database password saved only in its GitHub environment.
+
+Sentry:
+
+- [ ] Projects for the mobile app (React Native) and the admin (React), with their DSNs.
+- [ ] An organization auth token for source map uploads, stored as `SENTRY_AUTH_TOKEN` in EAS (sensitive) and Vercel, next to `SENTRY_ORG` and `SENTRY_PROJECT`.
+
+Expo and EAS:
+
+- [ ] Final app identifier chosen. `apps/mobile/app.json` holds the placeholder `mx.cotizador.app` for `ios.bundleIdentifier` and `android.package`; neither can change after the first store upload.
+- [ ] `bunx eas-cli init` run in `apps/mobile`, and the `extra.eas.projectId` and `owner` it writes to `app.json` committed through a pull request.
+- [ ] GitHub repository connected in the Expo project settings with base directory `apps/mobile`, so the EAS workflows run on push.
+- [ ] EAS environment variables in `preview` and `production`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` as plain text, and `SENTRY_AUTH_TOKEN` as sensitive. `EXPO_PUBLIC_APP_ENV` comes from `eas.json`.
+- [ ] Google Play: the app created, its first build uploaded by hand (Google requires it before uploads through the API), and a service account key added to the EAS credentials.
+- [ ] App Store Connect: the app created, and its credentials set with `bunx eas-cli credentials` so the release workflow can submit to TestFlight.
+
+Vercel:
+
+- [ ] Project with root directory `apps/admin` and the Vite preset. Variables for Production and Preview: `VITE_APP_ENV` (`production` or `staging`), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`. A build with a missing or invalid `VITE_*` variable fails.
+
 ## Environments
 
 - [ ] Every environment variable of both apps validated at startup. A missing one stops the app or the deploy.

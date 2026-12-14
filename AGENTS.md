@@ -25,12 +25,13 @@ Each workspace's `package.json` is the source of truth for versions. Read it ins
 
 Choose and run these checks based on what your change touches, without being asked. Unit tests alone do not prove SQL or permissions. If Docker is not running or a tool fails, report the exact blocker instead of skipping the check. Report which checks you ran and their results.
 
-| Your change touches          | Check                                                                                                                        |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| SQL, migrations, RLS, grants | pgTAP with `supabase test db` on the local stack. Every table has a test per role: owner, seller, another company, anonymous |
-| `apps/mobile/`               | `bun test` for the touched behavior, then `bun run check`                                                                    |
-| `apps/admin/`                | `bun test` for the touched behavior, then `bun run check`                                                                    |
-| Pricing logic                | Unit tests with the exact expected cents for every case the partners gave, then `bun run check`                              |
+| Your change touches          | Check                                                                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQL, migrations, RLS, grants | `bun run test:db` on the local stack, then `bun run db:types:check` and `bun run db:lint:migrations`. Every table has a test per role: owner, seller, another company, anonymous |
+| `apps/mobile/`               | `bun test` for the touched behavior, then `bun run check`                                                                                                                        |
+| `apps/admin/`                | `bun test` for the touched behavior, then `bun run check` and `bun run test:e2e`                                                                                                 |
+| Pricing logic                | Unit tests with the exact expected cents for every case the partners gave, then `bun run check`                                                                                  |
+| `.github/`, `scripts/`       | `bun test scripts`, then `bun run check`                                                                                                                                         |
 
 Never ask the maintainer to repeat by hand what these checks prove. Ask for a manual check only for what no tool here can see, such as copy, layout, or behavior on a real device, and say exactly what to look at.
 

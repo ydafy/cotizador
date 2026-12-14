@@ -67,10 +67,37 @@ export const parseEnv = (
   };
 };
 
-/** The build's variables. Read them through this result, never from `import.meta.env`. */
-export const envResult: EnvResult = parseEnv({
-  VITE_APP_ENV: import.meta.env.VITE_APP_ENV,
-  VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-  VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-  VITE_SENTRY_DSN: import.meta.env.VITE_SENTRY_DSN,
-});
+/**
+ * The message that stops a deploy build whose variables are invalid, or
+ * `undefined` to let the build continue (S12, "a missing variable stops the
+ * deploy"). vite.config.ts calls it. Only Vercel builds (`VERCEL` set) stop:
+ * local and e2e builds go on, so the configuration error screen stays testable.
+ */
+export const deployEnvError = (
+  source: Partial<Record<EnvVariable, string | undefined>>,
+  processEnv: Record<string, string | undefined>,
+): string | undefined => {
+  if (!processEnv.VERCEL) return undefined;
+  const result = parseEnv(source);
+  if (result.ok) return undefined;
+  return (
+    `The deploy stops: these VITE_* variables are missing or invalid: ${result.invalidVariables.join(', ')}. ` +
+    'Set them in the Vercel project for this environment (docs/go-live.md).'
+  );
+};
+
+/**
+ * The build's variables. Read them through this result, never from `import.meta.env`.
+ * vite.config.ts imports this module while Vite loads the config in Node, where
+ * `import.meta.env` does not exist yet; the guard keeps that import from throwing.
+ */
+export const envResult: EnvResult = parseEnv(
+  (import.meta.env as ImportMeta['env'] | undefined) === undefined
+    ? {}
+    : {
+        VITE_APP_ENV: import.meta.env.VITE_APP_ENV,
+        VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+        VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        VITE_SENTRY_DSN: import.meta.env.VITE_SENTRY_DSN,
+      },
+);
