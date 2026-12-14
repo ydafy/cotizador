@@ -22,8 +22,12 @@
         "@expo/*",
         "react-native",
         "react-native-*",
+        "@react-native/*",
+        "@sentry/react-native",
         "react",
-        "react-dom"
+        "react-dom",
+        "@types/react",
+        "@types/react-dom"
       ],
       "enabled": false
     }

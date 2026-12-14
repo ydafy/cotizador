@@ -29,6 +29,7 @@ GitHub:
 Supabase:
 
 - [ ] Staging and production projects in the same region, each with its database password saved only in its GitHub environment.
+- [ ] Repository variable `STAGING_CONFIGURED` set to `true` once the `staging` environment holds its values. Until then `deploy-staging` passes with a notice instead of failing on every push to main.
 
 Sentry:
 
