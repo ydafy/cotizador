@@ -1,0 +1,33 @@
+# CodeRabbit reviews
+
+CodeRabbit reviews every pull request. Its hourly review limit is shared with the maintainer's other repository, so a critical pull request gets a CodeRabbit CLI review on your machine first, and each kind of review stops after 2 rounds.
+
+A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL, CI, pricing, auth, review and agent rules. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
+
+## The flow for a critical pull request
+
+1. Commit your change. `review:local` refuses to run with uncommitted tracked changes, because its stamp must match the committed diff.
+2. Run `bun run review:local`. It runs `coderabbit review --agent --committed --base origin/main`, prints one line per finding, and keeps the full text of every finding in `<git common dir>/coderabbit-cli/<fingerprint>.findings.md`. When the review completes, it writes `<fingerprint>.json` next to it: the diff fingerprint, the head commit, and the round number. Read the findings file before you fix or answer a finding.
+3. Fix the findings in a new commit and run `bun run review:local` again. When the branch has a stamp for an earlier commit that is on `origin`, this round reviews only the commits since that commit. After a merge commit, or when that commit was never pushed, it reviews the whole diff.
+4. Push. The pre-push hook runs `bun scripts/dev/review-local.ts --pre-push` before the tests. It refuses a push that changes a critical path without a stamp for that exact diff, and lists the paths. A push without critical paths passes. A merge of `origin/main` that touches other paths keeps the stamp.
+5. Open the pull request. The required check `coderabbit-gate` stays red until CodeRabbit's review covers the head commit. After you push fixes, comment `@coderabbitai review` once.
+
+`coderabbit usage --agent` shows how many CLI reviews are left this hour. `coderabbit doctor` checks the CLI install and login. When the CLI cannot run or its quota is spent, push with a reason, which the hook prints:
+
+```bash
+CODERABBIT_CLI_SKIP="<reason>" git push
+```
+
+## Round cap
+
+At most 2 CLI rounds per branch and 2 CodeRabbit rounds per pull request. Later rounds of PR #3 found only minor edge cases while the shared quota ran out.
+
+- CLI: from round 3, `review:local` runs no review and exits 1. Fix only critical or major findings, file the others as an issue, and push with the command it prints:
+
+  ```bash
+  CODERABBIT_CLI_SKIP="CLI round cap: round <N>: <what the fix changes>" git push
+  ```
+
+- Pull request: after round 2, only critical or major findings change code. Answer each minor finding in its thread, resolve it, and file it as an issue. A new commit needs a new review before `coderabbit-gate` passes, so an unchanged branch keeps the review it has. From round 3, `coderabbit-gate` prints `CodeRabbit review round <N> of 2: minor findings after round 2 go to an issue`. It never blocks on the round.
+
+When a finding does not apply, say why in its thread. CodeRabbit keeps the answer as a learning for later reviews.
