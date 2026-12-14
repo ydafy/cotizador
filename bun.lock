@@ -17,12 +17,22 @@
         "typescript": "6.0.3",
       },
     },
+    "packages/db-types": {
+      "name": "@cotizador/db-types",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@cotizador/tsconfig": "workspace:*",
+        "typescript": "6.0.3",
+      },
+    },
     "tooling/typescript": {
       "name": "@cotizador/tsconfig",
       "version": "0.0.0",
     },
   },
   "packages": {
+    "@cotizador/db-types": ["@cotizador/db-types@workspace:packages/db-types"],
+
     "@cotizador/tsconfig": ["@cotizador/tsconfig@workspace:tooling/typescript"],
 
     "@oxlint-tsgolint/darwin-arm64": ["@oxlint-tsgolint/darwin-arm64@7.0.2009", "", { "os": "darwin", "cpu": "arm64" }, "sha512-yPUFODKwEHNvSI54M6samyEAkjwe+Tt+MgPy5k6f2tojZ1YIEufwubkY7B8Ry2EJ3uOBGwO+lrHTfd3d3/LNeg=="],
