@@ -3,6 +3,8 @@ import { createBox, createText, createTheme, useTheme } from '@shopify/restyle';
 
 import {
   borderRadii,
+  borderWidths,
+  chamfers,
   darkColors,
   lightColors,
   slabFonts,
@@ -28,6 +30,8 @@ const fromToken = (token: TypographyToken) => ({
 const base = {
   spacing,
   borderRadii,
+  chamfers,
+  borderWidths,
   breakpoints: { phone: 0, tablet: 768 },
   textVariants: {
     defaults: { ...fromToken(typography.body), color: 'textPrimary' },
@@ -49,3 +53,5 @@ export const darkTheme: Theme = { ...lightTheme, colors: darkColors };
 export const Box = createBox<Theme>();
 export const Text = createText<Theme>();
 export const useAppTheme = () => useTheme<Theme>();
+export type ChamferKey = keyof Theme['chamfers'];
+export type BorderWidthKey = keyof Theme['borderWidths'];

@@ -1,6 +1,11 @@
 import { describe, expect, mock, test } from 'bun:test';
 
-import { colors, typography } from '@cotizador/design-tokens';
+import {
+  borderWidth,
+  chamfer,
+  colors,
+  typography,
+} from '@cotizador/design-tokens';
 
 // Restyle's entry loads react-native, which Bun cannot parse. Its createTheme
 // returns the object unchanged; the component factories are not under test.
@@ -32,6 +37,16 @@ describe('the Restyle themes come from the generated tokens', () => {
 
   test('dark colors equal colors.dark for every role', () => {
     expect(darkTheme.colors).toEqual(colors.dark);
+  });
+
+  test('the chamfer sizes equal the chamfer tokens', () => {
+    expect(lightTheme.chamfers).toEqual(chamfer);
+    expect(darkTheme.chamfers).toEqual(chamfer);
+  });
+
+  test('the border widths equal the borderWidth tokens', () => {
+    expect(lightTheme.borderWidths).toEqual(borderWidth);
+    expect(darkTheme.borderWidths).toEqual(borderWidth);
   });
 
   test('the theme has exactly the mapped text variants', () => {

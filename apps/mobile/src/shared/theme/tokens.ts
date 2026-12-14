@@ -4,7 +4,13 @@
  * raw colors: they use the semantic roles (`accent`, `surface`, ...), so a
  * company accent or a new mode only changes the token source.
  */
-import { colors, space, type ColorRole } from '@cotizador/design-tokens';
+import {
+  borderWidth,
+  chamfer,
+  colors,
+  space,
+  type ColorRole,
+} from '@cotizador/design-tokens';
 
 export type { ColorRole };
 
@@ -18,6 +24,12 @@ export const spacing = space;
 export const borderRadii = {
   none: 0,
 } as const;
+
+/** Sillar corner cuts at 45°, in px. Only the <Sillar> component reads them. */
+export const chamfers = chamfer;
+
+/** Edge widths of a Sillar block, in px. */
+export const borderWidths = borderWidth;
 
 /** Roboto Slab family per weight, as registered by `fontAssets` in fonts.ts. */
 export const slabFonts = {
