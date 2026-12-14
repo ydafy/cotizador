@@ -76,6 +76,7 @@ Never:
 
 Run from the repository root. `package.json` is the source of truth for scripts. Read it before you run one that is not listed here.
 
+- `bun run mobile` starts the Expo app, `bun run admin` starts the admin panel, and `bun run dev` starts both through Turbo.
 - `bun run check` runs lint, the format check, typecheck, and tests through Turbo. It passes with zero errors before every commit.
 - `bun test` runs the tests. Run one file with `bun test <path>`.
 - `supabase test db` runs the pgTAP tests against the local stack.

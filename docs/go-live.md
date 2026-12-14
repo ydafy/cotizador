@@ -24,8 +24,8 @@ GitHub:
 - [ ] Secrets in `staging`: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_STAGING_PROJECT_REF`, `SUPABASE_STAGING_DB_PASSWORD`. Secrets in `production`: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PRODUCTION_PROJECT_REF`, `SUPABASE_PRODUCTION_DB_PASSWORD`. The access token is a Supabase personal access token; the deploy fails and names any secret that is missing.
 - [x] Required checks in the `main` ruleset: `check`, `database`, `e2e`, `commits`, `migration-order`.
 - [ ] Renovate GitHub app installed on this repository only, and its onboarding pull request merged.
-- [ ] CodeRabbit app enabled for this repository.
-- [ ] Add `coderabbit-gate` to the `main` ruleset's required checks once CodeRabbit has reviewed one pull request.
+- [x] CodeRabbit app enabled for this repository.
+- [x] Add `coderabbit-gate` to the `main` ruleset's required checks once CodeRabbit has reviewed one pull request.
 - [ ] The maintainer watches the repository, so the `ci-failure` issue that `main-failure-alert.yml` opens when `ci`, `deploy-staging` or `deploy-production` fails on main reaches their email.
 
 Supabase:

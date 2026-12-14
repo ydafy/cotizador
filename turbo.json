@@ -39,6 +39,10 @@
     "//#test": {
       "inputs": ["scripts/**", "package.json", "bunfig.toml"],
       "outputs": []
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
     }
   }
 }

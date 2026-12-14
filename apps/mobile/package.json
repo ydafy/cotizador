@@ -10,7 +10,8 @@
     "ios": "expo start --ios",
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc --noEmit",
-    "test": "bun test src"
+    "test": "bun test src",
+    "dev": "expo start"
   },
   "dependencies": {
     "@cotizador/design-tokens": "workspace:*",
