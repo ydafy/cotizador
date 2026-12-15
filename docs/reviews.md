@@ -79,6 +79,8 @@ The check leaves out these paths on purpose:
 - `apps/mobile/eas.json`. It is the app build config, not enforcement. The EAS workflows in `apps/mobile/.eas/workflows/` are controls.
 - `scripts/dev/**` other than `review-local.ts`, and `scripts/verify/**`. They are developer tools and harnesses, not enforcement.
 
-The check fails with exit code 2 when GitHub lists fewer changed files than the pull request has, such as past its 3000-file limit. The maintainer then checks the pull request by hand.
+The check fails with exit code 2 when GitHub lists fewer changed files than the pull request has, such as past its 3000-file limit. The label does not clear that failure: split the pull request until GitHub lists every changed file.
+
+The workflow file runs as the pull request has it, so a pull request that edits `.github/workflows/controls-guard.yml` can change its own check. Review such a pull request before you add the label.
 
 The label stops mistakes, not bad intent. Agents use the maintainer's GitHub token, so GitHub cannot tell who added the label, and the check does not try. Selene #970 tracks a separate identity for agents, which would let the check require the maintainer.
