@@ -45,6 +45,8 @@ export const CONTROL_PATHS = [
   // and `bun run verify:harnesses`.
   'scripts/dev/database-types.ts',
   'scripts/verify/run-harnesses.ts',
+  // Each harness runs as its own process in that job, so it is a gate too.
+  'scripts/verify/*.harness.ts',
   // CodeRabbit's review rules, which the coderabbit-gate check relies on.
   '.coderabbit.yaml',
   // Lint rules, root and nested configs.
@@ -82,6 +84,8 @@ export const CONTROL_PATHS = [
 // Patterns that match no tracked file today, kept so a new file of that kind
 // is a control from its first pull request. Each needs a reason.
 export const EMPTY_CONTROL_PATHS: Record<string, string> = {
+  'scripts/verify/*.harness.ts':
+    'run-harnesses.ts runs every harness in the database job; none exists yet',
   '**/.oxlintrc*':
     'Oxlint also reads .oxlintrc.json; the repository uses oxlint.config.ts',
   '**/prettier.config.*':
@@ -107,7 +111,7 @@ export const LEFT_OUT: Record<string, string> = {
   'scripts/dev/**':
     'developer tools that a required check runs only as tests; review-local.ts and database-types.ts are controls',
   'scripts/verify/**':
-    'verification harnesses that a required check runs only as tests; run-harnesses.ts is a control',
+    'the README and tests of the harness runner; the runner and the harnesses are controls',
 };
 
 const LABEL = 'maintainer-approved';

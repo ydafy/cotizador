@@ -79,7 +79,7 @@ The check leaves out these paths on purpose:
 - `.gitignore`, `.editorconfig`, and `.gitattributes`. Prettier reads them, but they change often and the risk is low.
 - `supabase/config.jsonc`. It is already a critical path for `coderabbit-gate`.
 - `apps/mobile/eas.json`. It is the app build config, not enforcement. The EAS workflows in `apps/mobile/.eas/workflows/` are controls.
-- The other files in `scripts/dev/` and `scripts/verify/`. They are developer tools and harnesses. A required check runs them only as tests (`bun test scripts`), never as a gate.
+- The other files in `scripts/dev/` and `scripts/verify/`. They are developer tools, plus the README and tests of the harness runner. A required check runs them only as tests (`bun test scripts`), never as a gate. A harness file in `scripts/verify/` (named `<name>.harness.ts`) is a control, because the `database` job runs each one.
 
 The check fails with exit code 2 when GitHub lists fewer changed files than the pull request has, such as past its 3000-file limit. The label does not clear that failure: split the pull request until GitHub lists every changed file.
 

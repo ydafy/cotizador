@@ -64,6 +64,23 @@ function trackedFiles() {
   return run.stdout.toString().split('\0').filter(Boolean);
 }
 
+// A control inside a left-out folder such as `scripts/verify/**` is carved
+// out by a CONTROL_PATHS entry under that folder: an exact path or a pattern,
+// so a new `<name>.harness.ts` does not break the left-out check.
+function isCarvedOut(path: string): boolean {
+  return Object.keys(LEFT_OUT).some((leftOut) => {
+    if (!leftOut.endsWith('/**')) return false;
+    const folder = leftOut.slice(0, -2);
+    return (
+      path.startsWith(folder) &&
+      CONTROL_PATHS.some(
+        (control) =>
+          control.startsWith(folder) && new Bun.Glob(control).match(path),
+      )
+    );
+  });
+}
+
 describe('control paths', () => {
   const controls = [
     // GitHub settings and workflows.
@@ -82,6 +99,7 @@ describe('control paths', () => {
     // What the required database job runs.
     'scripts/dev/database-types.ts',
     'scripts/verify/run-harnesses.ts',
+    'scripts/verify/rls-matrix.harness.ts',
     // CodeRabbit rules.
     '.coderabbit.yaml',
     // Lint configs, root and nested.
@@ -191,6 +209,14 @@ describe('control paths', () => {
     }
   });
 
+  it('carves a control out of a left-out folder by name or by its own pattern', () => {
+    expect(isCarvedOut('scripts/verify/run-harnesses.ts')).toBe(true);
+    expect(isCarvedOut('scripts/verify/rls-matrix.harness.ts')).toBe(true);
+    expect(isCarvedOut('scripts/verify/README.md')).toBe(false);
+    expect(isCarvedOut('scripts/dev/review-local.ts')).toBe(true);
+    expect(isCarvedOut('scripts/dev/worktree-clean.ts')).toBe(false);
+  });
+
   it('leaves out every tracked file a LEFT_OUT pattern matches, other than a named control', () => {
     const tracked = trackedFiles();
     const leftOut = tracked.filter((path) =>
@@ -200,9 +226,7 @@ describe('control paths', () => {
     );
     expect(leftOut.length).toBeGreaterThan(0);
     expect(
-      leftOut.filter(
-        (path) => isControlPath(path) && !CONTROL_PATHS.includes(path),
-      ),
+      leftOut.filter((path) => isControlPath(path) && !isCarvedOut(path)),
     ).toEqual([]);
     for (const reason of Object.values(LEFT_OUT))
       expect(reason.trim()).not.toBe('');
