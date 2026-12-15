@@ -93,7 +93,7 @@ Run from the repository root. `package.json` is the source of truth for scripts.
 
 ## Findings outside the current work
 
-When you find a bug, gap, or idea that is not part of the task, do not fix it. Open a GitHub issue without asking first and continue. A vulnerability is the exception: while it is unfixed, never describe it in an issue, a pull request, a commit message, or any repository file. Tell the maintainer in the session. The procedure is in [`docs/findings.md`](docs/findings.md).
+When you find a bug, gap, or idea that is not part of the task, do not fix it. Open a GitHub issue with `bun run issue:new` without asking first and continue. Search for a duplicate first, and comment on related issues so the context is not lost. A vulnerability is the exception: while it is unfixed, never describe it in an issue, a pull request, a commit message, or any repository file. Tell the maintainer in the session. The procedure is in [`docs/findings.md`](docs/findings.md).
 
 ## How we work
 
