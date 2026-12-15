@@ -1,5 +1,7 @@
 # Repository setup
 
+Status: active
+
 Day-one foundation for the concrete quoting app: monorepo, tooling, docs, database, CI. No product feature lands here; product work starts in its own feature document once this one closes.
 
 Rule for every task: a foundation (cheap now, expensive later) goes in now; a capacity (a problem we do not have yet) waits for the problem. A tool that exists replaces a custom script.
