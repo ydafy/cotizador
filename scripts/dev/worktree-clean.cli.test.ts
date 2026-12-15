@@ -1,15 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { folderIdentity } from './worktree-clean';
 
 // Runs the real command against a throwaway repository: a bare origin, a main
 // clone named `repo`, and worktrees under `repo-worktrees`. A stub `gh` first
@@ -18,15 +19,21 @@ import { folderIdentity } from './worktree-clean';
 // FAKE_GH_WRITES names a file, it writes that file first, like an editor that
 // saves during the checks. Tests that put `gitbin` first on PATH get a stub
 // `git` that runs the real one, except `git worktree list` fails while the
-// file named by FAKE_GIT_LIST_FAILS_AFTER exists, and `git worktree remove`
-// stops halfway when FAKE_GIT_REMOVE_STOPS names a file: it writes there, as
-// JSON, the markers that exist under .git/worktree-clean and their text, drops
-// the registration and the `.git` file, keeps the rest and fails, like git on
-// Windows when a file is locked. Nothing outside the temp folder is touched.
+// file named by FAKE_GIT_LIST_FAILS_AFTER exists, `git worktree move` fails
+// when FAKE_GIT_MOVE_FAILS is set, and `git worktree remove` stops halfway
+// when FAKE_GIT_REMOVE_STOPS is `unlocked` or `locked`: it drops the
+// registration and the `.git` file, keeps the rest and fails, like git on
+// Windows when a file is locked. With `locked` it also keeps the folder from
+// being deleted: on Windows a process runs with the folder as its working
+// folder and its pid goes to the file named by FAKE_LOCK_PID; elsewhere a
+// subfolder loses its write permission. The test unlocks it afterwards.
+// Nothing outside the temp folder is touched.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 const LEFTOVER =
-  'is left over from a removal that stopped halfway: its registration is gone, so git cannot check it for uncommitted work';
+  'is left over from a removal that stopped halfway, after git checked it for uncommitted work';
+const LOCKED_HINT =
+  'close terminals, editors and agent sessions in that folder, then run this command again: it finishes the removal';
 const ONLY_COPY =
   'is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune';
 // Every test spawns git several times: slow on Windows.
@@ -91,20 +98,40 @@ function worktree(name: string, merged: boolean) {
   return wt;
 }
 
-/** The file the command writes before `git worktree remove`. */
-const marker = (name: string) => join(main, '.git', 'worktree-clean', name);
+/** Where the command moves a worktree before `git worktree remove`. */
+const trash = () => `${main}-worktrees/.trash`;
+const trashed = (name: string) => `${trash()}/${name}`;
+const trashEntries = () =>
+  existsSync(trash()) ? readdirSync(trash()).toSorted() : [];
 
-/** The marker text: the folder path, then its identity. */
-const markerText = (wt: string) => `${wt}\n${folderIdentity(wt)}\n`;
+/** The environment that puts the stub `git` first on PATH. */
+const withStubGit = (extra: Record<string, string>) => ({
+  ...extra,
+  [pathKey]: `${gitBin}${delimiter}${env[pathKey] ?? ''}`,
+});
 
-/** What a run leaves when it stopped after git dropped the registration. */
-function stopHalfway(name: string, wt: string) {
-  mkdirSync(join(main, '.git', 'worktree-clean'), { recursive: true });
-  writeFileSync(marker(name), markerText(wt));
-  rmSync(join(main, '.git', 'worktrees', name), {
-    recursive: true,
-    force: true,
-  });
+/** Undo what the stub `git` did to keep a folder from being deleted. */
+function unlock(dir: string, pidFile: string) {
+  if (process.platform !== 'win32') {
+    if (existsSync(join(dir, 'locked'))) chmodSync(join(dir, 'locked'), 0o700);
+    return;
+  }
+  if (!existsSync(pidFile)) return;
+  const pid = Number(readFileSync(pidFile, 'utf8'));
+  try {
+    process.kill(pid);
+  } catch {
+    return; // already gone
+  }
+  // Windows releases the working folder once the process has exited.
+  for (let i = 0; i < 50; i++) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    Bun.sleepSync(100);
+  }
 }
 
 function expectUntouched(wt: string, branch: string, files: string[]) {
@@ -147,23 +174,36 @@ beforeAll(() => {
   writeFileSync(
     join(gitBin, 'git.ts'),
     [
-      "import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';",
+      "import { spawn } from 'node:child_process';",
+      "import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';",
       'const args = Bun.argv.slice(2);',
+      "const worktree = (sub: string) => args.includes('worktree') && args.includes(sub);",
       'const marker = process.env.FAKE_GIT_LIST_FAILS_AFTER;',
-      "if (marker && existsSync(marker) && args.includes('worktree') && args.includes('list')) {",
+      "if (marker && existsSync(marker) && worktree('list')) {",
       "  console.error('fatal: unable to read the worktree list');",
       '  process.exit(128);',
       '}',
-      "if (process.env.FAKE_GIT_REMOVE_STOPS && args.includes('worktree') && args.includes('remove')) {",
-      '  const target = args.at(-1);',
+      "if (process.env.FAKE_GIT_MOVE_FAILS && worktree('move')) {",
+      '  const [src, dst] = args.slice(-2);',
+      "  console.error(`fatal: failed to move '${src}' to '${dst}': Permission denied`);",
+      '  process.exit(128);',
+      '}',
+      'const stops = process.env.FAKE_GIT_REMOVE_STOPS;',
+      "if (stops && worktree('remove')) {",
+      "  const target = args.at(-1) ?? '';",
       '  const gitFile = `${target}/.git`;',
       "  const admin = /^gitdir:\\s*(.+?)\\s*$/m.exec(readFileSync(gitFile, 'utf8'))?.[1] ?? '';",
-      '  // The markers that exist when git starts the removal.',
-      '  const markers = `${admin}/../../worktree-clean`;',
-      '  const found = existsSync(markers) ? readdirSync(markers) : [];',
-      "  writeFileSync(process.env.FAKE_GIT_REMOVE_STOPS, JSON.stringify(Object.fromEntries(found.map((name) => [name, readFileSync(`${markers}/${name}`, 'utf8')]))));",
       '  rmSync(admin, { recursive: true, force: true });',
       '  rmSync(gitFile);',
+      "  if (stops === 'locked' && process.platform === 'win32') {",
+      "    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { cwd: target, detached: true, stdio: 'ignore' });",
+      "    writeFileSync(process.env.FAKE_LOCK_PID ?? '', String(child.pid));",
+      '    child.unref();',
+      "  } else if (stops === 'locked') {",
+      '    mkdirSync(`${target}/locked`);',
+      "    writeFileSync(`${target}/locked/file`, 'locked');",
+      '    chmodSync(`${target}/locked`, 0o500);',
+      '  }',
       "  console.error(`error: failed to delete '${target}': Permission denied`);",
       '  process.exit(255);',
       '}',
@@ -211,7 +251,8 @@ describe('worktree:clean', () => {
       expect(clean(['plan'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] would run: git worktree remove ${wt}`,
+          `[worktree-clean] would run: git worktree move ${wt} ${trashed('plan')}`,
+          `[worktree-clean] would run: git worktree remove ${trashed('plan')}`,
           '[worktree-clean] would run: git worktree prune',
           '[worktree-clean] would run: git branch -D feat/plan (merged into origin/main)',
           '[worktree-clean] plan only: add --yes to run it',
@@ -233,7 +274,8 @@ describe('worktree:clean', () => {
       expect(clean(['merged', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] run: git worktree remove ${wt}`,
+          `[worktree-clean] run: git worktree move ${wt} ${trashed('merged')}`,
+          `[worktree-clean] run: git worktree remove ${trashed('merged')}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] run: git branch -D feat/merged (merged into origin/main)',
           '[worktree-clean] done',
@@ -244,7 +286,7 @@ describe('worktree:clean', () => {
       expect(existsSync(wt)).toBe(false);
       expect(worktreeList()).not.toContain(wt);
       expect(branches()).not.toContain('feat/merged');
-      expect(existsSync(marker('merged'))).toBe(false);
+      expect(trashEntries()).toEqual([]);
     },
     TIMEOUT_MS,
   );
@@ -274,7 +316,8 @@ describe('worktree:clean', () => {
         exitCode: 0,
         stdout: [
           '[worktree-clean] warning: branch feat/unmerged is not merged into origin/main: it is kept',
-          `[worktree-clean] run: git worktree remove ${wt}`,
+          `[worktree-clean] run: git worktree move ${wt} ${trashed('unmerged')}`,
+          `[worktree-clean] run: git worktree remove ${trashed('unmerged')}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
@@ -296,7 +339,8 @@ describe('worktree:clean', () => {
       expect(clean(['detached', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] run: git worktree remove ${wt}`,
+          `[worktree-clean] run: git worktree move ${wt} ${trashed('detached')}`,
+          `[worktree-clean] run: git worktree remove ${trashed('detached')}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
@@ -355,7 +399,7 @@ describe('worktree:clean', () => {
     );
 
     test(
-      'a change made after the status check, when git refuses the removal',
+      'a change made after the status check: git refuses the removal and the worktree moves back',
       () => {
         const wt = worktree('late', true);
         const late = join(wt, 'late-edit.md');
@@ -363,47 +407,103 @@ describe('worktree:clean', () => {
         expect(result).toEqual({
           exitCode: 1,
           stdout: [
-            `[worktree-clean] run: git worktree remove ${wt}`,
+            `[worktree-clean] run: git worktree move ${wt} ${trashed('late')}`,
+            `[worktree-clean] run: git worktree remove ${trashed('late')}`,
             '[worktree-clean] run: git worktree prune',
             '[worktree-clean] run: git branch -D feat/late (merged into origin/main)',
             '',
           ].join('\n'),
-          stderr: `[worktree-clean] failed: git worktree remove: fatal: '${wt}' contains modified or untracked files, use --force to delete it\n`,
+          stderr: `[worktree-clean] failed: git worktree remove: fatal: '${trashed('late')}' contains modified or untracked files, use --force to delete it\n`,
         });
         expect(readFileSync(late, 'utf8')).toBe('late edit');
         expectUntouched(wt, 'feat/late', ['late.md']);
-        expect(existsSync(marker('late'))).toBe(false);
+        expect(trashEntries()).toEqual([]);
       },
       TIMEOUT_MS,
     );
 
     test(
-      'a late change, when git refuses the removal and the registration query fails',
+      'a late change moves back without querying the registration',
       () => {
         const wt = worktree('late-query', true);
         const late = join(wt, 'late-edit.md');
-        const result = clean(['late-query', '--yes'], {
-          FAKE_GH_WRITES: late,
-          FAKE_GIT_LIST_FAILS_AFTER: late,
-          [pathKey]: `${gitBin}${delimiter}${env[pathKey] ?? ''}`,
-        });
+        const result = clean(
+          ['late-query', '--yes'],
+          withStubGit({
+            FAKE_GH_WRITES: late,
+            FAKE_GIT_LIST_FAILS_AFTER: late,
+          }),
+        );
         expect(result).toEqual({
           exitCode: 1,
           stdout: [
-            `[worktree-clean] run: git worktree remove ${wt}`,
+            `[worktree-clean] run: git worktree move ${wt} ${trashed('late-query')}`,
+            `[worktree-clean] run: git worktree remove ${trashed('late-query')}`,
             '[worktree-clean] run: git worktree prune',
             '[worktree-clean] run: git branch -D feat/late-query (merged into origin/main)',
             '',
           ].join('\n'),
-          stderr: [
-            `[worktree-clean] failed: git worktree remove: fatal: '${wt}' contains modified or untracked files, use --force to delete it`,
-            '[worktree-clean] failed: git worktree list: fatal: unable to read the worktree list',
-            '',
-          ].join('\n'),
+          stderr: `[worktree-clean] failed: git worktree remove: fatal: '${trashed('late-query')}' contains modified or untracked files, use --force to delete it\n`,
         });
         expect(readFileSync(late, 'utf8')).toBe('late edit');
         expectUntouched(wt, 'feat/late-query', ['late-query.md']);
-        expect(existsSync(marker('late-query'))).toBe(false);
+        expect(trashEntries()).toEqual([]);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'a folder that git cannot move to the trash',
+      () => {
+        const wt = worktree('unmovable', true);
+        const dest = trashed('unmovable');
+        expect(
+          clean(
+            ['unmovable', '--yes'],
+            withStubGit({ FAKE_GIT_MOVE_FAILS: '1' }),
+          ),
+        ).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+            `[worktree-clean] run: git worktree remove ${dest}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/unmovable (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: [
+            `[worktree-clean] failed: could not move ${wt} to ${dest}, so nothing was deleted: fatal: failed to move '${wt}' to '${dest}': Permission denied`,
+            '[worktree-clean] close terminals, editors and agent sessions in that folder, then run this command again',
+            '',
+          ].join('\n'),
+        });
+        expectUntouched(wt, 'feat/unmovable', ['unmovable.md']);
+        expect(trashEntries()).toEqual([]);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'a leftover in the trash that holds a registered worktree',
+      () => {
+        const wt = worktree('beside', true);
+        const inner = `${trashed('holder')}/inner`;
+        sh(
+          ['git', 'worktree', 'add', '-q', '--detach', inner, 'origin/main'],
+          main,
+        );
+        try {
+          expect(clean(['beside', '--yes'])).toEqual({
+            exitCode: 1,
+            stdout: '',
+            stderr: `[worktree-clean] refused: ${trashed('holder')} contains the worktree ${inner}\n`,
+          });
+          expectUntouched(wt, 'feat/beside', ['beside.md']);
+          expect(existsSync(inner)).toBe(true);
+        } finally {
+          sh(['git', 'worktree', 'remove', '--force', inner], main);
+          rmSync(trashed('holder'), { recursive: true, force: true });
+        }
       },
       TIMEOUT_MS,
     );
@@ -574,53 +674,23 @@ describe('worktree:clean', () => {
       },
       TIMEOUT_MS,
     );
-
-    test.each([
-      ['without a .git file', false],
-      ['with the .git file of the removed worktree', true],
-    ])(
-      'a new folder at the path of a leftover whose marker survived, %s',
-      (_, keepGitFile) => {
-        const name = keepGitFile ? 'replaced-git' : 'replaced';
-        const wt = worktree(name, true);
-        const gitFile = readFileSync(join(wt, '.git'), 'utf8');
-        // A run stopped after git deleted the folder, before the marker went.
-        stopHalfway(name, wt);
-        rmSync(wt, { recursive: true, force: true });
-        mkdirSync(wt);
-        writeFileSync(join(wt, 'new-work.md'), 'new-work.md');
-        if (keepGitFile) writeFileSync(join(wt, '.git'), gitFile);
-        expect(clean([name, '--yes'])).toEqual({
-          exitCode: 1,
-          stdout: '',
-          stderr: `[worktree-clean] refused: ${wt} ${ONLY_COPY}\n`,
-        });
-        expect(readFileSync(join(wt, 'new-work.md'), 'utf8')).toBe(
-          'new-work.md',
-        );
-        if (keepGitFile)
-          expect(readFileSync(join(wt, '.git'), 'utf8')).toBe(gitFile);
-        expect(existsSync(marker(name))).toBe(true);
-      },
-      TIMEOUT_MS,
-    );
   });
 
   test(
     'finishes deleting the folder when git drops the registration and fails',
     () => {
       const wt = worktree('stops', true);
-      const text = markerText(wt);
-      const stopped = join(root, 'stopped');
+      const dest = trashed('stops');
       expect(
-        clean(['stops', '--yes'], {
-          FAKE_GIT_REMOVE_STOPS: stopped,
-          [pathKey]: `${gitBin}${delimiter}${env[pathKey] ?? ''}`,
-        }),
+        clean(
+          ['stops', '--yes'],
+          withStubGit({ FAKE_GIT_REMOVE_STOPS: 'unlocked' }),
+        ),
       ).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] run: git worktree remove ${wt}`,
+          `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+          `[worktree-clean] run: git worktree remove ${dest}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] run: git branch -D feat/stops (merged into origin/main)',
           '[worktree-clean] done',
@@ -628,99 +698,111 @@ describe('worktree:clean', () => {
         ].join('\n'),
         stderr: '',
       });
-      // The marker held the folder's identity when git started the removal.
-      expect(JSON.parse(readFileSync(stopped, 'utf8')).stops).toBe(text);
       expect(existsSync(wt)).toBe(false);
       expect(worktreeList()).not.toContain(wt);
       expect(branches()).not.toContain('feat/stops');
-      expect(existsSync(marker('stops'))).toBe(false);
+      expect(trashEntries()).toEqual([]);
     },
     TIMEOUT_MS,
   );
 
   test(
-    'deletes a leftover folder that lost its .git file, by its marker',
+    'deletes the branch when the folder stays locked, and the next run deletes the leftover',
     () => {
-      const wt = worktree('no-git-file', true);
-      stopHalfway('no-git-file', wt);
-      rmSync(join(wt, '.git'));
-      expect(clean(['no-git-file', '--yes'])).toEqual({
-        exitCode: 0,
-        stdout: [
-          `[worktree-clean] warning: ${wt} ${LEFTOVER}`,
-          `[worktree-clean] run: delete the leftover folder ${wt}`,
-          '[worktree-clean] run: git worktree prune',
-          '[worktree-clean] done',
-          '',
-        ].join('\n'),
-        stderr: '',
-      });
-      expect(existsSync(wt)).toBe(false);
-      expect(existsSync(marker('no-git-file'))).toBe(false);
-    },
-    TIMEOUT_MS,
-  );
-
-  test(
-    'deletes a leftover folder whose registration is gone, with a warning',
-    () => {
-      const wt = worktree('leftover', true);
-      // What Windows leaves when git dropped the registration but a locked
-      // file kept the folder.
-      stopHalfway('leftover', wt);
-      const warning = `[worktree-clean] warning: ${wt} ${LEFTOVER}`;
-      expect(clean(['leftover'])).toEqual({
+      const wt = worktree('locked', true);
+      const dest = trashed('locked');
+      const pidFile = join(root, 'lock-pid');
+      try {
+        expect(
+          clean(
+            ['locked', '--yes'],
+            withStubGit({
+              FAKE_GIT_REMOVE_STOPS: 'locked',
+              FAKE_LOCK_PID: pidFile,
+            }),
+          ),
+        ).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+            `[worktree-clean] run: git worktree remove ${dest}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/locked (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: [
+            `[worktree-clean] failed: git worktree remove: error: failed to delete '${dest}': Permission denied`,
+            `[worktree-clean] ${LOCKED_HINT}`,
+            '',
+          ].join('\n'),
+        });
+        expect(existsSync(wt)).toBe(false);
+        expect(existsSync(dest)).toBe(true);
+        expect(worktreeList()).not.toContain(wt);
+        expect(worktreeList()).not.toContain(dest);
+        expect(branches()).not.toContain('feat/locked');
+      } finally {
+        unlock(dest, pidFile);
+      }
+      const warning = `[worktree-clean] warning: ${dest} ${LEFTOVER}`;
+      expect(clean(['locked'])).toEqual({
         exitCode: 0,
         stdout: [
           warning,
-          `[worktree-clean] would run: delete the leftover folder ${wt}`,
+          `[worktree-clean] would run: delete the leftover folder ${dest}`,
           '[worktree-clean] would run: git worktree prune',
           '[worktree-clean] plan only: add --yes to run it',
           '',
         ].join('\n'),
         stderr: '',
       });
-      expect(existsSync(wt)).toBe(true);
-      expect(existsSync(marker('leftover'))).toBe(true);
-      expect(clean(['leftover', '--yes'])).toEqual({
+      expect(existsSync(dest)).toBe(true);
+      expect(clean(['locked', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
           warning,
-          `[worktree-clean] run: delete the leftover folder ${wt}`,
+          `[worktree-clean] run: delete the leftover folder ${dest}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
         ].join('\n'),
         stderr: '',
       });
-      expect(existsSync(wt)).toBe(false);
-      expect(existsSync(marker('leftover'))).toBe(false);
+      expect(trashEntries()).toEqual([]);
     },
     TIMEOUT_MS,
   );
 
   test(
-    'deletes a leftover folder whose .git file holds a relative gitdir',
+    'deletes a leftover in the trash when the target is gone',
     () => {
-      const wt = worktree('relative', true);
-      stopHalfway('relative', wt);
-      // What `git worktree add` writes with worktree.useRelativePaths.
-      writeFileSync(
-        join(wt, '.git'),
-        'gitdir: ../../repo/.git/worktrees/relative\n',
-      );
-      expect(clean(['relative', '--yes'])).toEqual({
+      const leftover = trashed('orphan');
+      mkdirSync(join(leftover, 'sub'), { recursive: true });
+      writeFileSync(join(leftover, 'sub', 'file.txt'), 'file.txt');
+      expect(clean(['gone', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] warning: ${wt} ${LEFTOVER}`,
-          `[worktree-clean] run: delete the leftover folder ${wt}`,
+          `[worktree-clean] warning: ${leftover} ${LEFTOVER}`,
+          `[worktree-clean] run: delete the leftover folder ${leftover}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
         ].join('\n'),
         stderr: '',
       });
-      expect(existsSync(wt)).toBe(false);
+      expect(trashEntries()).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'refuses a gone target that is not a worktree when the trash is empty',
+    () => {
+      expect(clean(['never-existed', '--yes'])).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: `[worktree-clean] refused: ${main}-worktrees/never-existed is not a worktree of this repository\n`,
+      });
     },
     TIMEOUT_MS,
   );

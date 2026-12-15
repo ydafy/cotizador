@@ -3,17 +3,20 @@ import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 
 import {
-  leftoverAdminDir,
-  markerPath,
   parseArgs,
   parseWorktrees,
   planWorktreeClean,
   resolveTarget,
+  trashDir,
 } from './worktree-clean';
 import type { CleanInput } from './worktree-clean';
 
 const MAIN = 'C:/dev/cotizador';
 const TARGET = 'C:/dev/cotizador-worktrees/feature';
+const TRASH = 'C:/dev/cotizador-worktrees/.trash';
+const DEST = `${TRASH}/feature`;
+const LEFTOVER =
+  'is left over from a removal that stopped halfway, after git checked it for uncommitted work';
 
 describe('parseArgs', () => {
   test('a name plans, --yes applies', () => {
@@ -102,68 +105,9 @@ describe('resolveTarget', () => {
   );
 });
 
-describe('leftoverAdminDir', () => {
-  const common = `${MAIN}/.git`;
-
-  test('a gitdir one level under .git/worktrees is a registration', () => {
-    expect(
-      leftoverAdminDir(
-        `gitdir: ${MAIN}/.git/worktrees/feature\n`,
-        common,
-        TARGET,
-      ),
-    ).toBe(`${MAIN}/.git/worktrees/feature`);
-  });
-
-  test('a relative gitdir resolves against the worktree folder', () => {
-    expect(
-      leftoverAdminDir(
-        'gitdir: ../../cotizador/.git/worktrees/feature\n',
-        common,
-        TARGET,
-      ),
-    ).toBe(`${MAIN}/.git/worktrees/feature`);
-    expect(
-      leftoverAdminDir(
-        'gitdir: ../../cotizador/.git/worktrees/../modules/x\n',
-        common,
-        TARGET,
-      ),
-    ).toBeNull();
-  });
-
-  test('any other gitdir is not, including one that climbs out', () => {
-    expect(
-      leftoverAdminDir('gitdir: C:/elsewhere/.git\n', common, TARGET),
-    ).toBeNull();
-    expect(
-      leftoverAdminDir(
-        `gitdir: ${MAIN}/.git/worktrees/../modules/x\n`,
-        common,
-        TARGET,
-      ),
-    ).toBeNull();
-    expect(leftoverAdminDir('not a git file', common, TARGET)).toBeNull();
-  });
-});
-
-describe('markerPath', () => {
-  const common = `${MAIN}/.git`;
-
-  test('one file per worktree under <git common dir>/worktree-clean', () => {
-    expect(markerPath(common, MAIN, TARGET)).toBe(
-      `${MAIN}/.git/worktree-clean/feature`,
-    );
-    // A nested folder gets a file, not a folder that would mark its parent.
-    expect(markerPath(common, MAIN, `${MAIN}-worktrees/a/b`)).toBe(
-      `${MAIN}/.git/worktree-clean/a%2Fb`,
-    );
-  });
-
-  test('none for a folder outside <main>-worktrees', () => {
-    expect(markerPath(common, MAIN, MAIN)).toBeNull();
-    expect(markerPath(common, MAIN, `${MAIN}-worktrees`)).toBeNull();
-  });
+test('trashDir is .trash under <main>-worktrees', () => {
+  expect(trashDir(MAIN)).toBe(`${MAIN}-worktrees/.trash`);
+  expect(trashDir(`${MAIN}/`)).toBe(`${MAIN}-worktrees/.trash`);
 });
 
 function input(overrides: Partial<CleanInput> = {}): CleanInput {
@@ -175,7 +119,7 @@ function input(overrides: Partial<CleanInput> = {}): CleanInput {
       { path: MAIN, head: 'aaa', branch: 'main' },
       { path: TARGET, head: 'bbb', branch: 'feat/x' },
     ],
-    leftover: false,
+    leftovers: [],
     present: true,
     status: [],
     headMerged: true,
@@ -186,12 +130,13 @@ function input(overrides: Partial<CleanInput> = {}): CleanInput {
 }
 
 describe('planWorktreeClean', () => {
-  test('a clean merged worktree: remove, prune, delete the branch', () => {
+  test('a clean merged worktree: move to the trash, remove, prune, delete the branch', () => {
     expect(planWorktreeClean(input())).toEqual({
       blockers: [],
       warnings: [],
       steps: [
-        `git worktree remove ${TARGET}`,
+        `git worktree move ${TARGET} ${DEST}`,
+        `git worktree remove ${DEST}`,
         'git worktree prune',
         'git branch -D feat/x (merged into origin/main)',
       ],
@@ -204,8 +149,19 @@ describe('planWorktreeClean', () => {
     ).toEqual({
       blockers: [],
       warnings: ['branch feat/x is not merged into origin/main: it is kept'],
-      steps: [`git worktree remove ${TARGET}`, 'git worktree prune'],
+      steps: [
+        `git worktree move ${TARGET} ${DEST}`,
+        `git worktree remove ${DEST}`,
+        'git worktree prune',
+      ],
     });
+  });
+
+  test('a registered worktree that is gone: prune only', () => {
+    expect(planWorktreeClean(input({ present: false })).steps).toEqual([
+      'git worktree prune',
+      'git branch -D feat/x (merged into origin/main)',
+    ]);
   });
 
   test('a detached HEAD outside origin/main is refused', () => {
@@ -273,32 +229,116 @@ describe('planWorktreeClean', () => {
     ]);
   });
 
-  test('a leftover folder is deleted with a warning', () => {
-    expect(
-      planWorktreeClean(
-        input({ worktrees: [input().worktrees[0]!], leftover: true }),
-      ),
-    ).toEqual({
+  test('leftovers in the trash are deleted with a warning before the target', () => {
+    const old = `${TRASH}/old`;
+    expect(planWorktreeClean(input({ leftovers: [old] }))).toEqual({
       blockers: [],
-      warnings: [
-        `${TARGET} is left over from a removal that stopped halfway: its registration is gone, so git cannot check it for uncommitted work`,
+      warnings: [`${old} ${LEFTOVER}`],
+      steps: [
+        `delete the leftover folder ${old}`,
+        `git worktree move ${TARGET} ${DEST}`,
+        `git worktree remove ${DEST}`,
+        'git worktree prune',
+        'git branch -D feat/x (merged into origin/main)',
       ],
-      steps: [`delete the leftover folder ${TARGET}`, 'git worktree prune'],
     });
   });
 
-  test('a leftover folder that holds a registered worktree is refused', () => {
-    const nested = `${TARGET}/inner`;
+  test('a target that is gone and unregistered plans only the leftovers', () => {
+    const old = `${TRASH}/old`;
+    const gone = input({
+      worktrees: [input().worktrees[0]!],
+      present: false,
+      leftovers: [old, DEST],
+    });
+    expect(planWorktreeClean(gone)).toEqual({
+      blockers: [],
+      warnings: [`${old} ${LEFTOVER}`, `${DEST} ${LEFTOVER}`],
+      steps: [
+        `delete the leftover folder ${old}`,
+        `delete the leftover folder ${DEST}`,
+        'git worktree prune',
+      ],
+    });
+  });
+
+  test('a leftover named as the target plans only the leftovers', () => {
+    expect(
+      planWorktreeClean(
+        input({
+          target: DEST,
+          worktrees: [input().worktrees[0]!],
+          leftovers: [DEST],
+        }),
+      ),
+    ).toEqual({
+      blockers: [],
+      warnings: [`${DEST} ${LEFTOVER}`],
+      steps: [`delete the leftover folder ${DEST}`, 'git worktree prune'],
+    });
+  });
+
+  test('an unregistered folder outside the trash is refused even with leftovers', () => {
+    expect(
+      planWorktreeClean(
+        input({
+          worktrees: [input().worktrees[0]!],
+          leftovers: [`${TRASH}/old`],
+        }),
+      ).blockers,
+    ).toEqual([
+      `${TARGET} is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune`,
+    ]);
+  });
+
+  test('a leftover that holds a registered worktree is refused', () => {
+    const holder = `${TRASH}/holder`;
+    const nested = `${holder}/inner`;
     expect(
       planWorktreeClean(
         input({
           worktrees: [
-            input().worktrees[0]!,
+            ...input().worktrees,
             { path: nested, head: 'c', branch: 'x' },
           ],
-          leftover: true,
+          leftovers: [holder],
+        }),
+      ),
+    ).toEqual({
+      blockers: [`${holder} contains the worktree ${nested}`],
+      warnings: [],
+      steps: [],
+    });
+  });
+
+  test('a registered worktree at the destination is refused', () => {
+    expect(
+      planWorktreeClean(
+        input({
+          worktrees: [
+            ...input().worktrees,
+            { path: DEST, head: 'c', branch: 'y' },
+          ],
         }),
       ).blockers,
-    ).toEqual([`${TARGET} contains the worktree ${nested}`]);
+    ).toEqual([`${DEST} is a registered worktree: remove it first`]);
+  });
+
+  test('a registered worktree inside the trash is removed where it is', () => {
+    expect(
+      planWorktreeClean(
+        input({
+          target: DEST,
+          worktrees: [
+            input().worktrees[0]!,
+            { path: DEST, head: 'bbb', branch: 'feat/x' },
+          ],
+        }),
+      ).steps,
+    ).toEqual([
+      `git worktree remove ${DEST}`,
+      'git worktree prune',
+      'git branch -D feat/x (merged into origin/main)',
+    ]);
   });
 });

@@ -8,21 +8,14 @@
 //
 // It refuses uncommitted or untracked work, the branch of an open pull
 // request, a detached HEAD outside origin/main, the main checkout, and a
-// folder outside <main checkout>-worktrees/. Before `git worktree remove` it
-// writes a marker under <git common dir>/worktree-clean/ with the identity of
-// the folder; a folder that Windows could not delete after git dropped its
-// registration keeps that marker, and only such a folder, the same one and not
-// a new folder at its path, is deleted, with a warning. Every other
+// folder outside <main checkout>-worktrees/. It first moves the worktree with
+// `git worktree move` to <main checkout>-worktrees/.trash/<folder name>, so a
+// folder a process holds is refused before anything is deleted, then runs
+// `git worktree remove` there. A folder in .trash/ that git dropped but could
+// not delete is a leftover: every run deletes it, with a warning. Every other
 // folder without a registration is refused.
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { join, posix, resolve, win32 } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export const USAGE = 'usage: bun run worktree:clean <name> [--yes]';
 
@@ -30,8 +23,12 @@ const HELP = `${USAGE}
 
 Removes the worktree <main checkout>-worktrees/<name> (a name, or a path to it),
 prunes its registration, and deletes its local branch when the branch is merged
-into origin/main (checked after git fetch). Without --yes it prints the plan.
-Run it from the main checkout. See docs/worktrees.md.
+into origin/main (checked after git fetch). It moves the worktree to
+<main checkout>-worktrees/.trash/ before removing it, so a folder that a
+terminal, editor or agent session holds is refused before anything is deleted.
+Folders left in .trash/ by a removal that stopped halfway are deleted on the
+next run. Without --yes it prints the plan. Run it from the main checkout.
+See docs/worktrees.md.
 `;
 
 export interface Worktree {
@@ -47,10 +44,10 @@ export interface CleanInput {
   currentRoot: string;
   worktrees: Worktree[];
   /**
-   * The target folder is left over from a removal an earlier run started: its
-   * marker exists and git already dropped its registration.
+   * Entries under trashDir(mainRoot) that are not registered worktrees: what
+   * a removal that stopped halfway left, after git checked it.
    */
-  leftover: boolean;
+  leftovers: string[];
   /** The folder exists on disk */
   present: boolean;
   /** `git status --porcelain` lines, or null when git could not read them */
@@ -123,44 +120,13 @@ export function resolveTarget(arg: string, mainRoot: string, cwd: string) {
   return `${slashes(mainRoot)}-worktrees/${arg}`;
 }
 
-/**
- * The file that marks a folder whose removal this command started, under
- * <git common dir>/worktree-clean/; null outside <main>-worktrees. A nested
- * folder gets one encoded file name, so its marker never marks its parent.
- */
-export function markerPath(
-  gitCommonDir: string,
-  mainRoot: string,
-  target: string,
-) {
-  const parent = `${slashes(mainRoot)}-worktrees`;
-  if (!isStrictlyInside(target, parent)) return null;
-  const name = slashes(target).slice(parent.length + 1);
-  return `${slashes(gitCommonDir)}/worktree-clean/${encodeURIComponent(name)}`;
-}
+/** Where the command moves a worktree before `git worktree remove`. */
+export const trashDir = (mainRoot: string) =>
+  `${slashes(mainRoot)}-worktrees/.trash`;
 
-/**
- * The registration folder a worktree's `.git` file points to, when it lies one
- * level under this repository's `.git/worktrees`; null for any other file.
- */
-export function leftoverAdminDir(
-  gitFile: string,
-  gitCommonDir: string,
-  /** The folder that holds the `.git` file: a relative gitdir starts there. */
-  dir: string,
-) {
-  const raw = /^gitdir:\s*(.+?)\s*$/m.exec(gitFile)?.[1];
-  if (!raw) return null;
-  // win32.isAbsolute also accepts /posix/paths.
-  const absolute = win32.isAbsolute(raw)
-    ? slashes(raw)
-    : `${slashes(dir)}/${slashes(raw)}`;
-  // Resolve `..` so a gitdir cannot climb out of .git/worktrees.
-  const gitdir = posix.normalize(absolute);
-  return samePath(posix.dirname(gitdir), `${slashes(gitCommonDir)}/worktrees`)
-    ? gitdir
-    : null;
-}
+/** The basename only, so the destination is always one path component. */
+const trashDestination = (mainRoot: string, path: string) =>
+  `${trashDir(mainRoot)}/${slashes(path).split('/').at(-1)}`;
 
 const refused = (blocker: string): CleanPlan => ({
   blockers: [blocker],
@@ -179,21 +145,33 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
   if (!isStrictlyInside(target, `${mainRoot}-worktrees`))
     return refused(`${target} is outside ${mainRoot}-worktrees/`);
 
+  const { leftovers } = input;
+  const contained = leftovers.flatMap((entry) =>
+    input.worktrees
+      .filter((wt) => isStrictlyInside(wt.path, entry))
+      .map((wt) => `${entry} contains the worktree ${wt.path}`),
+  );
+  if (contained.length > 0)
+    return { blockers: contained, warnings: [], steps: [] };
+  const leftoverWarnings = leftovers.map(
+    (entry) =>
+      `${entry} is left over from a removal that stopped halfway, after git checked it for uncommitted work`,
+  );
+  const leftoverSteps = leftovers.map(
+    (entry) => `delete the leftover folder ${entry}`,
+  );
+
   const worktree = input.worktrees.find((wt) => samePath(wt.path, target));
-  if (!worktree && input.leftover) {
-    const contained = input.worktrees
-      .filter((wt) => isStrictlyInside(wt.path, target))
-      .map((wt) => `${target} contains the worktree ${wt.path}`);
-    if (contained.length > 0)
-      return { blockers: contained, warnings: [], steps: [] };
+  if (
+    !worktree &&
+    (leftovers.some((entry) => samePath(entry, target)) ||
+      (!input.present && leftovers.length > 0))
+  )
     return {
       blockers: [],
-      warnings: [
-        `${target} is left over from a removal that stopped halfway: its registration is gone, so git cannot check it for uncommitted work`,
-      ],
-      steps: [`delete the leftover folder ${target}`, 'git worktree prune'],
+      warnings: leftoverWarnings,
+      steps: [...leftoverSteps, 'git worktree prune'],
     };
-  }
   if (!worktree && input.present)
     return refused(
       `${target} is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune`,
@@ -202,7 +180,15 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
     return refused(`${target} is not a worktree of this repository`);
 
   const blockers: string[] = [];
-  const warnings: string[] = [];
+  const warnings = [...leftoverWarnings];
+  const inTrash = isStrictlyInside(worktree.path, trashDir(mainRoot));
+  const dest = trashDestination(mainRoot, worktree.path);
+  if (
+    input.present &&
+    !inTrash &&
+    input.worktrees.some((wt) => samePath(wt.path, dest))
+  )
+    blockers.push(`${dest} is a registered worktree: remove it first`);
   if (input.status === null)
     blockers.push(`could not read the git status of ${target}`);
   else if (input.status.length > 0)
@@ -234,8 +220,17 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
       );
   }
 
+  const removal = !input.present
+    ? []
+    : inTrash
+      ? [`git worktree remove ${worktree.path}`]
+      : [
+          `git worktree move ${worktree.path} ${dest}`,
+          `git worktree remove ${dest}`,
+        ];
   const steps = [
-    ...(input.present ? [`git worktree remove ${worktree.path}`] : []),
+    ...leftoverSteps,
+    ...removal,
     'git worktree prune',
     ...(branch && input.branchMerged
       ? [`git branch -D ${branch} (merged into origin/main)`]
@@ -313,77 +308,6 @@ function openPullRequests(branch: string): number[] | string {
   }
 }
 
-/**
- * The registration a folder's `.git` file points to: `missing` when there is
- * no `.git` file, null when it is not a file pointing into .git/worktrees.
- */
-function registrationOf(dir: string, gitCommonDir: string) {
-  const gitFile = join(dir, '.git');
-  if (!existsSync(gitFile)) return 'missing';
-  if (statSync(gitFile).isDirectory()) return null;
-  return leftoverAdminDir(readFileSync(gitFile, 'utf8'), gitCommonDir, dir);
-}
-
-/**
- * Which folder is at a path: `dev:ino[:birthtime]`. The inode (the NTFS file
- * ID on Windows) stays while the folder exists, whatever happens to its files;
- * a new folder at the same path gets another one. The birthtime guards against
- * an inode reused on Linux; it is left out when the filesystem reports 0 or
- * the ctime instead, because the ctime changes as files are deleted.
- */
-export function folderIdentity(dir: string) {
-  const stats = statSync(dir, { bigint: true });
-  const birth =
-    stats.birthtimeNs > 0n && stats.birthtimeNs !== stats.ctimeNs
-      ? `:${stats.birthtimeNs}`
-      : '';
-  return `${stats.dev}:${stats.ino}${birth}`;
-}
-
-/** The marker of a folder names its path, then its identity. */
-const markerText = (target: string, identity: string) =>
-  `${target}\n${identity}\n`;
-
-/** The folder at dir is the one whose identity the marker holds. */
-function isMarkedFolder(marker: string, dir: string) {
-  const marked = readFileSync(marker, 'utf8').split('\n')[1]?.split(':');
-  if (marked === undefined || marked.length < 2) return false;
-  const stats = statSync(dir, { bigint: true });
-  const [dev, ino, birth] = marked;
-  return (
-    dev === `${stats.dev}` &&
-    ino === `${stats.ino}` &&
-    (birth === undefined || birth === `${stats.birthtimeNs}`)
-  );
-}
-
-/**
- * Only a folder whose marker exists is a leftover: git can drop a
- * registration for other reasons (a re-cloned main checkout, a hand-deleted
- * .git/worktrees), and then the folder may hold the only copy of its files.
- * The marker must name this very folder: one made at the path after the
- * marked one was deleted is not a leftover. A leftover may have lost its
- * `.git` file; if it still has one, it points to a registration that is gone.
- */
-function isLeftover(dir: string, gitCommonDir: string, marker: string | null) {
-  if (marker === null || !existsSync(marker)) return false;
-  if (!isMarkedFolder(marker, dir)) return false;
-  const admin = registrationOf(dir, gitCommonDir);
-  return admin === 'missing' || (admin !== null && !existsSync(admin));
-}
-
-function writeMarker(marker: string, target: string) {
-  try {
-    mkdirSync(posix.dirname(marker), { recursive: true });
-    writeFileSync(marker, markerText(target, folderIdentity(target)));
-    return null;
-  } catch (error) {
-    return String(error);
-  }
-}
-
-const removeMarker = (marker: string) => rmSync(marker, { force: true });
-
 function removeDir(dir: string) {
   try {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -395,6 +319,30 @@ function removeDir(dir: string) {
 
 const LOCKED_HINT =
   'close terminals, editors and agent sessions in that folder, then run this command again: it finishes the removal';
+const MOVE_HINT =
+  'close terminals, editors and agent sessions in that folder, then run this command again';
+
+/** The entries of a folder, or none when it does not exist. */
+function entriesOf(dir: string) {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Prunes the registration and deletes the branch when it is merged into
+ * origin/main; returns the error of `git branch -D`, or null.
+ */
+function pruneAndDeleteMergedBranch(branch: string | null) {
+  run(['git', 'worktree', 'prune']);
+  // `git branch -d` also compares with the branch's upstream, which can lag
+  // behind a branch merged into origin/main: -D runs only after this check.
+  if (!branch || !isMerged(`refs/heads/${branch}`)) return null;
+  const deleted = run(['git', 'branch', '-D', branch]);
+  return deleted.ok ? null : `failed: git branch -D ${branch}: ${deleted.err}`;
+}
 
 const say = (text: string) => console.log(`[worktree-clean] ${text}`);
 const fail = (text: string) => console.error(`[worktree-clean] ${text}`);
@@ -412,20 +360,17 @@ function cleanWorktree(arg: string, apply: boolean): number {
   const target = resolveTarget(arg, mainRoot, process.cwd());
   const worktree = worktrees.find((wt) => samePath(wt.path, target));
   const present = existsSync(target);
-  const common = run([
-    'git',
-    'rev-parse',
-    '--path-format=absolute',
-    '--git-common-dir',
-  ]);
-  // Without the git common dir there is no marker: nothing is a leftover.
-  const marker = common.ok ? markerPath(common.out, mainRoot, target) : null;
+  const trash = trashDir(mainRoot);
+  // Only after git listed the worktrees: an entry it registers is no leftover.
+  const leftovers = entriesOf(trash)
+    .map((name) => `${trash}/${name}`)
+    .filter((entry) => !worktrees.some((wt) => samePath(wt.path, entry)));
   const base = {
     target,
     mainRoot,
     currentRoot,
     worktrees,
-    leftover: !worktree && present && isLeftover(target, common.out, marker),
+    leftovers,
     present,
     // Passing values until the checks below read the real ones.
     status: [] as string[] | null,
@@ -468,84 +413,105 @@ function cleanWorktree(arg: string, apply: boolean): number {
     return 0;
   }
 
-  if (!worktree) {
-    if (!removeDir(target)) {
-      fail(`failed: could not delete ${target}`);
+  for (const entry of leftovers)
+    if (!removeDir(entry)) {
+      fail(`failed: could not delete ${entry}`);
       fail(LOCKED_HINT);
       return 1;
     }
-    if (marker) removeMarker(marker);
+  if (!worktree) {
     run(['git', 'worktree', 'prune']);
     say('done');
     return 0;
   }
 
   if (present) {
-    // Without the marker a removal that stops halfway could not be finished
-    // by a later run: do not start it.
-    const written =
-      marker === null
-        ? `git rev-parse --git-common-dir: ${common.err}`
-        : writeMarker(marker, target);
-    if (marker === null || written !== null) {
-      fail(`failed: could not write the marker of ${target}: ${written}`);
+    const failed = removeWorktree(worktree, mainRoot);
+    if (failed !== null) {
+      for (const line of failed) fail(line);
       return 1;
     }
-    // core.longpaths: node_modules holds paths over 260 characters, which git
-    // on Windows cannot delete without it. No --force: git checks again for
-    // uncommitted work, which an editor may have saved since the check above.
-    const removed = run([
-      'git',
-      '-c',
-      'core.longpaths=true',
-      'worktree',
-      'remove',
-      worktree.path,
-    ]);
-    if (!removed.ok) {
-      const listed = run(['git', 'worktree', 'list', '--porcelain']);
-      // Without the list, git may still register the folder: keep it. Keep
-      // the marker too, unless the .git file shows the registration intact.
-      if (!listed.ok) {
-        const admin = registrationOf(target, common.out);
-        if (admin !== null && admin !== 'missing' && existsSync(admin))
-          removeMarker(marker);
-        fail(`failed: git worktree remove: ${removed.err}`);
-        fail(`failed: git worktree list: ${listed.err}`);
-        return 1;
-      }
-      const stillRegistered = parseWorktrees(listed.out).some((wt) =>
-        samePath(wt.path, target),
-      );
-      // Git refused before deleting anything: keep the folder.
-      if (stillRegistered) {
-        removeMarker(marker);
-        fail(`failed: git worktree remove: ${removed.err}`);
-        return 1;
-      }
-      // Git dropped the registration and left part of the folder, which it
-      // had already found clean: finish deleting it.
-      if (!removeDir(target)) {
-        fail(`failed: git worktree remove: ${removed.err}`);
-        fail(LOCKED_HINT);
-        return 1;
-      }
-    }
-    removeMarker(marker);
   }
-  run(['git', 'worktree', 'prune']);
-  // `git branch -d` also compares with the branch's upstream, which can lag
-  // behind a branch merged into origin/main: -D runs only after this check.
-  const { branch } = worktree;
-  if (branch && isMerged(`refs/heads/${branch}`)) {
-    const deleted = run(['git', 'branch', '-D', branch]);
-    if (!deleted.ok) {
-      fail(`failed: git branch -D ${branch}: ${deleted.err}`);
-      return 1;
-    }
+  const branchError = pruneAndDeleteMergedBranch(worktree.branch);
+  if (branchError !== null) {
+    fail(branchError);
+    return 1;
   }
   say('done');
   return 0;
+}
+
+/**
+ * Moves a present worktree to the trash and removes it there. Returns the
+ * lines to report when it fails, or null.
+ */
+function removeWorktree(worktree: Worktree, mainRoot: string): string[] | null {
+  const trash = trashDir(mainRoot);
+  const inTrash = isStrictlyInside(worktree.path, trash);
+  const dest = inTrash
+    ? worktree.path
+    : trashDestination(mainRoot, worktree.path);
+  if (!inTrash) {
+    // A process that holds a file or has its working folder in the worktree
+    // makes the move fail, before anything is deleted.
+    let moved: { ok: boolean; err: string };
+    try {
+      mkdirSync(trash, { recursive: true });
+      moved = run(['git', 'worktree', 'move', worktree.path, dest]);
+    } catch (error) {
+      moved = { ok: false, err: String(error) };
+    }
+    if (!moved.ok)
+      return [
+        `failed: could not move ${worktree.path} to ${dest}, so nothing was deleted: ${moved.err}`,
+        MOVE_HINT,
+      ];
+  }
+  // core.longpaths: node_modules holds paths over 260 characters, which git
+  // on Windows cannot delete without it. No --force: git checks again for
+  // uncommitted work, which an editor may have saved since the check above.
+  const removed = run([
+    'git',
+    '-c',
+    'core.longpaths=true',
+    'worktree',
+    'remove',
+    dest,
+  ]);
+  if (removed.ok) return null;
+  const removeError = `failed: git worktree remove: ${removed.err}`;
+  // Moving back works only while git still registers the worktree, which
+  // proves git refused before deleting anything.
+  let backError = '';
+  if (!inTrash) {
+    const back = run(['git', 'worktree', 'move', dest, worktree.path]);
+    if (back.ok) return [removeError];
+    backError = back.err;
+  }
+  const listed = run(['git', 'worktree', 'list', '--porcelain']);
+  if (!listed.ok)
+    return [
+      removeError,
+      `failed: git worktree list: ${listed.err}`,
+      `the worktree is now at ${dest}`,
+    ];
+  if (parseWorktrees(listed.out).some((wt) => samePath(wt.path, dest)))
+    return inTrash
+      ? [removeError]
+      : [
+          removeError,
+          `failed: could not move it back from ${dest}: ${backError}`,
+        ];
+  // Git dropped the registration and left part of the folder, which it had
+  // already found clean: finish deleting it.
+  if (removeDir(dest)) return null;
+  // The folder stays in the trash for the next run; the branch goes now.
+  const branchError = pruneAndDeleteMergedBranch(worktree.branch);
+  return [
+    removeError,
+    ...(branchError === null ? [] : [branchError]),
+    LOCKED_HINT,
+  ];
 }
 
 if (import.meta.main) {
