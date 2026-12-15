@@ -1,6 +1,7 @@
 name: Bug
 description: Something in the app or the admin does not work as it should.
 title: '[Bug] '
+# Priority and area labels come from .github/workflows/issue-labels.yml.
 labels: [bug]
 body:
   - type: markdown
@@ -36,6 +37,31 @@ body:
         - Mobile app (iOS)
         - Mobile app (Android)
         - Admin
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Critical (money, data loss, or production broken)
+        - High (wrong behavior users will hit)
+        - Medium (edge case or degraded experience)
+        - Low (cleanup, tooling, docs)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - mobile
+        - admin
+        - db
+        - pricing
+        - ci
+        - docs
+        - tooling
     validations:
       required: true
   - type: input

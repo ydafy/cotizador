@@ -1,6 +1,7 @@
 name: Idea
 description: A feature, tool, or process improvement worth doing later. Not a bug.
 title: '[Idea] '
+# Priority and area labels come from .github/workflows/issue-labels.yml.
 labels: [idea]
 body:
   - type: markdown
@@ -26,6 +27,31 @@ body:
     attributes:
       label: When to revisit
       description: The moment or trigger that makes it worth doing, such as "before go-live" or "second company".
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Critical (money, data loss, or production broken)
+        - High (wrong behavior users will hit)
+        - Medium (edge case or degraded experience)
+        - Low (cleanup, tooling, docs)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - mobile
+        - admin
+        - db
+        - pricing
+        - ci
+        - docs
+        - tooling
     validations:
       required: true
   - type: textarea

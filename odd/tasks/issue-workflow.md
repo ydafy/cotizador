@@ -18,13 +18,17 @@ Reference implementation: ydafy/Selene-project `scripts/dev/issue-new.ts`, `scri
 
 ## Tasks
 
-| ID  | Specs          | Route                                                                                                                                        | Commit |
-| --- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| T1  | S2, S3, S4, S9 | worker: `scripts/dev/issue-new.ts` + tests, `package.json` script, `docs/findings.md`, `AGENTS.md`; PR 1 (critical only through `AGENTS.md`) |        |
-| T2  | S5, S6, S8     | worker after T1: forms, `issue-labels.yml`, docs; PR 2 (critical: `.github/`)                                                                |        |
-| T3  | S7             | parent: create the `Go-live` milestone and the `area:*`/`priority:*` labels with `gh`                                                        |        |
+| ID  | Specs          | Route                                                                                                                                        | Commit                                            |
+| --- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| T1  | S2, S3, S4, S9 | worker: `scripts/dev/issue-new.ts` + tests, `package.json` script, `docs/findings.md`, `AGENTS.md`; PR 1 (critical only through `AGENTS.md`) | e02c354, 144bbcc (PR #63)                         |
+| T2  | S5, S6, S8     | worker after T1: forms, `issue-labels.yml`, docs; PR 2 (critical: `.github/`)                                                                |                                                   |
+| T3  | S7             | parent: create the `Go-live` milestone and the `area:*`/`priority:*` labels with `gh`                                                        | no commit: milestone 1 and labels created with gh |
 
 ## Log
 
 - L1 (2026-12-15): Request in S1. Context: issue #53 was opened without a duplicate search; #43 and #35 were related.
 - L2 (2026-12-15): Maintainer chose all five pieces (script, related-issue rules, roadmap link, area and priority labels, Go-live milestone and agent-mistake form) and the area list in S5.
+- L3 (2026-12-15): T1 is one slice of about 1,085 lines (script, tests ported with it, docs). review:local round 1 found an unclosed code fence hiding later sections, fixed in 144bbcc; round 2 minor findings filed as #62 (round cap).
+- L4 (2026-12-15): T2 ported Selene's `label-finding.sh` as `scripts/ci/issue-labels.ts` with tests, so it runs on Findings, Ideas, and Bugs from one table that a test checks against the forms. The Finding, Idea, and Bug forms ask for the S5 Priority and Area options, and the Finding's Critical option now reads "money" instead of "wrong prices". The workflow runs on `opened` and `edited` only, since every form adds its label at creation. Selene's `agent-mistake` form has no Priority or Area, so ours has none and the workflow skips it. The parent created the `agent-mistake` label with `gh`. `docs/findings.md` gained "Pick the priority and area", "Go-live", and "Record a repeated agent mistake".
+- L5 (2026-12-15): Independent verify of T2 (risk item 5): S5, S6, S7 (docs half), S8 met, no blocking defect; 23 hostile bodies add no label outside the tables. Its regression tests were added. `gh issue view --json comments` reports the workflow bot as `github-actions` (checked on a Selene issue), so the once-only comment holds. Not changed: the first `### Priority` heading wins, so text typed as a heading in an earlier free-text field of the web form can pick the priority; the author can pick any priority in the dropdown anyway.
+- L6 (2026-12-15): PR #63 (T1) merged as 8e5fe67 after a `pr-reviewer` "merge" verdict, launched by this session as #69 allows. Its minor findings: S5 against the old form options is reconciled here (T2 replaces them); the docs now name the unclosed-fence refusal; the search-qualifier and closed-fence `###` notes went to #62. After #65, `.github/workflows/**` is a critical path, so PR 2 gets `review:local` and one CodeRabbit PR review on request.

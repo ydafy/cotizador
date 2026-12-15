@@ -31,10 +31,57 @@ A finding is a bug or gap that is not part of the task. Open a GitHub issue with
 2. Search for the open roadmap that owns it, as "Link an issue to its roadmap" says.
 3. Open the issue with `bun run issue:new finding`, as "Open an issue" says.
 4. Fill "Done when" with the check or behavior that proves the fix.
-5. Comment on the related issues, as "Before you start an issue or a module" says.
-6. Cite the issue number in the feature's `## Log`.
+5. Pick the priority and the area, as "Pick the priority and area" says.
+6. Decide whether it blocks the launch, as "Go-live" says.
+7. Comment on the related issues, as "Before you start an issue or a module" says.
+8. Cite the issue number in the feature's `## Log`.
 
 A bug that a user of the app reports goes in the Bug form the same way, with `bun run issue:new bug`.
+
+## Pick the priority and area
+
+The Finding, Idea, and Bug forms ask for one priority and one area. `.github/workflows/issue-labels.yml` sets the `priority:*` and `area:*` labels from the `### Priority` and `### Area` headings of the body. To change a priority or an area, edit the body, not the label. The next edit sets the label from the body again.
+
+The priority is the first word of the option:
+
+- `Critical (money, data loss, or production broken)`: a wrong price or margin, lost or leaked data, or a broken production app. It sets `priority:critical`.
+- `High (wrong behavior users will hit)`: an owner or seller hits it in normal use. It sets `priority:high`.
+- `Medium (edge case or degraded experience)`: a rare case, or a workaround exists. It sets `priority:medium`.
+- `Low (cleanup, tooling, docs)`: no user sees it. It sets `priority:low`.
+
+The area is the part of the repository the fix changes. The option is the label name after `area:`:
+
+- `mobile`: `apps/mobile/`.
+- `admin`: `apps/admin/`.
+- `db`: `supabase/`, the schema, migrations, RLS, and grants.
+- `pricing`: the pricing logic, tariffs, margin floors, and approval requests.
+- `ci`: `.github/` and `scripts/ci/`.
+- `docs`: `docs/`, `odd/`, `AGENTS.md`, and skills.
+- `tooling`: `tooling/`, `scripts/dev/`, dependencies, and Git hooks.
+
+When a fix spans two areas, pick the one where the defect is.
+
+## Go-live
+
+The GitHub milestone `Go-live` holds the issues the pilot must not launch with. Every other open issue is real and stays open, but it ships and gets fixed after launch. Decide once, when you open the issue. Change the decision only when new evidence arrives.
+
+An issue blocks the launch when it is a money, data loss, security, or privacy defect, however rare. Otherwise, answer three questions:
+
+1. What happens if a real user hits it: lost money or trust, or an annoyance?
+2. Can it change after launch with a deploy, or does it get expensive once real users and data exist, such as the data model, the money format, or how a company is onboarded?
+3. Would you see it in Sentry, an alert, or the admin, and fix it fast, or would it fail silently?
+
+It blocks when the answer is serious harm, expensive to change later, or silent. A broken main journey also blocks: the owner publishes a tariff, a seller quotes and negotiates, and the owner approves a request below the floor. A legal or app store requirement blocks too. Never add an issue to the milestone to get it noticed.
+
+An unfixed vulnerability never goes in an issue or the milestone, as "Report a vulnerability" says. It blocks the launch until it is fixed.
+
+When any other issue blocks, set the milestone and comment `Go-live: blocks launch.` with the rule and a one-line reason:
+
+```bash
+gh issue edit <N> -R ydafy/cotizador --milestone Go-live
+```
+
+When it does not block, say so in your report to the maintainer.
 
 ## Record an idea
 
@@ -44,15 +91,18 @@ An idea is a feature, tool, or process worth doing later. It is not a defect. Re
 2. Search for the open roadmap that owns it, as "Link an issue to its roadmap" says.
 3. Open the issue with `bun run issue:new idea`, as "Open an issue" says.
 4. Fill "When to revisit" with the moment or trigger that makes it worth doing, such as "before go-live" or "second company".
-5. Tell the maintainer the issue number and cite it in the feature's `## Log`.
+5. Pick the priority and the area, as "Pick the priority and area" says.
+6. Tell the maintainer the issue number and cite it in the feature's `## Log`.
+
+An idea blocks the launch only when it fixes something that meets the "Go-live" rule. Decide it the same way.
 
 Do not keep backlog lists in `odd/tasks/`.
 
 ## Open an issue
 
-Open Findings, Ideas, and Bugs with `bun run issue:new`, never with `gh issue create` and a body written by hand. A body written by hand drifts from the form.
+Open Findings, Ideas, Bugs, and agent mistakes with `bun run issue:new`, never with `gh issue create` and a body written by hand. A body written by hand drifts from the form, and the labeler may not find its `### Priority` and `### Area` answers.
 
-1. Read the form in `.github/ISSUE_TEMPLATE/<form>.yml`. The forms are `finding`, `idea`, and `bug`.
+1. Read the form in `.github/ISSUE_TEMPLATE/<form>.yml`. The forms are `finding`, `idea`, `bug`, and `agent-mistake`.
 2. Write the answers to a JSON file outside the repository, keyed by each field's `id`. A dropdown answer is one option, copied exactly. Leave out an optional field you have nothing for.
 
    ```json
@@ -62,7 +112,7 @@ Open Findings, Ideas, and Bugs with `bun run issue:new`, never with `gh issue cr
      "impact": "Who is affected and what breaks.",
      "done-when": "The check that proves the fix.",
      "priority": "Medium (edge case or degraded experience)",
-     "area": "Database",
+     "area": "db",
      "found-while": "odd/tasks/<feature>.md"
    }
    ```
@@ -76,7 +126,17 @@ Open Findings, Ideas, and Bugs with `bun run issue:new`, never with `gh issue cr
 
 4. Run the same command without `--dry-run`. It prints the new issue's URL.
 
-The command adds the form's title prefix (`[Finding] `) and labels, and writes one `### <label>` heading per field, in form order. Before it calls `gh`, it refuses a missing required answer, a field the form does not have, a dropdown answer that is not exactly one option (it lists the valid options), and a free-text line that starts with `###` and a space, which would read as another section. A field the form renders as a code block, such as a Finding's Evidence, keeps such lines. If `gh` fails, check the issue list before you run the command again, so you do not open the issue twice.
+The command adds the form's title prefix (`[Finding] `) and labels, and writes one `### <label>` heading per field, in form order. Before it calls `gh`, it refuses:
+
+- a missing required answer;
+- a field the form does not have;
+- a dropdown answer that is not exactly one option (it lists the valid options);
+- a free-text line that starts with `###` and a space, which would read as another section;
+- a free-text answer that opens a code fence without closing it, which would hide the next sections.
+
+A field the form renders as a code block, such as a Finding's Evidence, keeps `###` lines. If `gh` fails, check the issue list before you run the command again, so you do not open the issue twice.
+
+If the body of a Finding, Idea, or Bug later loses its `### Priority` or `### Area` answer, such as after an edit by hand, the labeler leaves that label unchanged. It comments once on the issue with the valid options. Fix the body, and the labeler runs again on the edit.
 
 ## Link an issue to its roadmap
 
@@ -99,6 +159,22 @@ A Finding or an Idea that belongs to an open roadmap and does not name it gets f
 4. After you open the issue, comment on the item that owns it, or on the parent when no item does, with the issue number and the rule it breaks.
 
 Never attach a Finding or an Idea as a sub-issue of the roadmap. It is not a roadmap item, and it would count in the parent's progress.
+
+## Record a repeated agent mistake
+
+An agent mistake is something the maintainer corrected that no check, test, or type catches. Record it without asking first. The record is how the `engineering-principles` skill knows that a mistake happened twice ("An agent repeats a corrected mistake"). Record only mistakes the maintainer corrected, not what you noticed and fixed yourself.
+
+1. Search the open issues for the same mistake:
+
+   ```bash
+   gh issue list -R ydafy/cotizador --label agent-mistake --search "<topic>" --limit 200
+   ```
+
+2. If none matches, open one with `bun run issue:new agent-mistake`, as "Open an issue" says. Give what the agent did, what the maintainer expected, and the evidence: a commit, a feature's `## Log` entry, or the session date.
+3. If one matches, the mistake happened twice. Comment on that issue with the new evidence. Then propose a fix to the maintainer at the highest level that works: architecture, types, a guard or lint, a behavior test, and a rule in `AGENTS.md` or a skill only last.
+4. The pull request that adds the fix says `Closes #N`.
+
+The issue is the only record of the occurrences. Do not copy it to Engram. When the fix lands, Engram records the decision like any other decision.
 
 ## Report a vulnerability
 
