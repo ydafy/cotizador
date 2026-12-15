@@ -9,8 +9,13 @@ language: en-US
 reviews:
   profile: chill
   auto_review:
-    # Every pull request that is not a draft, to any base branch.
+    # Every pull request that is not a draft, to any base branch, except one
+    # labeled `skip-coderabbit`: a pull request that only records work already
+    # done (docs/reviews.md). A critical pull request with that label never
+    # gets a review, so coderabbit-gate keeps it from merging.
     enabled: true
+    labels:
+      - '!skip-coderabbit'
     drafts: false
     base_branches:
       - '.*'
