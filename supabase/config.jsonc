@@ -17,6 +17,12 @@
     "schemas": ["public", "graphql_public"],
     "extra_search_path": ["public", "extensions"],
     "max_rows": 1000,
+    // Matches the remote projects' "Default privileges for new entities" setting (off).
+    // A partial control: it leaves some privileges, such as truncate, references,
+    // trigger and maintain on new tables. supabase/schemas/00_defaults.sql revokes every default privilege of `anon`,
+    // `authenticated` and `service_role` in public, and the migrations apply it to every
+    // project.
+    "auto_expose_new_tables": false,
   },
 
   "db": {

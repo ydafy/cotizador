@@ -16,6 +16,7 @@ const SUPABASE_SCHEMAS = ['graphql_public'];
 
 const GUARD_FILES = [
   'extensions_schema.test.sql',
+  'relation_privileges.test.sql',
   'rls_enabled.test.sql',
   'security_definer_functions.test.sql',
 ];
