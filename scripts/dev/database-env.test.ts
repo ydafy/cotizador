@@ -140,10 +140,10 @@ describe('refusals', () => {
   });
 });
 
-describe('the local address check', () => {
-  const status = (url: string, key = PUBLISHABLE) =>
-    run({ stdout: JSON.stringify({ API_URL: url, PUBLISHABLE_KEY: key }) });
+const status = (url: string, key = PUBLISHABLE) =>
+  run({ stdout: JSON.stringify({ API_URL: url, PUBLISHABLE_KEY: key }) });
 
+describe('the local address check', () => {
   test('accepts localhost and [::1]', () => {
     for (const url of ['http://localhost:24321', 'http://[::1]:24321']) {
       expect(status(url).exitCode).toBe(0);
