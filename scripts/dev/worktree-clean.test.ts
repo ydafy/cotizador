@@ -4,17 +4,21 @@ import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 
 import {
+  ancestryOf,
   classifyIgnored,
   findLinks,
   parseArgs,
+  parseLocksmith,
+  parseProcesses,
   parseWorktrees,
+  planKills,
   planWorktreeClean,
   resolveTarget,
   trashDestination,
   trashDir,
   WALK_BUDGET,
 } from './worktree-clean';
-import type { CleanInput } from './worktree-clean';
+import type { CleanInput, ProcessInfo } from './worktree-clean';
 
 const MAIN = 'C:/dev/cotizador';
 const TARGET = 'C:/dev/cotizador-worktrees/feature';
@@ -207,6 +211,7 @@ describe('classifyIgnored', () => {
     expect(classifyIgnored(regenerable, disk([]).fs)).toEqual({
       atRisk: [],
       links: [],
+      unscanned: [],
     });
   });
 
@@ -225,7 +230,7 @@ describe('classifyIgnored', () => {
         [...folders.map((f) => `${f}/`), 'app.log.bak'],
         disk(files).fs,
       ),
-    ).toEqual({ atRisk: files, links: [] });
+    ).toEqual({ atRisk: files, links: [], unscanned: [] });
   });
 
   test('a link is listed even under a regenerable name, and never compared', () => {
@@ -237,6 +242,7 @@ describe('classifyIgnored', () => {
     ).toEqual({
       atRisk: [],
       links: ['link', 'junction', 'node_modules', 'debug.log'],
+      unscanned: [],
     });
     expect(checked).toEqual([]);
   });
@@ -248,7 +254,11 @@ describe('classifyIgnored', () => {
     );
     expect(
       classifyIgnored(['.env.local', 'apps/admin/.env.local', 'notes.txt'], fs),
-    ).toEqual({ atRisk: ['.env.local', 'notes.txt'], links: [] });
+    ).toEqual({
+      atRisk: ['.env.local', 'notes.txt'],
+      links: [],
+      unscanned: [],
+    });
     expect(checked).toEqual([
       '.env.local',
       'apps/admin/.env.local',
@@ -272,6 +282,7 @@ describe('classifyIgnored', () => {
     expect(classifyIgnored(['unknown-cache/'], fs)).toEqual({
       atRisk: ['unknown-cache/b.txt', 'unknown-cache/deep/a.txt'],
       links: [],
+      unscanned: [],
     });
   });
 
@@ -283,6 +294,7 @@ describe('classifyIgnored', () => {
     expect(classifyIgnored(['packages/'], fs)).toEqual({
       atRisk: [],
       links: [],
+      unscanned: [],
     });
   });
 
@@ -291,6 +303,7 @@ describe('classifyIgnored', () => {
     expect(classifyIgnored(['supabase/'], fs)).toEqual({
       atRisk: ['supabase/keep.txt'],
       links: [],
+      unscanned: [],
     });
   });
 
@@ -301,14 +314,16 @@ describe('classifyIgnored', () => {
     expect(classifyIgnored(['unknown-cache/'], fs)).toEqual({
       atRisk: ['unknown-cache/a.txt'],
       links: ['unknown-cache/deep/node_modules', 'unknown-cache/junction'],
+      unscanned: [],
     });
   });
 
-  test('a folder that cannot be read counts at risk as a whole', () => {
+  test('a folder that cannot be read counts at risk as a whole, and its links unscanned', () => {
     const { fs } = disk(['locked/a.txt'], { unreadable: ['locked'] });
     expect(classifyIgnored(['locked/'], fs)).toEqual({
       atRisk: ['locked/'],
       links: [],
+      unscanned: ['locked/'],
     });
   });
 
@@ -320,6 +335,7 @@ describe('classifyIgnored', () => {
     expect(classifyIgnored(['a/', 'b/', 'c/'], fs, 3)).toEqual({
       atRisk: ['a/1.txt', 'b/', 'c/'],
       links: ['b/0-link'],
+      unscanned: ['b/', 'c/'],
     });
   });
 
@@ -348,19 +364,30 @@ describe('findLinks', () => {
         ],
       },
     );
-    expect(findLinks(fs)).toEqual([
-      '.env-link',
-      'apps/admin/cache',
-      'debug.log',
-    ]);
+    expect(findLinks(fs)).toEqual({
+      links: ['.env-link', 'apps/admin/cache', 'debug.log'],
+      truncated: false,
+    });
     expect(checked).toEqual([]);
   });
 
-  test('stops at the walk budget and keeps the links found', () => {
+  test('stops at the walk budget, keeps the links found and says it was truncated', () => {
     const { fs } = disk(['b/1.txt', 'b/2.txt', 'c/x.txt'], {
       links: ['a-link', 'c/link'],
     });
-    expect(findLinks(fs, 3)).toEqual(['a-link']);
+    expect(findLinks(fs, 3)).toEqual({ links: ['a-link'], truncated: true });
+    expect(findLinks(fs, 7)).toEqual({
+      links: ['a-link', 'c/link'],
+      truncated: false,
+    });
+  });
+
+  test('a folder it cannot read truncates the scan', () => {
+    const { fs } = disk(['a/1.txt', 'b/link-holder.txt'], {
+      links: ['b/link'],
+      unreadable: ['b'],
+    });
+    expect(findLinks(fs)).toEqual({ links: [], truncated: true });
   });
 });
 
@@ -440,6 +467,7 @@ function input(overrides: Partial<CleanInput> = {}): CleanInput {
     ignored: [],
     discardIgnored: false,
     links: [],
+    unscanned: [],
     ...overrides,
   };
 }
@@ -450,6 +478,9 @@ const STEPS = [
   'git worktree prune',
   'git branch -D feat/x (merged into origin/main)',
 ];
+
+const UNSCANNED = (list: string) =>
+  `could not check every link in ${TARGET} within ${WALK_BUDGET} entries: a link git follows during the removal can delete files outside the worktree; delete the ignored folders by hand (${list}) and run the command again`;
 
 describe('planWorktreeClean: ignored files', () => {
   test('ignored files at risk block, .env files first, at most 10 listed', () => {
@@ -508,6 +539,44 @@ describe('planWorktreeClean: ignored files', () => {
       ],
       steps: STEPS,
     });
+  });
+
+  test('folders whose link scan did not finish block even with --discard-ignored', () => {
+    expect(
+      planWorktreeClean(
+        input({
+          ignored: ['.env.local', 'big/', 'locked/'],
+          unscanned: ['big/', 'locked/'],
+          discardIgnored: true,
+        }),
+      ).blockers,
+    ).toEqual([UNSCANNED('big/, locked/')]);
+  });
+
+  test('without --discard-ignored, the link note follows the files at risk', () => {
+    expect(
+      planWorktreeClean(input({ ignored: ['big/'], unscanned: ['big/'] }))
+        .blockers,
+    ).toEqual([
+      `ignored files that exist only in ${TARGET} would be deleted: big/: move them out, or add --discard-ignored to delete them`,
+      UNSCANNED('big/'),
+    ]);
+  });
+
+  test('when git could not list the ignored files and the scan from the top did not finish, the list is the worktree', () => {
+    const error = 'fatal: not a git repository';
+    expect(
+      planWorktreeClean(
+        input({ ignored: error, unscanned: [TARGET], discardIgnored: true }),
+      ).blockers,
+    ).toEqual([UNSCANNED(TARGET)]);
+    expect(
+      planWorktreeClean(input({ ignored: error, unscanned: [TARGET] }))
+        .blockers,
+    ).toEqual([
+      `could not list the ignored files of ${TARGET}: fatal: not a git repository: add --discard-ignored to delete them unchecked`,
+      UNSCANNED(TARGET),
+    ]);
   });
 
   test('--discard-ignored without files at risk adds nothing', () => {
@@ -816,5 +885,210 @@ describe('planWorktreeClean', () => {
       'git worktree prune',
       'git branch -D feat/x (merged into origin/main)',
     ]);
+  });
+});
+
+describe('parseLocksmith', () => {
+  test('reads the PIDs of `FileLocksmithCLI.exe --json`', () => {
+    // The shape FileLocksmithCLI.exe --json printed on 2026-12-15 for a
+    // folder that a bun process had as its working folder.
+    const held =
+      '{"processes":[{"pid":12204,"name":"bun.exe","user":"estra","files":["C:\\\\Users\\\\estra\\\\AppData\\\\Local\\\\Temp\\\\fl-held-seggWD"]}]}\r\n';
+    expect(parseLocksmith(held)).toEqual([12204]);
+    expect(parseLocksmith('{"processes":[]}\r\n')).toEqual([]);
+  });
+
+  test('anything else is null', () => {
+    expect(parseLocksmith('')).toBeNull();
+    expect(parseLocksmith('not json')).toBeNull();
+    expect(parseLocksmith('{"processes":{}}')).toBeNull();
+    expect(parseLocksmith('{"processes":[{"pid":"12"}]}')).toBeNull();
+  });
+});
+
+describe('parseProcesses', () => {
+  test('reads the Win32_Process list that ConvertTo-Json prints', () => {
+    const listed = JSON.stringify([
+      {
+        ProcessId: 0,
+        ParentProcessId: 0,
+        Name: 'System Idle Process',
+        CommandLine: null,
+      },
+      {
+        ProcessId: 32532,
+        ParentProcessId: 17288,
+        Name: 'bun.exe',
+        CommandLine: 'bun.exe probe.ts',
+      },
+    ]);
+    expect(parseProcesses(listed)).toEqual(
+      new Map([
+        [
+          0,
+          {
+            pid: 0,
+            parentPid: 0,
+            name: 'System Idle Process',
+            commandLine: '',
+          },
+        ],
+        [
+          32532,
+          {
+            pid: 32532,
+            parentPid: 17288,
+            name: 'bun.exe',
+            commandLine: 'bun.exe probe.ts',
+          },
+        ],
+      ]),
+    );
+  });
+
+  test('one process comes as an object, not a list', () => {
+    expect(
+      parseProcesses(
+        '{"ProcessId":7,"ParentProcessId":1,"Name":"a.exe","CommandLine":"a"}',
+      ),
+    ).toEqual(
+      new Map([[7, { pid: 7, parentPid: 1, name: 'a.exe', commandLine: 'a' }]]),
+    );
+  });
+
+  test('anything else is null', () => {
+    expect(parseProcesses('')).toBeNull();
+    expect(parseProcesses('[{"ProcessId":"x"}]')).toBeNull();
+  });
+});
+
+/** A snapshot from [pid, parentPid, name] triples. */
+const snapshot = (...list: [number, number, string][]) =>
+  new Map<number, ProcessInfo>(
+    list.map(([pid, parentPid, name]) => [
+      pid,
+      { pid, parentPid, name, commandLine: `${name} --run` },
+    ]),
+  );
+
+describe('ancestryOf', () => {
+  test('the process and every ancestor, up to a parent missing from the snapshot', () => {
+    const processes = snapshot([1, 0, 'init'], [5, 1, 'shell'], [9, 5, 'bun']);
+    expect(ancestryOf(9, processes)).toEqual(new Set([9, 5, 1, 0]));
+  });
+
+  test('stops at a cycle and at a parent missing from the snapshot', () => {
+    expect(ancestryOf(0, snapshot([0, 0, 'idle']))).toEqual(new Set([0]));
+    expect(ancestryOf(3, snapshot([3, 4, 'a'], [4, 3, 'b']))).toEqual(
+      new Set([3, 4]),
+    );
+    expect(ancestryOf(9, snapshot([9, 77, 'bun']))).toEqual(new Set([9, 77]));
+  });
+});
+
+describe('planKills', () => {
+  // Gentle Shell (50) hosts every session: a closed one whose agent (100)
+  // and its CodeGraph server (101) still hold the folder, and the session
+  // that runs this command (800, 900).
+  const processes = snapshot(
+    [1, 0, 'explorer.exe'],
+    [50, 1, 'gentle-shell.exe'],
+    [100, 50, 'agent.exe'],
+    [101, 100, 'codegraph.exe'],
+    [102, 101, 'node.exe'],
+    [800, 50, 'agent.exe'],
+    [900, 800, 'bun.exe'],
+    [200, 1, 'code.exe'],
+    [300, 1, 'cmd.exe'],
+    [301, 300, 'tsc.exe'],
+  );
+  const self = new Set([900, 800, 50, 1]);
+  const info = (pid: number) => processes.get(pid)!;
+
+  test('a chain where the agent and its CodeGraph server both lock: the agent is the root', () => {
+    expect(planKills([101, 100], processes, self)).toEqual({
+      trees: [{ root: info(100), inside: [info(101)] }],
+      refused: [],
+    });
+  });
+
+  test('a parent that does not lock is never climbed', () => {
+    expect(planKills([101], processes, self)).toEqual({
+      trees: [{ root: info(101), inside: [] }],
+      refused: [],
+    });
+  });
+
+  test('a locker under a root that a non-locking process links joins that root', () => {
+    // 100 locks, 101 does not, 102 locks: taskkill /T on 100 closes 102 too.
+    expect(planKills([102, 100], processes, self)).toEqual({
+      trees: [{ root: info(100), inside: [info(102)] }],
+      refused: [],
+    });
+  });
+
+  test('our own process or an ancestor that locks is refused', () => {
+    expect(planKills([800], processes, self)).toEqual({
+      trees: [],
+      refused: [info(800)],
+    });
+    expect(planKills([900, 100], processes, self)).toEqual({
+      trees: [{ root: info(100), inside: [] }],
+      refused: [info(900)],
+    });
+    // Gentle Shell itself locking: its tree holds this command.
+    expect(planKills([50, 100], processes, self)).toEqual({
+      trees: [],
+      refused: [info(50), info(100)],
+    });
+  });
+
+  test('a root whose tree holds this command is refused, even when the snapshot lacks it in our ancestry', () => {
+    expect(planKills([800], processes, new Set([900]))).toEqual({
+      trees: [],
+      refused: [info(800)],
+    });
+  });
+
+  test('two independent trees', () => {
+    expect(planKills([200, 301, 300], processes, self)).toEqual({
+      trees: [
+        { root: info(200), inside: [] },
+        { root: info(300), inside: [info(301)] },
+      ],
+      refused: [],
+    });
+  });
+
+  test('a parent missing from the snapshot ends the climb', () => {
+    const gone = snapshot([10, 4242, 'orphan.exe'], [11, 10, 'child.exe']);
+    expect(planKills([11, 10], gone, new Set([900]))).toEqual({
+      trees: [{ root: gone.get(10)!, inside: [gone.get(11)!] }],
+      refused: [],
+    });
+  });
+
+  test('a locker missing from the snapshot is skipped', () => {
+    expect(planKills([4242, 200], processes, self)).toEqual({
+      trees: [{ root: info(200), inside: [] }],
+      refused: [],
+    });
+  });
+
+  test('PID cycles end, with one root per cycle', () => {
+    const loop = snapshot([20, 21, 'a.exe'], [21, 20, 'b.exe']);
+    expect(planKills([20, 21], loop, new Set([900]))).toEqual({
+      trees: [{ root: loop.get(20)!, inside: [loop.get(21)!] }],
+      refused: [],
+    });
+    const idle = snapshot([0, 0, 'System Idle Process']);
+    expect(planKills([0], idle, new Set([900]))).toEqual({
+      trees: [{ root: idle.get(0)!, inside: [] }],
+      refused: [],
+    });
+  });
+
+  test('no lockers: nothing to close', () => {
+    expect(planKills([], processes, self)).toEqual({ trees: [], refused: [] });
   });
 });

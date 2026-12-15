@@ -22,9 +22,17 @@
 // not delete is a leftover: every run deletes it, with a warning, and only
 // warns when it cannot. A worktree still registered in .trash/ under the
 // target's trash name is removed there when the target is gone. Every other
-// folder without a registration is refused.
+// folder without a registration is refused. It also refuses when the link
+// scan cannot finish within WALK_BUDGET entries, even with --discard-ignored.
+//
+// When the move fails with --yes, it finds the processes that hold the folder
+// with PowerToys File Locksmith, climbs from each one only through parents
+// that also hold it, closes those trees with `taskkill /T /F`, never this
+// command or its ancestors, and tries the move once more. Without --yes the
+// plan lists them. Without File Locksmith it fails as before.
 import { createHash } from 'node:crypto';
 import {
+  appendFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -60,6 +68,14 @@ and files byte-identical to the main checkout's copy, and checks ignored
 folders file by file. --discard-ignored deletes them anyway, with a warning.
 It unlinks ignored links before the removal, because git would delete the
 files of their targets, and recreates them if it moves the worktree back.
+When it cannot check every link within 2000 entries, it refuses even with
+--discard-ignored: delete the folders it names by hand.
+
+With --yes, when a process holds the folder and the move fails, it closes the
+process trees that hold it, found with PowerToys File Locksmith, and tries
+the move once more. It climbs from each process only through parents that
+also hold the folder, and never closes itself or its ancestors. Without --yes
+the plan lists them. Without File Locksmith it fails as before.
 See docs/worktrees.md.
 `;
 
@@ -103,6 +119,13 @@ export interface CleanInput {
   discardIgnored: boolean;
   /** Ignored links in the worktree, relative to it: unlinked before removal */
   links: string[];
+  /**
+   * Where the link scan did not finish within WALK_BUDGET entries or could
+   * not read a folder: ignored folders relative to the worktree, or the
+   * worktree itself when git could not list the ignored files. Git may follow
+   * a link there that the command never found, so the removal is refused.
+   */
+  unscanned: string[];
 }
 
 export interface CleanPlan {
@@ -285,6 +308,8 @@ function walker(fs: IgnoredFs, budget: number, skipGit: boolean) {
   let left = budget;
   const links: string[] = [];
   const walk = (dir: string): string[] | null => {
+    // null: the budget ran out or a folder could not be read, so links past
+    // that point were never found.
     if (left <= 0) return null;
     const names = fs.readdir(dir);
     if (names === null) return null;
@@ -316,43 +341,50 @@ function walker(fs: IgnoredFs, budget: number, skipGit: boolean) {
  * target. Regenerable output is skipped, and so is a file that
  * isIdenticalToMain finds byte-identical to the main checkout's copy. A
  * folder is walked with the same rules, its links collected and its files at
- * risk listed one by one; past the budget it counts at risk as a whole.
+ * risk listed one by one. A folder it cannot walk whole, past the budget or
+ * unreadable, counts at risk as a whole and goes to `unscanned`.
  */
 export function classifyIgnored(
   entries: string[],
   fs: IgnoredFs,
   budget = WALK_BUDGET,
-): { atRisk: string[]; links: string[] } {
+): { atRisk: string[]; links: string[]; unscanned: string[] } {
   const { walk, links } = walker(fs, budget, false);
   const atRisk: string[] = [];
+  const unscanned: string[] = [];
   for (const entry of entries) {
     const path = entry.replace(/\/+$/, '');
     const kind = fs.kind(path);
     if (kind === 'link') links.push(path);
     else if (isRegenerable(entry)) continue;
-    else if (entry.endsWith('/') || kind === 'dir')
-      atRisk.push(...(walk(path) ?? [`${path}/`]));
-    else if (!fs.isIdenticalToMain(path)) atRisk.push(entry);
+    else if (entry.endsWith('/') || kind === 'dir') {
+      const inside = walk(path);
+      if (inside === null) {
+        atRisk.push(`${path}/`);
+        unscanned.push(`${path}/`);
+      } else atRisk.push(...inside);
+    } else if (!fs.isIdenticalToMain(path)) atRisk.push(entry);
   }
-  return { atRisk, links };
+  return { atRisk, links, unscanned };
 }
 
 /**
  * The links in the worktree, found from its top when git cannot list the
  * ignored files: never inside .git or regenerable output, and only within
- * the budget.
+ * the budget. `truncated` says the walk stopped at the budget or at a
+ * folder it could not read, so links past that point were never found.
  */
 export function findLinks(
   fs: Pick<IgnoredFs, 'kind' | 'readdir'>,
   budget = WALK_BUDGET,
-): string[] {
+): { links: string[]; truncated: boolean } {
   const { walk, links } = walker(
     { ...fs, isIdenticalToMain: () => true },
     budget,
     true,
   );
-  walk('');
-  return links;
+  const truncated = walk('') === null;
+  return { links, truncated };
 }
 
 const MAX_LISTED = 10;
@@ -466,6 +498,12 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
         `ignored files that exist only in ${shown} would be deleted: ${listed}: move them out, or add --discard-ignored to delete them`,
       );
   }
+  // Even with --discard-ignored: git follows a link it finds while it
+  // removes the worktree, and deletes the files of the link's target.
+  if (input.unscanned.length > 0)
+    blockers.push(
+      `could not check every link in ${shown} within ${WALK_BUDGET} entries: a link git follows during the removal can delete files outside the worktree; delete the ignored folders by hand (${listIgnored(input.unscanned)}) and run the command again`,
+    );
   const { branch } = worktree;
   if (branch === null) {
     if (!input.headMerged)
@@ -512,6 +550,172 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
   return { blockers, warnings, steps };
 }
 
+export interface ProcessInfo {
+  pid: number;
+  parentPid: number;
+  name: string;
+  /** Empty when Windows does not show it */
+  commandLine: string;
+}
+
+const isPid = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/** The property of a parsed JSON object, or undefined. */
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === 'object' && value !== null && key in value
+    ? Reflect.get(value, key)
+    : undefined;
+
+/**
+ * The PIDs in the output of `FileLocksmithCLI.exe --json <dir>`, which is
+ * `{"processes":[{"pid":12204,"name":"bun.exe","user":"...","files":[...]}]}`,
+ * or null when the output has another shape.
+ */
+export function parseLocksmith(output: string): number[] | null {
+  try {
+    const processes = fieldOf(JSON.parse(output), 'processes');
+    if (!Array.isArray(processes)) return null;
+    const pids = processes.map((entry: unknown) => fieldOf(entry, 'pid'));
+    return pids.every(isPid) ? pids : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The processes in the output of `Get-CimInstance Win32_Process | Select
+ * ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json`, by PID, or
+ * null when the output has another shape. ConvertTo-Json prints a single
+ * process as an object instead of a list.
+ */
+export function parseProcesses(
+  output: string,
+): Map<number, ProcessInfo> | null {
+  try {
+    const parsed: unknown = JSON.parse(output);
+    const list: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
+    const processes = new Map<number, ProcessInfo>();
+    for (const entry of list) {
+      const pid = fieldOf(entry, 'ProcessId');
+      const parentPid = fieldOf(entry, 'ParentProcessId');
+      if (!isPid(pid) || !isPid(parentPid)) return null;
+      const name = fieldOf(entry, 'Name');
+      const commandLine = fieldOf(entry, 'CommandLine');
+      processes.set(pid, {
+        pid,
+        parentPid,
+        name: typeof name === 'string' ? name : '',
+        commandLine: typeof commandLine === 'string' ? commandLine : '',
+      });
+    }
+    return processes;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The process and its ancestors by parent PID. The climb stops at a PID it
+ * already saw (PID 0 is its own parent) and keeps a parent missing from the
+ * snapshot as the last one.
+ */
+export function ancestryOf(pid: number, processes: Map<number, ProcessInfo>) {
+  const seen = new Set<number>();
+  let current: number | undefined = pid;
+  while (current !== undefined && !seen.has(current)) {
+    seen.add(current);
+    current = processes.get(current)?.parentPid;
+  }
+  return seen;
+}
+
+/** `ancestor` is a strict ancestor of `pid` in the snapshot. */
+function isAncestor(
+  ancestor: number,
+  pid: number,
+  processes: Map<number, ProcessInfo>,
+) {
+  return ancestor !== pid && ancestryOf(pid, processes).has(ancestor);
+}
+
+export interface KillTree {
+  /** The process `taskkill /T` closes with its descendants */
+  root: ProcessInfo;
+  /** The other lockers that closing the root closes, in File Locksmith's order */
+  inside: ProcessInfo[];
+}
+
+export interface KillPlan {
+  trees: KillTree[];
+  /** Lockers never closed: this command, an ancestor, or in a tree that holds them */
+  refused: ProcessInfo[];
+}
+
+/**
+ * The process trees to close so that nothing holds the folder. `lockers` are
+ * the PIDs File Locksmith reports, `selfAncestry` the PID of this command and
+ * its ancestors. From each locker the climb goes up only while the parent
+ * also holds the folder, so a host that does not hold it, such as Gentle
+ * Shell, is never a root. A root under another root joins that root's tree,
+ * because `taskkill /T` closes it too. A tree whose root, a locker in it, or
+ * a descendant is in `selfAncestry` is refused. A locker missing from the
+ * snapshot has exited and is skipped.
+ */
+export function planKills(
+  lockers: number[],
+  processes: Map<number, ProcessInfo>,
+  selfAncestry: Set<number>,
+): KillPlan {
+  const holding = new Set(lockers);
+  /** The highest ancestor reached through lockers; a cycle ends at its lowest PID. */
+  const climb = (pid: number) => {
+    const path = [pid];
+    for (let current = pid; ; current = path[path.length - 1] ?? pid) {
+      const parent = processes.get(current)?.parentPid;
+      if (parent === undefined || !holding.has(parent)) return current;
+      if (!processes.has(parent)) return current;
+      const loop = path.indexOf(parent);
+      if (loop !== -1) return Math.min(...path.slice(loop));
+      path.push(parent);
+    }
+  };
+  const known = [...new Set(lockers)].filter((pid) => processes.has(pid));
+  const climbed = new Map(known.map((pid) => [pid, climb(pid)]));
+  const candidates = [...new Set(climbed.values())];
+  // Two roots that are each other's ancestor (a cycle) both stay.
+  const roots = candidates.filter(
+    (root) =>
+      !candidates.some(
+        (other) =>
+          isAncestor(other, root, processes) &&
+          !isAncestor(root, other, processes),
+      ),
+  );
+  const rootOf = (pid: number) => {
+    const top = climbed.get(pid) ?? pid;
+    return roots.includes(top)
+      ? top
+      : (roots.find((root) => isAncestor(root, top, processes)) ?? top);
+  };
+  // Every PID here is in the snapshot: `known` keeps only those.
+  const info = (pid: number): ProcessInfo =>
+    processes.get(pid) ?? { pid, parentPid: -1, name: '', commandLine: '' };
+  const trees: KillTree[] = [];
+  const notClosed: ProcessInfo[] = [];
+  for (const root of roots) {
+    const members = known.filter((pid) => rootOf(pid) === root);
+    const ours =
+      selfAncestry.has(root) ||
+      members.some((pid) => selfAncestry.has(pid)) ||
+      [...selfAncestry].some((pid) => isAncestor(root, pid, processes));
+    const inside = members.filter((pid) => pid !== root).map(info);
+    if (ours) notClosed.push(info(root), ...inside);
+    else trees.push({ root: info(root), inside });
+  }
+  return { trees, refused: notClosed };
+}
+
 // ---------------------------------------------------------------------------
 // Command line: everything below touches git, gh and the disk.
 
@@ -555,6 +759,133 @@ function run(cmd: string[], cwd?: string) {
 }
 
 const lines = (text: string) => text.split(/\r?\n/).filter(Boolean);
+
+/** What finds and closes the processes that hold a folder. */
+export interface LockTools {
+  /** The PIDs that hold the folder, or null without File Locksmith */
+  findLockers(dir: string): number[] | null;
+  /** The processes and this command's ancestry, or null when unsupported */
+  snapshot(): {
+    processes: Map<number, ProcessInfo>;
+    selfAncestry: Set<number>;
+  } | null;
+  /** Closes the process and its descendants; the error, or null */
+  killTree(pid: number): string | null;
+}
+
+/** File Locksmith of a per-user PowerToys install, then a per-machine one. */
+function locksmithPath() {
+  const candidates = [
+    process.env.LOCALAPPDATA
+      ? `${slashes(process.env.LOCALAPPDATA)}/PowerToys/FileLocksmithCLI.exe`
+      : null,
+    'C:/Program Files/PowerToys/FileLocksmithCLI.exe',
+  ];
+  return (
+    candidates.find(
+      (path): path is string => path !== null && existsSync(path),
+    ) ?? null
+  );
+}
+
+const windowsLockTools: LockTools = {
+  findLockers: (dir) => {
+    const exe = process.platform === 'win32' ? locksmithPath() : null;
+    if (exe === null) return null;
+    const found = run([exe, '--json', dir]);
+    return found.ok ? parseLocksmith(found.out) : null;
+  },
+  snapshot: () => {
+    if (process.platform !== 'win32') return null;
+    const listed = run([
+      'powershell',
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress',
+    ]);
+    const processes = listed.ok ? parseProcesses(listed.out) : null;
+    if (processes === null) return null;
+    return { processes, selfAncestry: ancestryOf(process.pid, processes) };
+  },
+  killTree: (pid) => {
+    // Bun.spawnSync passes the arguments straight to the process, with no
+    // shell: no MSYS path conversion turns /T, /F or /PID into paths.
+    const killed = run(['taskkill', '/T', '/F', '/PID', String(pid)]);
+    if (!killed.ok) return killed.err || killed.out || 'taskkill failed';
+    // Windows releases the folder once the process has exited.
+    for (let i = 0; i < 20; i++) {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        return null;
+      }
+      Bun.sleepSync(100);
+    }
+    return null;
+  },
+};
+
+/**
+ * The tools to use. FAKE_LOCKS is for the tests, which never close real
+ * processes: `unavailable` acts as a machine without File Locksmith, any
+ * other value names a JSON file with the lockers, the process snapshot in the
+ * shape PowerShell prints, our own ancestry and the PIDs whose closing
+ * fails; each PID it would close is appended to the file named by
+ * FAKE_KILL_LOG instead.
+ */
+function lockTools(): LockTools {
+  const fake = process.env.FAKE_LOCKS;
+  if (fake === undefined || fake === '') return windowsLockTools;
+  if (fake === 'unavailable')
+    return {
+      findLockers: () => null,
+      snapshot: () => null,
+      killTree: () => 'unavailable',
+    };
+  const data: unknown = JSON.parse(readFileSync(fake, 'utf8'));
+  const pids = (key: string) => {
+    const value = fieldOf(data, key);
+    return Array.isArray(value) ? value.filter(isPid) : [];
+  };
+  return {
+    findLockers: () => pids('lockers'),
+    snapshot: () => {
+      // The processes come in the shape PowerShell prints.
+      const processes = parseProcesses(
+        JSON.stringify(fieldOf(data, 'processes') ?? null),
+      );
+      return processes === null
+        ? null
+        : { processes, selfAncestry: new Set(pids('selfAncestry')) };
+    },
+    killTree: (pid) => {
+      appendFileSync(process.env.FAKE_KILL_LOG ?? '', `${pid}\n`);
+      return pids('killFails').includes(pid)
+        ? 'ERROR: fake taskkill failure'
+        : null;
+    },
+  };
+}
+
+/** The kill plan for the folder, or null when the tools are unavailable. */
+function killPlanFor(dir: string, tools: LockTools): KillPlan | null {
+  const lockers = tools.findLockers(dir);
+  if (lockers === null) return null;
+  if (lockers.length === 0) return { trees: [], refused: [] };
+  const snap = tools.snapshot();
+  if (snap === null) return null;
+  return planKills(lockers, snap.processes, snap.selfAncestry);
+}
+
+const described = (p: ProcessInfo) =>
+  `${p.pid} ${p.name}${p.commandLine ? `: ${p.commandLine}` : ''}`;
+const closeSteps = (plan: KillPlan) =>
+  plan.trees.flatMap((tree) =>
+    [tree.root, ...tree.inside].map((p) => `close ${described(p)}`),
+  );
+const refusedClose = (p: ProcessInfo) =>
+  `cannot close ${p.pid} ${p.name}: it runs this command or is one of its ancestors`;
 
 const isMerged = (ref: string) =>
   run(['git', 'merge-base', '--is-ancestor', ref, 'origin/main']).ok;
@@ -685,13 +1016,14 @@ function diskOf(dir: string, mainRoot: string): IgnoredFs {
 
 /**
  * The ignored entries of the worktree at `dir`: the ones at risk (the error
- * of git when it could not list them) and the links. When git cannot list
- * them, the links still come from a walk from the top of the worktree.
+ * of git when it could not list them), the links, and where the link scan
+ * did not finish. When git cannot list them, the links still come from a
+ * walk from the top of the worktree.
  */
 function ignoredOf(
   dir: string,
   mainRoot: string,
-): { ignored: string[] | string; links: string[] } {
+): { ignored: string[] | string; links: string[]; unscanned: string[] } {
   const listed = run(
     [
       'git',
@@ -705,16 +1037,19 @@ function ignoredOf(
     dir,
   );
   const disk = diskOf(dir, mainRoot);
-  if (!listed.ok)
+  if (!listed.ok) {
+    const { links, truncated } = findLinks(disk);
     return {
       ignored: listed.err || listed.out || 'git ls-files failed',
-      links: findLinks(disk),
+      links,
+      unscanned: truncated ? [dir] : [],
     };
-  const { atRisk, links } = classifyIgnored(
+  }
+  const { atRisk, links, unscanned } = classifyIgnored(
     listed.out.split('\0').filter(Boolean),
     disk,
   );
-  return { ignored: atRisk, links };
+  return { ignored: atRisk, links, unscanned };
 }
 
 const say = (text: string) => console.log(`[worktree-clean] ${text}`);
@@ -724,6 +1059,7 @@ function cleanWorktree(
   arg: string,
   apply: boolean,
   discardIgnored: boolean,
+  tools: LockTools,
 ): number {
   const worktrees = parseWorktrees(
     run(['git', 'worktree', 'list', '--porcelain']).out,
@@ -756,6 +1092,7 @@ function cleanWorktree(
     ignored: [] as string[] | string,
     discardIgnored,
     links: [] as string[],
+    unscanned: [] as string[],
   };
   const found = worktreeToRemove(base);
   const worktree = found?.worktree;
@@ -775,7 +1112,7 @@ function cleanWorktree(
       : { ok: true, out: '', err: '' };
     const ignored = present
       ? ignoredOf(dir, mainRoot)
-      : { ignored: [], links: [] };
+      : { ignored: [], links: [], unscanned: [] };
     links = ignored.links;
     plan = planWorktreeClean({
       ...base,
@@ -798,6 +1135,18 @@ function cleanWorktree(
   for (const warning of plan.warnings) say(`warning: ${warning}`);
   for (const step of plan.steps) say(`${apply ? 'run' : 'would run'}: ${step}`);
   if (!apply) {
+    // What --yes closes if the move fails: only when there is a move.
+    if (
+      worktree &&
+      present &&
+      !isStrictlyInside(worktree.path, trashDir(mainRoot))
+    ) {
+      const kills = killPlanFor(worktree.path, tools);
+      if (kills !== null) {
+        for (const step of closeSteps(kills)) say(`would run: ${step}`);
+        for (const p of kills.refused) say(`warning: ${refusedClose(p)}`);
+      }
+    }
     say('plan only: add --yes to run it');
     return 0;
   }
@@ -831,7 +1180,7 @@ function cleanWorktree(
   }
 
   if (present) {
-    const failed = removeWorktree(worktree, mainRoot, links);
+    const failed = removeWorktree(worktree, mainRoot, links, tools);
     if (failed !== null) {
       for (const line of failed) fail(line);
       return 1;
@@ -854,6 +1203,7 @@ function removeWorktree(
   worktree: Worktree,
   mainRoot: string,
   links: string[],
+  tools: LockTools,
 ): string[] | null {
   const trash = trashDir(mainRoot);
   const inTrash = isStrictlyInside(worktree.path, trash);
@@ -866,14 +1216,38 @@ function removeWorktree(
     if (pathTaken(dest)) return [`${notMoved}: ${dest} already exists`];
     // A process that holds a file or has its working folder in the worktree
     // makes the move fail, before anything is deleted.
-    let moved: { ok: boolean; err: string };
-    try {
-      mkdirSync(trash, { recursive: true });
-      moved = run(['git', 'worktree', 'move', worktree.path, dest]);
-    } catch (error) {
-      moved = { ok: false, err: String(error) };
+    const move = () => {
+      try {
+        mkdirSync(trash, { recursive: true });
+        return run(['git', 'worktree', 'move', worktree.path, dest]);
+      } catch (error) {
+        return { ok: false, err: String(error) };
+      }
+    };
+    let moved = move();
+    if (!moved.ok) {
+      // Every check has passed and nothing is deleted yet: close what holds
+      // the folder and try once more.
+      const kills = killPlanFor(worktree.path, tools);
+      let closed = 0;
+      for (const tree of kills?.trees ?? []) {
+        for (const step of closeSteps({ trees: [tree], refused: [] }))
+          say(`run: ${step}`);
+        const error = tools.killTree(tree.root.pid);
+        if (error === null) closed += 1;
+        else
+          say(
+            `warning: could not close ${tree.root.pid} ${tree.root.name}: ${error}`,
+          );
+      }
+      if (closed > 0) moved = move();
+      if (!moved.ok)
+        return [
+          `${notMoved}: ${moved.err}`,
+          ...(kills?.refused ?? []).map((p) => `failed: ${refusedClose(p)}`),
+          MOVE_HINT,
+        ];
     }
-    if (!moved.ok) return [`${notMoved}: ${moved.err}`, MOVE_HINT];
   }
   const moveBack = () => {
     if (inTrash) return null;
@@ -1022,6 +1396,11 @@ if (import.meta.main) {
     process.exit(2);
   }
   process.exit(
-    cleanWorktree(parsed.target, parsed.apply, parsed.discardIgnored),
+    cleanWorktree(
+      parsed.target,
+      parsed.apply,
+      parsed.discardIgnored,
+      lockTools(),
+    ),
   );
 }

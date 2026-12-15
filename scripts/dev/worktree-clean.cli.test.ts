@@ -26,7 +26,9 @@ import { trashDestination } from './worktree-clean';
 // saves during the checks. Tests that put `gitbin` first on PATH get a stub
 // `git` that runs the real one, except `git worktree list` fails while the
 // file named by FAKE_GIT_LIST_FAILS_AFTER exists, `git worktree move` fails
-// when FAKE_GIT_MOVE_FAILS is set, a move out of `.trash` fails when
+// when FAKE_GIT_MOVE_FAILS is set, a move into `.trash` fails once when
+// FAKE_GIT_MOVE_FAILS_ONCE names a file that does not exist yet (it creates
+// it), a move out of `.trash` fails when
 // FAKE_GIT_MOVE_BACK_FAILS is set, `git ls-files` fails when
 // FAKE_GIT_LSFILES_FAILS is set, a `git worktree move` into `.trash` that
 // succeeds then replaces the link named by FAKE_GIT_REPLACE_LINK (relative to
@@ -39,7 +41,12 @@ import { trashDestination } from './worktree-clean';
 // folder and its pid goes to the file named by FAKE_LOCK_PID; elsewhere a
 // subfolder loses its write permission. The test unlocks it afterwards.
 // origin/main has a .gitignore with the patterns of IGNORE. Nothing outside
-// the temp folder is touched.
+// the temp folder is touched. FAKE_LOCKS is `unavailable` for every test, so
+// the command never runs File Locksmith, PowerShell or taskkill: a test that
+// closes processes points FAKE_LOCKS to a JSON file with the lockers, the
+// process snapshot in the shape PowerShell prints, our own ancestry and the
+// PIDs whose closing fails, and the command appends each PID it would close
+// to the file named by FAKE_KILL_LOG.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 const LEFTOVER =
@@ -310,6 +317,13 @@ beforeAll(() => {
       "  console.error('fatal: unable to list the ignored files');",
       '  process.exit(128);',
       '}',
+      'const once = process.env.FAKE_GIT_MOVE_FAILS_ONCE;',
+      "if (once && !existsSync(once) && worktree('move') && (args.at(-1) ?? '').replace(/\\\\/g, '/').includes('/.trash/')) {",
+      "  writeFileSync(once, 'failed');",
+      '  const [src, dst] = args.slice(-2);',
+      "  console.error(`fatal: failed to move '${src}' to '${dst}': Permission denied`);",
+      '  process.exit(128);',
+      '}',
       "if (process.env.FAKE_GIT_MOVE_FAILS && worktree('move')) {",
       '  const [src, dst] = args.slice(-2);',
       "  console.error(`fatal: failed to move '${src}' to '${dst}': Permission denied`);",
@@ -369,6 +383,7 @@ beforeAll(() => {
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: gitConfig,
     FAKE_REAL_GIT: Bun.which('git') ?? 'git',
+    FAKE_LOCKS: 'unavailable',
   };
   sh(['git', 'init', '-q', '--bare', '-b', 'main', 'origin.git'], root);
   sh(['git', 'clone', '-q', 'origin.git', 'repo'], root);
@@ -1763,4 +1778,306 @@ describe('worktree:clean', () => {
       TIMEOUT_MS,
     );
   });
+});
+
+/** What the command would have closed, from FAKE_KILL_LOG. */
+const killed = (log: string) =>
+  existsSync(log) ? readFileSync(log, 'utf8') : null;
+
+const moveFailed = (wt: string, name: string) => [
+  `[worktree-clean] failed: could not move ${wt} to ${trashed(name)}, so the worktree was not touched: fatal: failed to move '${wt}' to '${trashed(name)}': Permission denied`,
+];
+
+describe('worktree:clean closes what holds the folder', () => {
+  // Gentle Shell (50) hosts a closed session, whose agent (100) and CodeGraph
+  // server (101) still hold the folder, and the session that runs this
+  // command (800, 900). In the shape PowerShell prints.
+  const PROCESSES = [
+    {
+      ProcessId: 1,
+      ParentProcessId: 0,
+      Name: 'explorer.exe',
+      CommandLine: 'explorer.exe',
+    },
+    {
+      ProcessId: 50,
+      ParentProcessId: 1,
+      Name: 'gentle-shell.exe',
+      CommandLine: 'gentle-shell.exe',
+    },
+    {
+      ProcessId: 100,
+      ParentProcessId: 50,
+      Name: 'agent.exe',
+      CommandLine: 'agent --session closed',
+    },
+    {
+      ProcessId: 101,
+      ParentProcessId: 100,
+      Name: 'codegraph.exe',
+      CommandLine: 'codegraph serve --mcp --path .',
+    },
+    {
+      ProcessId: 800,
+      ParentProcessId: 50,
+      Name: 'agent.exe',
+      CommandLine: 'agent --session open',
+    },
+    {
+      ProcessId: 900,
+      ParentProcessId: 800,
+      Name: 'bun.exe',
+      CommandLine: 'bun worktree-clean.ts',
+    },
+  ];
+  const SELF = [900, 800, 50, 1];
+  const CLOSE_AGENT = 'close 100 agent.exe: agent --session closed';
+  const CLOSE_CODEGRAPH =
+    'close 101 codegraph.exe: codegraph serve --mcp --path .';
+  const OWN =
+    'cannot close 900 bun.exe: it runs this command or is one of its ancestors';
+
+  /** FAKE_LOCKS and FAKE_KILL_LOG for these lockers, in fresh files. */
+  function fakeLocks(
+    name: string,
+    lockers: number[],
+    killFails: number[] = [],
+  ) {
+    const locks = join(root, `${name}-locks.json`);
+    writeFileSync(
+      locks,
+      JSON.stringify({
+        lockers,
+        processes: PROCESSES,
+        selfAncestry: SELF,
+        killFails,
+      }),
+    );
+    const log = join(root, `${name}-kills.log`);
+    return { env: { FAKE_LOCKS: locks, FAKE_KILL_LOG: log }, log };
+  }
+
+  test(
+    'the plan lists the trees it would close if the move fails, and closes nothing',
+    () => {
+      const wt = worktree('lock-plan', true);
+      const { env: locks, log } = fakeLocks('lock-plan', [101, 100]);
+      expect(clean(['lock-plan'], locks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-plan', false),
+          `[worktree-clean] would run: ${CLOSE_AGENT}`,
+          `[worktree-clean] would run: ${CLOSE_CODEGRAPH}`,
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-plan', ['lock-plan.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    '--yes closes the highest locking ancestor when the move fails, then removes the worktree',
+    () => {
+      const wt = worktree('lock-kill', true);
+      const { env: locks, log } = fakeLocks('lock-kill', [101, 100]);
+      const marker = join(root, 'lock-kill-moved');
+      expect(
+        clean(
+          ['lock-kill', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-kill'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(killed(log)).toBe('100\n');
+      expectRemoved(wt, 'lock-kill');
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'without File Locksmith the failed move is reported as before',
+    () => {
+      const wt = worktree('lock-notools', true);
+      const marker = join(root, 'lock-notools-moved');
+      expect(
+        clean(
+          ['lock-notools', '--yes'],
+          withStubGit({ FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [...removed(wt, 'lock-notools'), ''].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-notools'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(clean(['lock-notools'])).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-notools', false),
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expectUntouched(wt, 'feat/lock-notools', ['lock-notools.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a folder still locked after closing fails as before',
+    () => {
+      const wt = worktree('lock-still', true);
+      const { env: locks, log } = fakeLocks('lock-still', [101, 100]);
+      expect(
+        clean(
+          ['lock-still', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS: '1' }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...removed(wt, 'lock-still'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          '',
+        ].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-still'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBe('100\n');
+      expectUntouched(wt, 'feat/lock-still', ['lock-still.md']);
+      expect(trashEntries()).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'never closes the process that runs the command or its ancestors',
+    () => {
+      const wt = worktree('lock-own', true);
+      const { env: locks, log } = fakeLocks('lock-own', [900]);
+      expect(clean(['lock-own'], locks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-own', false),
+          `[worktree-clean] warning: ${OWN}`,
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      const marker = join(root, 'lock-own-moved');
+      expect(
+        clean(
+          ['lock-own', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [...removed(wt, 'lock-own'), ''].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-own'),
+          `[worktree-clean] failed: ${OWN}`,
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-own', ['lock-own.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a tree that taskkill cannot close is not retried',
+    () => {
+      const wt = worktree('lock-killfail', true);
+      const { env: locks, log } = fakeLocks('lock-killfail', [100], [100]);
+      const marker = join(root, 'lock-killfail-moved');
+      expect(
+        clean(
+          ['lock-killfail', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...removed(wt, 'lock-killfail'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          '[worktree-clean] warning: could not close 100 agent.exe: ERROR: fake taskkill failure',
+          '',
+        ].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-killfail'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBe('100\n');
+      expectUntouched(wt, 'feat/lock-killfail', ['lock-killfail.md']);
+    },
+    TIMEOUT_MS,
+  );
+});
+
+describe('worktree:clean refuses when the link scan cannot finish', () => {
+  test(
+    'an ignored folder past the walk budget, even with --discard-ignored',
+    () => {
+      const wt = worktree('many', true);
+      const cache = join(wt, 'unknown-cache');
+      mkdirSync(cache, { recursive: true });
+      for (let i = 0; i <= 2000; i++)
+        writeFileSync(join(cache, `${i}.txt`), '');
+      const note = (list: string) =>
+        `could not check every link in ${wt} within 2000 entries: a link git follows during the removal can delete files outside the worktree; delete the ignored folders by hand (${list}) and run the command again`;
+      expect(clean(['many', '--yes', '--discard-ignored'])).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: `[worktree-clean] refused: ${note('unknown-cache/')}\n`,
+      });
+      expect(clean(['many', '--yes'])).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: [
+          `[worktree-clean] refused: ${RISK(wt, 'unknown-cache/')}`,
+          `[worktree-clean] refused: ${note('unknown-cache/')}`,
+          '',
+        ].join('\n'),
+      });
+      expect(
+        clean(
+          ['many', '--yes', '--discard-ignored'],
+          withStubGit({ FAKE_GIT_LSFILES_FAILS: '1' }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: `[worktree-clean] refused: ${note(wt)}\n`,
+      });
+      expectUntouched(wt, 'feat/many', ['many.md']);
+      expect(readdirSync(cache)).toHaveLength(2001);
+    },
+    TIMEOUT_MS,
+  );
 });

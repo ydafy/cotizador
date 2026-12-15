@@ -45,3 +45,12 @@ Fix issues #41 and #40 on `bun run worktree:clean`. Instead of the leftover mark
   - the trash basename capped at 64 characters.
 
   Worker results: 102 focused tests, `bun test scripts` 386 pass, `bun run check` exit 0.
+
+- L11 (2026-12-16): Native review of 95b776a approved, lineage review-20bc80113bc37500. Its four advisories describe one gap: a link scan that runs out of budget let `--discard-ignored` go on silently. Fixed with T4: an incomplete scan now refuses even with the flag. T4 implemented by the worker:
+  - `planKills` climbs only through lockers;
+  - File Locksmith `--json` parsing, from its observed shape `{"processes":[{"pid","name","user","files"}]}`;
+  - the PowerShell process list, and `taskkill` through an args array;
+  - a plan listing; one retry of the move;
+  - fakes through `FAKE_LOCKS` and `FAKE_KILL_LOG`.
+
+  Worker results: 130 focused tests, `bun test scripts` 414 pass, `bun run check` exit 0. main moved to 5f89ac2 (PR #85, controls-guard required). This branch touches no control path, so it needs no `maintainer-approved` label.
