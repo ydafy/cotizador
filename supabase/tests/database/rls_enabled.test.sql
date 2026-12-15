@@ -106,6 +106,7 @@ select is(
 create extension if not exists postgres_fdw with schema extensions;
 create server guard_probe_server foreign data wrapper postgres_fdw;
 create foreign table public.guard_probe_foreign_open (id int) server guard_probe_server;
+grant select on public.guard_probe_foreign_open to anon;
 create foreign table public.guard_probe_foreign_closed (id int) server guard_probe_server;
 revoke all on public.guard_probe_foreign_closed from public, anon, authenticated;
 

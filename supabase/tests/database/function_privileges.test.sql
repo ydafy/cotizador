@@ -1,6 +1,6 @@
 -- Proves the defaults in supabase/schemas/00_defaults.sql: a function that
--- `postgres` creates in public is not executable by PUBLIC or `anon` until it is
--- granted, and `authenticated` and `service_role` keep their execute default.
+-- `postgres` creates in public is not executable by PUBLIC, `anon`, `authenticated`
+-- or `service_role` until a migration grants it, as on the remote projects.
 begin;
 select plan(4);
 
@@ -31,13 +31,13 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.privileges_probe()', 'execute'),
-  'authenticated keeps execute on a new function in public'
+  not has_function_privilege('authenticated', 'public.privileges_probe()', 'execute'),
+  'authenticated cannot execute a new function in public'
 );
 
 select ok(
-  has_function_privilege('service_role', 'public.privileges_probe()', 'execute'),
-  'service_role keeps execute on a new function in public'
+  not has_function_privilege('service_role', 'public.privileges_probe()', 'execute'),
+  'service_role cannot execute a new function in public'
 );
 
 select * from finish();

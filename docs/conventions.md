@@ -31,6 +31,8 @@ Money is integer cents, percentages are basis points, and physical quantities ar
 
 ## Database access
 
+A table, view, sequence, or function that a migration creates in `public` grants nothing to `anon`, `authenticated`, or `service_role` until the migration grants it. `supabase/schemas/00_defaults.sql` revokes the Supabase defaults, and `api.auto_expose_new_tables = false` in `supabase/config.jsonc` does the same on the local stack, as on the remote projects. Every migration that creates a table enables RLS and grants each of the three roles exactly the privileges it needs, next to the table's policies. Write `enable row level security` in the schema file even though the remote projects enable RLS on new tables on their own: the local stack does not. `supabase/tests/database/relation_privileges.test.sql` and `function_privileges.test.sql` fail when a new object grants a role anything by default.
+
 Views in `public` use `security_invoker = true`, so the RLS of the tables beneath them applies. SECURITY DEFINER functions are the exception: each one is listed in the allowlist of `supabase/tests/database/security_definer_functions.test.sql` with its `company_id` check and the pgTAP test that proves it.
 
 Extensions are created `with schema extensions`, never in `public`. An extension's functions belong to its own owner, so the execute defaults in `supabase/schemas/00_defaults.sql` do not cover them and `anon` could call them through the Data API. `supabase/tests/database/extensions_schema.test.sql` fails on an extension in a schema the Data API exposes.

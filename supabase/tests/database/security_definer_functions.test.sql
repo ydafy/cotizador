@@ -3,8 +3,8 @@
 -- such a function when:
 -- - `anon` or PUBLIC can execute it and the anon allowlist does not name it;
 -- - `authenticated` can execute it and neither allowlist names it. The defaults in
---   supabase/schemas/00_defaults.sql keep execute for `authenticated`, so every new
---   SECURITY DEFINER function lands here until it is allowlisted or revoked.
+--   supabase/schemas/00_defaults.sql grant no role execute, so a function lands here
+--   once a migration grants it and before it is allowlisted.
 begin;
 select plan(5);
 
@@ -89,13 +89,13 @@ select is(
   'the guard reports a SECURITY DEFINER function executable by anon'
 );
 
--- `authenticated` can execute it through the default privileges; no grant needed.
 create function public.guard_probe_definer_for_authenticated()
 returns int
 language sql
 security definer
 set search_path = ''
 as $$ select 1 $$;
+grant execute on function public.guard_probe_definer_for_authenticated() to authenticated;
 
 select is(
   array(select * from pg_temp.definer_functions_outside_allowlists()),

@@ -17,6 +17,11 @@
     "schemas": ["public", "graphql_public"],
     "extra_search_path": ["public", "extensions"],
     "max_rows": 1000,
+    // A new table, view, sequence or function in public is not reachable by `anon`,
+    // `authenticated` or `service_role` until a migration grants it, as on the remote
+    // projects ("Default privileges for new entities" off). supabase/schemas/00_defaults.sql
+    // revokes the same defaults, so the migrations apply it to every project too.
+    "auto_expose_new_tables": false,
   },
 
   "db": {
