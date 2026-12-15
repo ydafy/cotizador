@@ -124,7 +124,7 @@ Open Findings, Ideas, Bugs, and agent mistakes with `bun run issue:new`, never w
 
 4. Run the same command without `--dry-run`. It prints the new issue's URL.
 
-The command adds the form's title prefix (`[Finding] `) and labels, and writes one `### <label>` heading per field, in form order. Before it calls `gh`, it refuses a missing required answer, a field the form does not have, a dropdown answer that is not exactly one option (it lists the valid options), and a free-text line that starts with `###` and a space, which would read as another section. A field the form renders as a code block, such as a Finding's Evidence, keeps such lines. If `gh` fails, check the issue list before you run the command again, so you do not open the issue twice.
+The command adds the form's title prefix (`[Finding] `) and labels, and writes one `### <label>` heading per field, in form order. Before it calls `gh`, it refuses a missing required answer, a field the form does not have, a dropdown answer that is not exactly one option (it lists the valid options), a free-text line that starts with `###` and a space, which would read as another section, and a free-text answer that opens a code fence without closing it, which would hide the next sections. A field the form renders as a code block, such as a Finding's Evidence, keeps such lines. If `gh` fails, check the issue list before you run the command again, so you do not open the issue twice.
 
 If the body of a Finding, Idea, or Bug later loses its `### Priority` or `### Area` answer, such as after an edit by hand, the labeler leaves that label unchanged. It comments once on the issue with the valid options. Fix the body, and the labeler runs again on the edit.
 
