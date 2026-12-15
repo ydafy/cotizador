@@ -18,8 +18,9 @@
 //   review. A review that started before the base branch changed
 //   (retargeted or force-pushed) does not count.
 // - The workflow and this script as the pull request has them. A pull request
-//   that edits them can pass itself; they are delicate under ADR 0009, so the
-//   pr-reviewer verdict and the maintainer read that diff before merging.
+//   that edits them can pass itself, so the gate catches honest mistakes, not
+//   a hostile change: they are delicate under ADR 0009, and the pr-reviewer
+//   verdict and the maintainer read that diff before merging.
 //
 // Past ROUND_CAP completed reviews of the pull request, the gate prints the
 // round so the cap in docs/reviews.md is visible; it never blocks on it.
@@ -33,13 +34,16 @@ import { parseArgs } from 'node:util';
 
 // Globs as Bun.Glob reads them. A path with an `/auth/` folder is critical too.
 // Auth and roles: the `/auth/` folder rule in isCriticalPath.
-// CI, scripts, docs and agent rules fail loudly and are cheap to fix, so CI,
+// Other scripts, docs and agent rules fail loudly and are cheap to fix, so CI,
 // tests and `review:local` cover them (docs/reviews.md).
 export const CRITICAL_PATHS = [
   // Database: migrations, RLS and grants.
   'supabase/**',
   // Pricing: quote math and margin floors.
   'packages/pricing/**',
+  // Workflows: secrets, token permissions and pinned actions. A mistake there
+  // keeps CI green.
+  '.github/workflows/**',
 ];
 
 const ROUND_CAP = 2;

@@ -71,6 +71,7 @@ describe('isCriticalPath', () => {
     'packages/pricing/src/price.ts',
     'apps/admin/src/features/auth/login.tsx',
     'apps/mobile/src/shared/auth/session.ts',
+    '.github/workflows/ci.yml',
   ])('%s is critical', (path) => {
     expect(isCriticalPath(path)).toBe(true);
   });
@@ -83,7 +84,7 @@ describe('isCriticalPath', () => {
     'packages/db-types/src/database.types.ts',
     'bun.lock',
     'design/brand-palette/01.html',
-    '.github/workflows/ci.yml',
+    '.github/ISSUE_TEMPLATE/finding.yml',
     'scripts/ci/check-commit-msg.ts',
     '.coderabbit.yaml',
     'AGENTS.md',

@@ -21,11 +21,12 @@ Each `@coderabbitai review` costs one review. A new commit that changes reviewed
 
 - Open the pull request after `review:local` is clean. Pushes to a branch with no pull request cost nothing.
 - Push the fixes of one round together, then request one review.
+- Do not push, rebase, or click "Update branch" while a review runs: CodeRabbit discards it and still counts it.
 - When several sessions wait for a review, request them one at a time and agree on the order.
 
 When a critical pull request cannot wait for a slot, the maintainer can authorize a usage-based "On demand" review. It costs 0.25 USD per reviewed file. The maintainer authorizes it one review at a time; agents never enable it.
 
-A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL and migrations, RLS and grants, pricing, and `auth` folders. A mistake there is silent or hard to undo. CI and scripts fail loudly and are cheap to fix, so CI, tests and the CLI cover them. CI, hooks and agent rules are still delicate under [ADR 0009](adr/0009-merge-delicate-pull-requests-after-an-independent-verdict.md) and get the `pr-reviewer` verdict. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
+A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL and migrations, RLS and grants, pricing, `auth` folders, and the workflows in `.github/workflows/`, which hold secrets and token permissions. A mistake there is silent or hard to undo. Other scripts fail loudly and are cheap to fix, so CI, tests and the CLI cover them. CI, hooks and agent rules are still delicate under [ADR 0009](adr/0009-merge-delicate-pull-requests-after-an-independent-verdict.md) and get the `pr-reviewer` verdict. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
 
 ## The flow for a critical pull request
 
