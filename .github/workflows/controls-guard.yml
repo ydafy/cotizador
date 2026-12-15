@@ -75,7 +75,6 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
           BASE_CHANGE: ${{ toJSON(github.event.changes.base) }}
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           LABEL: maintainer-approved
         run: |
           set -euo pipefail
@@ -92,10 +91,11 @@ jobs:
               exit 0
               ;;
           esac
-          # A pull request without the label needs no call. A fork or Dependabot
-          # pull request gets a read-only token, so a DELETE would fail with 403.
-          # LABELS is a JSON array of names, so the quoted name matches exactly.
-          if [[ "$LABELS" != *"\"$LABEL\""* ]]; then
+          # A pull request without the label needs no DELETE: a fork or Dependabot
+          # pull request gets a read-only token, so it would fail with 403. Read
+          # the live labels, not the event's: a re-run reuses the old payload.
+          labels="$(gh api --paginate "repos/$GH_REPO/issues/$PR_NUMBER/labels" --jq '.[].name')"
+          if ! grep -qxF "$LABEL" <<< "$labels"; then
             echo "no $LABEL label to remove"
             exit 0
           fi
