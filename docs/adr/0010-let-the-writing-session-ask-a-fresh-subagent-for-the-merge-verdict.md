@@ -16,7 +16,8 @@ The verdict needs a reviewer that does not share the reasoning of the writing se
 - A delicate pull request merges only after the `pr-reviewer` subagent (`.pi/agents/pr-reviewer.md`) returns "merge" for its current head commit.
 - The session that wrote the code may launch `pr-reviewer` itself. The request holds only the pull request number, with no summary, opinion, or justification. Another session may still launch it.
 - `pr-reviewer` stays read-only and reads the diff and the files from GitHub.
-- The writing session posts the verdict package unchanged as a comment on the pull request before it acts on it.
+- The writing session posts every verdict package it receives unchanged as a comment on the pull request, before it acts on it.
+- The writing session launches `pr-reviewer` again only for a new head commit.
 - The writing session follows the verdict. "merge" lets it merge. "merge after changes" means it lands the changes and launches `pr-reviewer` again with a new request. "do not merge" goes to the maintainer.
 - A second "merge after changes" on the same pull request goes to the maintainer too.
 - `pr-reviewer` runs the third-party skill `pr-review-discipline` unmodified. Project rules live in the subagent and in `AGENTS.md`, never in an edited copy of the skill.
@@ -33,6 +34,6 @@ The verdict needs a reviewer that does not share the reasoning of the writing se
 
 - Merging a delicate pull request still takes one more model run and a few minutes, and the maintainer no longer opens a session for it.
 - Each verdict package stays on its pull request, so the maintainer can check after the merge which verdict allowed it. Findings outside the pull request become issues.
-- The writing session chooses when to ask and reads the verdict itself. The rule depends on it following the verdict, and the posted comment shows when it did not.
+- The writing session chooses when to ask and reads the verdict itself. The rule depends on it following the verdict, and the posted comments show when it did not.
 - `skills-lock.json` pins the skill. Updating it follows the dependency review like any other third-party code.
 - `AGENTS.md`, `.pi/agents/pr-reviewer.md`, and `docs/reviews.md` point here and must stay in sync with this record.

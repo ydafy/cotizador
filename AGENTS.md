@@ -85,7 +85,7 @@ Run from the repository root. `package.json` is the source of truth for scripts.
 
 ## Git
 
-- A delicate pull request, as [ADR 0010](docs/adr/0010-let-the-writing-session-ask-a-fresh-subagent-for-the-merge-verdict.md) defines it, merges only after the `pr-reviewer` subagent returns "merge". The writing session may launch it with only the pull request number, posts the verdict on the pull request, and follows it. "do not merge" or a second "merge after changes" goes to the maintainer.
+- A delicate pull request, as [ADR 0010](docs/adr/0010-let-the-writing-session-ask-a-fresh-subagent-for-the-merge-verdict.md) defines it, merges only after the `pr-reviewer` subagent returns "merge". The writing session may launch it with only the pull request number, posts every verdict on the pull request, and follows it. It launches it again only for a new head commit. "do not merge" or a second "merge after changes" goes to the maintainer.
 - Use Conventional Commits. The commit-msg hook rejects other headers.
 - Target about 400 changed lines per commit, generated files included. Plan the split when you plan the task, one commit per layer (SQL, shared code, UI).
 - Generated files, such as the Supabase types, go in the same commit as the migration that produced them.
