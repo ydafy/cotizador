@@ -7,7 +7,7 @@ CodeRabbit reviews every pull request. Its hourly review limit is shared with th
 Open a pull request with the label `skip-coderabbit` when it changes no code, no rule, and no decision, and only records work already done: ticked checklist items, account names, slugs, or dates, such as PR #52. Add the label when you open it, because CodeRabbit decides when the pull request opens:
 
 ```bash
-gh pr create --label skip-coderabbit ...
+gh pr create --label skip-coderabbit
 ```
 
 When in doubt, leave the label off. The label never lets a critical pull request through: CodeRabbit skips it, so `coderabbit-gate` stays red until you remove the label and comment `@coderabbitai review`.
