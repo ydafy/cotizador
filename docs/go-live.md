@@ -7,7 +7,7 @@ What production needs before the pilot company uses the app. Whenever a change a
 The maintainer creates these accounts. Agents never create or change them.
 
 - [ ] Supabase organization with the staging and production projects.
-- [ ] Sentry projects for `apps/mobile` and `apps/admin`, with the alert rule "new issue, send an email".
+- [x] Sentry projects for `apps/mobile` and `apps/admin`, with the alert rule "new issue, send an email". Organization `unu-zl`, alerts `Page: new or regressed issue` and `Page: high volume` (more than 100 events in an issue within an hour), both on all projects and environments, emailing the maintainer.
 - [ ] Expo account and EAS project for `apps/mobile`.
 - [ ] Apple Developer Program account.
 - [ ] Google Play Console account.
@@ -35,7 +35,8 @@ Supabase:
 
 Sentry:
 
-- [ ] Projects for the mobile app (React Native) and the admin (React), with their DSNs.
+- [x] Projects for the mobile app (React Native) and the admin (React), with their DSNs: `cotizador-mobile` and `cotizador-admin` in the organization `unu-zl`. These slugs are the values of `SENTRY_PROJECT` and `SENTRY_ORG`.
+- [x] Organization settings, Security & Privacy: Require Data Scrubber, Require Using Default Scrubbers, and Prevent Storing of IP Addresses on.
 - [ ] An organization auth token for source map uploads, stored as `SENTRY_AUTH_TOKEN` in EAS (sensitive) and Vercel, next to `SENTRY_ORG` and `SENTRY_PROJECT`.
 
 Expo and EAS:
