@@ -324,6 +324,62 @@ describe('planWorktreeClean', () => {
     ).toEqual([`${DEST} is a registered worktree: remove it first`]);
   });
 
+  test('a gone, unregistered target whose worktree is registered in the trash continues that removal', () => {
+    const plan = planWorktreeClean(
+      input({
+        worktrees: [
+          input().worktrees[0]!,
+          { path: DEST, head: 'bbb', branch: 'feat/x' },
+        ],
+        present: false,
+        trashedPresent: true,
+        status: [' M a.ts'],
+      }),
+    );
+    expect(plan).toEqual({
+      blockers: [`uncommitted changes in ${DEST}: a.ts`],
+      warnings: [
+        `${TARGET} is gone: continuing a removal that stopped after moving it to ${DEST}`,
+      ],
+      steps: [
+        `git worktree remove ${DEST}`,
+        'git worktree prune',
+        'git branch -D feat/x (merged into origin/main)',
+      ],
+    });
+    expect(
+      planWorktreeClean(
+        input({
+          worktrees: [
+            input().worktrees[0]!,
+            { path: DEST, head: 'bbb', branch: 'feat/x' },
+          ],
+          present: false,
+          trashedPresent: false,
+        }),
+      ).steps,
+    ).toEqual([
+      'git worktree prune',
+      'git branch -D feat/x (merged into origin/main)',
+    ]);
+  });
+
+  test('a present, unregistered target is refused even when its name is registered in the trash', () => {
+    expect(
+      planWorktreeClean(
+        input({
+          worktrees: [
+            input().worktrees[0]!,
+            { path: DEST, head: 'bbb', branch: 'feat/x' },
+          ],
+          trashedPresent: true,
+        }),
+      ).blockers,
+    ).toEqual([
+      `${TARGET} is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune`,
+    ]);
+  });
+
   test('a registered worktree inside the trash is removed where it is', () => {
     expect(
       planWorktreeClean(

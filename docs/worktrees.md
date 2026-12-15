@@ -53,6 +53,8 @@ It runs `git worktree remove` without `--force`, so git checks again for uncommi
 
 A process can still lock a file after the move. Then `git worktree remove` can drop the registration and leave part of the folder behind. When git already dropped the registration, the command deletes the rest itself. If the folder is still locked, the command deletes the branch when it is merged into `origin/main`, reports the failure, and leaves the folder in `.trash`. Close what holds it and run the same command again. Every run deletes the folders left in `.trash`, even when you name a worktree that is already gone.
 
+A run can also stop after the move and before `git worktree remove`, for example when you close its terminal. The worktree then stays registered at `cotizador-worktrees/.trash/<name>`. Run the same command with the same name: it warns that it continues a removal that stopped after the move, and removes the worktree where it is.
+
 To see what holds it, run PowerToys File Locksmith from a terminal. A per-user install keeps it under `%LOCALAPPDATA%/PowerToys`, a per-machine install under `C:/Program Files/PowerToys`; check which one exists:
 
 ```sh
@@ -61,7 +63,7 @@ To see what holds it, run PowerToys File Locksmith from a terminal. A per-user i
 
 It lists each process with its PID. Closing an agent session's tab does not always stop it: its agent process and its CodeGraph server (`codegraph serve --mcp --path .`) can keep running with the worktree as their working folder, and an empty folder stays locked while they do. Stop that process tree only after checking it belongs to a session you closed. In PowerShell or cmd run `taskkill /T /F /PID <pid of the session's root process>`; in Git Bash prefix it with `MSYS_NO_PATHCONV=1`, or Git Bash turns `/T`, `/F` and `/PID` into paths.
 
-Every folder in `.trash` that is not a registered worktree counts as a leftover, because only a worktree that git already checked for uncommitted work gets there. For each leftover, the command warns, deletes it, and runs `git worktree prune`. It refuses a leftover that contains a registered worktree.
+Every folder in `.trash` that is not a registered worktree counts as a leftover, because only a worktree that git already checked for uncommitted work gets there. For each leftover, the command warns, deletes it, and runs `git worktree prune`. It refuses a leftover that contains a registered worktree. Just before it deletes a leftover, it lists the worktrees again and keeps the leftover if it is now a registered worktree or contains one. If a leftover stays locked, the command warns and goes on with the worktree you named, so a locked leftover never blocks the removal of another worktree.
 
 A folder at its own path under `cotizador-worktrees/` can also lose its registration: the main checkout was cloned again, someone deleted `.git/worktrees` by hand, or `git worktree prune` ran while the folder was moved. Then its uncommitted files may be the only copy, so the command refuses the folder. Check its files, copy what you need, then delete the folder by hand and run `git worktree prune`.
 

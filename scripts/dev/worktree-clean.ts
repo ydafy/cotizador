@@ -12,9 +12,18 @@
 // `git worktree move` to <main checkout>-worktrees/.trash/<folder name>, so a
 // folder a process holds is refused before anything is deleted, then runs
 // `git worktree remove` there. A folder in .trash/ that git dropped but could
-// not delete is a leftover: every run deletes it, with a warning. Every other
+// not delete is a leftover: every run deletes it, with a warning, and only
+// warns when it cannot. A worktree still registered in .trash/ under the
+// target's folder name is removed there when the target is gone. Every other
 // folder without a registration is refused.
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
 import { resolve } from 'node:path';
 
 export const USAGE = 'usage: bun run worktree:clean <name> [--yes]';
@@ -27,7 +36,8 @@ into origin/main (checked after git fetch). It moves the worktree to
 <main checkout>-worktrees/.trash/ before removing it, so a folder that a
 terminal, editor or agent session holds is refused before anything is deleted.
 Folders left in .trash/ by a removal that stopped halfway are deleted on the
-next run. Without --yes it prints the plan. Run it from the main checkout.
+next run, and a worktree left registered there is removed when you name it
+again. Without --yes it prints the plan. Run it from the main checkout.
 See docs/worktrees.md.
 `;
 
@@ -50,6 +60,12 @@ export interface CleanInput {
   leftovers: string[];
   /** The folder exists on disk */
   present: boolean;
+  /**
+   * The folder at the target's place in the trash exists on disk. Read only
+   * when the target is gone and unregistered and a worktree is registered
+   * there: a removal that stopped after the move.
+   */
+  trashedPresent?: boolean;
   /** `git status --porcelain` lines, or null when git could not read them */
   status: string[] | null;
   headMerged: boolean;
@@ -128,6 +144,39 @@ export const trashDir = (mainRoot: string) =>
 const trashDestination = (mainRoot: string, path: string) =>
   `${trashDir(mainRoot)}/${slashes(path).split('/').at(-1)}`;
 
+export interface WorktreeToRemove {
+  worktree: Worktree;
+  /** Its folder exists on disk */
+  present: boolean;
+  /** It continues a removal that stopped after moving it to the trash */
+  resumed: boolean;
+}
+
+/**
+ * The registered worktree that a run removes: the target's, or, when the
+ * target is gone and unregistered, the worktree registered at the target's
+ * place in the trash. A run that stopped between the move and the removal
+ * leaves it there.
+ */
+export function worktreeToRemove(
+  input: Pick<
+    CleanInput,
+    'target' | 'mainRoot' | 'worktrees' | 'present' | 'trashedPresent'
+  >,
+): WorktreeToRemove | null {
+  const own = input.worktrees.find((wt) => samePath(wt.path, input.target));
+  if (own) return { worktree: own, present: input.present, resumed: false };
+  if (input.present) return null;
+  const dest = trashDestination(input.mainRoot, input.target);
+  const trashed = input.worktrees.find((wt) => samePath(wt.path, dest));
+  if (!trashed) return null;
+  return {
+    worktree: trashed,
+    present: input.trashedPresent ?? false,
+    resumed: true,
+  };
+}
+
 const refused = (blocker: string): CleanPlan => ({
   blockers: [blocker],
   warnings: [],
@@ -161,7 +210,8 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
     (entry) => `delete the leftover folder ${entry}`,
   );
 
-  const worktree = input.worktrees.find((wt) => samePath(wt.path, target));
+  const found = worktreeToRemove(input);
+  const worktree = found?.worktree;
   if (
     !worktree &&
     (leftovers.some((entry) => samePath(entry, target)) ||
@@ -176,24 +226,30 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
     return refused(
       `${target} is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune`,
     );
-  if (!worktree)
+  if (!found || !worktree)
     return refused(`${target} is not a worktree of this repository`);
 
+  const { present, resumed } = found;
   const blockers: string[] = [];
   const warnings = [...leftoverWarnings];
+  if (resumed)
+    warnings.push(
+      `${target} is gone: continuing a removal that stopped after moving it to ${worktree.path}`,
+    );
+  const shown = resumed ? worktree.path : target;
   const inTrash = isStrictlyInside(worktree.path, trashDir(mainRoot));
   const dest = trashDestination(mainRoot, worktree.path);
   if (
-    input.present &&
+    present &&
     !inTrash &&
     input.worktrees.some((wt) => samePath(wt.path, dest))
   )
     blockers.push(`${dest} is a registered worktree: remove it first`);
   if (input.status === null)
-    blockers.push(`could not read the git status of ${target}`);
+    blockers.push(`could not read the git status of ${shown}`);
   else if (input.status.length > 0)
     blockers.push(
-      `uncommitted changes in ${target}: ${input.status
+      `uncommitted changes in ${shown}: ${input.status
         .map((line) => line.slice(3))
         .join(', ')}`,
     );
@@ -220,7 +276,7 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
       );
   }
 
-  const removal = !input.present
+  const removal = !present
     ? []
     : inTrash
       ? [`git worktree remove ${worktree.path}`]
@@ -322,6 +378,37 @@ const LOCKED_HINT =
 const MOVE_HINT =
   'close terminals, editors and agent sessions in that folder, then run this command again';
 
+/** Something is at the path, even a link whose target is gone. */
+function pathTaken(path: string) {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The real path, or the path itself when it cannot be resolved. */
+function realPath(path: string) {
+  try {
+    return slashes(realpathSync.native(path));
+  } catch {
+    return slashes(path);
+  }
+}
+
+/**
+ * A worktree is registered at the path or inside it. Compares real paths:
+ * when a parent folder is a junction or a symlink, git records the real path.
+ */
+function holdsRegisteredWorktree(path: string, worktrees: Worktree[]) {
+  const real = realPath(path);
+  return worktrees.some((wt) => {
+    const registered = realPath(wt.path);
+    return samePath(registered, real) || isStrictlyInside(registered, real);
+  });
+}
+
 /** The entries of a folder, or none when it does not exist. */
 function entriesOf(dir: string) {
   try {
@@ -358,8 +445,6 @@ function cleanWorktree(arg: string, apply: boolean): number {
   }
   const currentRoot = run(['git', 'rev-parse', '--show-toplevel']).out;
   const target = resolveTarget(arg, mainRoot, process.cwd());
-  const worktree = worktrees.find((wt) => samePath(wt.path, target));
-  const present = existsSync(target);
   const trash = trashDir(mainRoot);
   // Only after git listed the worktrees: an entry it registers is no leftover.
   const leftovers = entriesOf(trash)
@@ -371,13 +456,17 @@ function cleanWorktree(arg: string, apply: boolean): number {
     currentRoot,
     worktrees,
     leftovers,
-    present,
+    present: existsSync(target),
+    trashedPresent: existsSync(trashDestination(mainRoot, target)),
     // Passing values until the checks below read the real ones.
     status: [] as string[] | null,
     headMerged: true,
     branchMerged: false,
     openPullRequests: [] as number[] | string,
   };
+  const found = worktreeToRemove(base);
+  const worktree = found?.worktree;
+  const present = found?.present ?? false;
   // Only a registered worktree reaches the network and the status checks.
   let plan = planWorktreeClean(base);
   if (worktree && plan.blockers.length === 0) {
@@ -387,7 +476,10 @@ function cleanWorktree(arg: string, apply: boolean): number {
         `warning: git fetch origin failed, comparing with the last fetched origin/main: ${fetched.err}`,
       );
     const status = present
-      ? run(['git', 'status', '--porcelain', '--untracked-files=all'], target)
+      ? run(
+          ['git', 'status', '--porcelain', '--untracked-files=all'],
+          found.resumed ? worktree.path : target,
+        )
       : { ok: true, out: '', err: '' };
     plan = planWorktreeClean({
       ...base,
@@ -413,14 +505,30 @@ function cleanWorktree(arg: string, apply: boolean): number {
     return 0;
   }
 
-  for (const entry of leftovers)
-    if (!removeDir(entry)) {
-      fail(`failed: could not delete ${entry}`);
-      fail(LOCKED_HINT);
+  for (const entry of leftovers) {
+    // Again just before deleting: another run may have moved a worktree here
+    // since the list above.
+    const listed = run(['git', 'worktree', 'list', '--porcelain']);
+    if (!listed.ok) {
+      fail(
+        `failed: could not list the worktrees before deleting the leftover ${entry}, so it was kept: ${listed.err}`,
+      );
       return 1;
     }
+    if (holdsRegisteredWorktree(entry, parseWorktrees(listed.out)))
+      say(
+        `warning: ${entry} is now a registered worktree or contains one, so it was kept`,
+      );
+    else if (!removeDir(entry))
+      say(`warning: could not delete the leftover ${entry}: ${LOCKED_HINT}`);
+  }
   if (!worktree) {
     run(['git', 'worktree', 'prune']);
+    // The named leftover itself was kept: that is this run's failure.
+    if (pathTaken(target)) {
+      fail(`failed: could not delete ${target}`);
+      return 1;
+    }
     say('done');
     return 0;
   }
@@ -452,6 +560,9 @@ function removeWorktree(worktree: Worktree, mainRoot: string): string[] | null {
     ? worktree.path
     : trashDestination(mainRoot, worktree.path);
   if (!inTrash) {
+    const notMoved = `failed: could not move ${worktree.path} to ${dest}, so the worktree was not touched`;
+    // `git worktree move` into an existing folder nests the worktree in it.
+    if (pathTaken(dest)) return [`${notMoved}: ${dest} already exists`];
     // A process that holds a file or has its working folder in the worktree
     // makes the move fail, before anything is deleted.
     let moved: { ok: boolean; err: string };
@@ -461,11 +572,7 @@ function removeWorktree(worktree: Worktree, mainRoot: string): string[] | null {
     } catch (error) {
       moved = { ok: false, err: String(error) };
     }
-    if (!moved.ok)
-      return [
-        `failed: could not move ${worktree.path} to ${dest}, so nothing was deleted: ${moved.err}`,
-        MOVE_HINT,
-      ];
+    if (!moved.ok) return [`${notMoved}: ${moved.err}`, MOVE_HINT];
   }
   // core.longpaths: node_modules holds paths over 260 characters, which git
   // on Windows cannot delete without it. No --force: git checks again for
@@ -484,7 +591,10 @@ function removeWorktree(worktree: Worktree, mainRoot: string): string[] | null {
   // proves git refused before deleting anything.
   let backError = '';
   if (!inTrash) {
-    const back = run(['git', 'worktree', 'move', dest, worktree.path]);
+    // Same as the move above: never move into a folder that exists.
+    const back = pathTaken(worktree.path)
+      ? { ok: false, err: `${worktree.path} already exists` }
+      : run(['git', 'worktree', 'move', dest, worktree.path]);
     if (back.ok) return [removeError];
     backError = back.err;
   }
@@ -495,12 +605,13 @@ function removeWorktree(worktree: Worktree, mainRoot: string): string[] | null {
       `failed: git worktree list: ${listed.err}`,
       `the worktree is now at ${dest}`,
     ];
-  if (parseWorktrees(listed.out).some((wt) => samePath(wt.path, dest)))
+  if (holdsRegisteredWorktree(dest, parseWorktrees(listed.out)))
     return inTrash
       ? [removeError]
       : [
           removeError,
           `failed: could not move it back from ${dest}: ${backError}`,
+          `the worktree is now at ${dest}`,
         ];
   // Git dropped the registration and left part of the folder, which it had
   // already found clean: finish deleting it.
