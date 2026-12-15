@@ -5,12 +5,14 @@ import { dirname, join, sep } from 'node:path';
 
 import {
   classifyIgnored,
+  findLinks,
   parseArgs,
   parseWorktrees,
   planWorktreeClean,
   resolveTarget,
   trashDestination,
   trashDir,
+  WALK_BUDGET,
 } from './worktree-clean';
 import type { CleanInput } from './worktree-clean';
 
@@ -125,7 +127,52 @@ describe('resolveTarget', () => {
   );
 });
 
-const never = () => false;
+type Kind = 'dir' | 'file' | 'link';
+
+/** The prefix of the paths inside a folder; '' is the top. */
+const under = (path: string) => (path ? `${path}/` : '');
+
+/**
+ * A fake disk for classifyIgnored and findLinks: files and links by path
+ * relative to the worktree; a folder is any prefix of them. Records the
+ * paths it compares with the main checkout.
+ */
+function disk(
+  files: string[],
+  {
+    links = [] as string[],
+    identical = [] as string[],
+    unreadable = [] as string[],
+  } = {},
+) {
+  const all = [...files, ...links];
+  const checked: string[] = [];
+  const kind = (path: string): Kind | null => {
+    if (links.includes(path)) return 'link';
+    if (files.includes(path)) return 'file';
+    return all.some((p) => p.startsWith(under(path))) ? 'dir' : null;
+  };
+  return {
+    checked,
+    fs: {
+      kind,
+      isIdenticalToMain: (path: string) => {
+        checked.push(path);
+        return identical.includes(path);
+      },
+      readdir: (path: string) =>
+        unreadable.includes(path) || kind(path) !== 'dir'
+          ? null
+          : [
+              ...new Set(
+                all
+                  .filter((p) => p.startsWith(under(path)))
+                  .map((p) => p.slice(under(path).length).split('/')[0]!),
+              ),
+            ],
+    },
+  };
+}
 
 describe('classifyIgnored', () => {
   test('skips regenerable output by folder, prefix and file name', () => {
@@ -157,55 +204,163 @@ describe('classifyIgnored', () => {
       'docs/Thumbs.db',
       'desktop.ini',
     ];
-    expect(classifyIgnored(regenerable, never, never)).toEqual({
+    expect(classifyIgnored(regenerable, disk([]).fs)).toEqual({
       atRisk: [],
       links: [],
     });
   });
 
   test('a lookalike of a regenerable name is at risk', () => {
-    const lookalikes = [
-      'node_modules_backup/',
-      'distribution/',
-      '.husky/hooks/',
-      'supabase/.branches-old/',
-      'apps/mobile/androidx/',
-      'log/',
-      'app.log.bak',
+    const folders = [
+      'node_modules_backup',
+      'distribution',
+      '.husky/hooks',
+      'supabase/.branches-old',
+      'apps/mobile/androidx',
+      'log',
     ];
-    expect(classifyIgnored(lookalikes, never, never)).toEqual({
-      atRisk: lookalikes,
-      links: [],
-    });
+    const files = [...folders.map((f) => `${f}/a.txt`), 'app.log.bak'];
+    expect(
+      classifyIgnored(
+        [...folders.map((f) => `${f}/`), 'app.log.bak'],
+        disk(files).fs,
+      ),
+    ).toEqual({ atRisk: files, links: [] });
   });
 
-  test('links and files identical to the main checkout are not at risk, a folder always is', () => {
-    const entries = [
-      '.env.local',
-      'apps/admin/.env.local',
-      'link',
-      'junction/',
-      'node_modules/',
-      'unknown-cache/',
-      'notes.txt',
-    ];
-    const checked: string[] = [];
-    const identical = (path: string) => {
-      checked.push(path);
-      return path === 'apps/admin/.env.local' || path === 'unknown-cache/';
-    };
-    const links = new Set(['link', 'junction', 'node_modules']);
-    expect(
-      classifyIgnored(entries, identical, (path) => links.has(path)),
-    ).toEqual({
-      atRisk: ['.env.local', 'unknown-cache/', 'notes.txt'],
-      links: ['link', 'junction', 'node_modules'],
+  test('a link is listed even under a regenerable name, and never compared', () => {
+    const { fs, checked } = disk([], {
+      links: ['link', 'junction', 'node_modules', 'debug.log'],
     });
+    expect(
+      classifyIgnored(['link', 'junction/', 'node_modules/', 'debug.log'], fs),
+    ).toEqual({
+      atRisk: [],
+      links: ['link', 'junction', 'node_modules', 'debug.log'],
+    });
+    expect(checked).toEqual([]);
+  });
+
+  test('files identical to the main checkout are not at risk', () => {
+    const { fs, checked } = disk(
+      ['.env.local', 'apps/admin/.env.local', 'notes.txt'],
+      { identical: ['apps/admin/.env.local'] },
+    );
+    expect(
+      classifyIgnored(['.env.local', 'apps/admin/.env.local', 'notes.txt'], fs),
+    ).toEqual({ atRisk: ['.env.local', 'notes.txt'], links: [] });
     expect(checked).toEqual([
       '.env.local',
       'apps/admin/.env.local',
       'notes.txt',
     ]);
+  });
+
+  test('a folder is walked: its files at risk are listed one by one, in name order', () => {
+    const { fs } = disk(
+      [
+        'unknown-cache/deep/a.txt',
+        'unknown-cache/b.txt',
+        'unknown-cache/same.txt',
+        'unknown-cache/x.log',
+        'unknown-cache/dist/out.js',
+        'unknown-cache/node_modules/y/index.js',
+        'unknown-cache/deep/tsconfig.tsbuildinfo',
+      ],
+      { identical: ['unknown-cache/same.txt'] },
+    );
+    expect(classifyIgnored(['unknown-cache/'], fs)).toEqual({
+      atRisk: ['unknown-cache/b.txt', 'unknown-cache/deep/a.txt'],
+      links: [],
+    });
+  });
+
+  test('a folder with nothing at risk inside disappears from the list', () => {
+    const { fs } = disk([
+      'packages/x/node_modules/y/index.js',
+      'packages/z/.turbo/cache.txt',
+    ]);
+    expect(classifyIgnored(['packages/'], fs)).toEqual({
+      atRisk: [],
+      links: [],
+    });
+  });
+
+  test('regenerable prefixes match the full path inside a walked folder', () => {
+    const { fs } = disk(['supabase/.temp/project-ref', 'supabase/keep.txt']);
+    expect(classifyIgnored(['supabase/'], fs)).toEqual({
+      atRisk: ['supabase/keep.txt'],
+      links: [],
+    });
+  });
+
+  test('links inside a walked folder are collected, never followed', () => {
+    const { fs } = disk(['unknown-cache/a.txt'], {
+      links: ['unknown-cache/junction', 'unknown-cache/deep/node_modules'],
+    });
+    expect(classifyIgnored(['unknown-cache/'], fs)).toEqual({
+      atRisk: ['unknown-cache/a.txt'],
+      links: ['unknown-cache/deep/node_modules', 'unknown-cache/junction'],
+    });
+  });
+
+  test('a folder that cannot be read counts at risk as a whole', () => {
+    const { fs } = disk(['locked/a.txt'], { unreadable: ['locked'] });
+    expect(classifyIgnored(['locked/'], fs)).toEqual({
+      atRisk: ['locked/'],
+      links: [],
+    });
+  });
+
+  test('past the walk budget, the folders not fully walked count whole and the links found stay', () => {
+    const { fs } = disk(
+      ['a/1.txt', 'b/1.txt', 'b/2.txt', 'b/3.txt', 'c/1.txt'],
+      { links: ['b/0-link'] },
+    );
+    expect(classifyIgnored(['a/', 'b/', 'c/'], fs, 3)).toEqual({
+      atRisk: ['a/1.txt', 'b/', 'c/'],
+      links: ['b/0-link'],
+    });
+  });
+
+  test('the default walk budget is 2,000 entries across all folders', () => {
+    expect(WALK_BUDGET).toBe(2000);
+    const files = Array.from({ length: 2000 }, (_, i) => `big/${i}.txt`);
+    expect(classifyIgnored(['big/'], disk(files).fs).atRisk).toHaveLength(2000);
+    expect(
+      classifyIgnored(['big/', 'more/'], disk([...files, 'more/x.txt']).fs)
+        .atRisk,
+    ).toEqual([...files.toSorted(), 'more/']);
+  });
+});
+
+describe('findLinks', () => {
+  test('finds links from the top of the worktree, skipping .git and regenerable folders', () => {
+    const { fs, checked } = disk(
+      ['readme.md', 'apps/admin/src/main.ts', '.git/x/y'],
+      {
+        links: [
+          '.env-link',
+          'apps/admin/cache',
+          '.git/x/link',
+          'node_modules/.bin/tool',
+          'debug.log',
+        ],
+      },
+    );
+    expect(findLinks(fs)).toEqual([
+      '.env-link',
+      'apps/admin/cache',
+      'debug.log',
+    ]);
+    expect(checked).toEqual([]);
+  });
+
+  test('stops at the walk budget and keeps the links found', () => {
+    const { fs } = disk(['b/1.txt', 'b/2.txt', 'c/x.txt'], {
+      links: ['a-link', 'c/link'],
+    });
+    expect(findLinks(fs, 3)).toEqual(['a-link']);
   });
 });
 
@@ -217,6 +372,9 @@ test('trashDir is .trash under <main>-worktrees', () => {
 /** The documented hash: 8 hex chars of sha256 of the normalized relative path. */
 const hash8 = (relative: string) =>
   createHash('sha256').update(relative).digest('hex').slice(0, 8);
+
+/** The entry name of a trash destination. */
+const entryName = (path: string) => path.slice(TRASH.length + 1);
 
 describe('trashDestination', () => {
   test('names the entry <basename>-<hash of the path relative to <main>-worktrees>', () => {
@@ -233,6 +391,22 @@ describe('trashDestination', () => {
     const b = trashDestination(MAIN, `${MAIN}-worktrees/b/x`);
     expect(a).toBe(`${TRASH}/x-${hash8('a/x')}`);
     expect(b).toBe(`${TRASH}/x-${hash8('b/x')}`);
+    expect(a).not.toBe(b);
+  });
+
+  test('caps the basename at 64 characters; the hash of the full path keeps it unique', () => {
+    const long = 'a'.repeat(255);
+    const a = trashDestination(MAIN, `${MAIN}-worktrees/${long}`);
+    const b = trashDestination(
+      MAIN,
+      `${MAIN}-worktrees/${long.slice(0, 254)}b`,
+    );
+    expect(entryName(a)).toBe(`${'a'.repeat(64)}-${hash8(long)}`);
+    expect(entryName(a).length).toBeLessThanOrEqual(73);
+    expect(entryName(b)).toBe(
+      `${'a'.repeat(64)}-${hash8(`${long.slice(0, 254)}b`)}`,
+    );
+    expect(entryName(b).length).toBeLessThanOrEqual(73);
     expect(a).not.toBe(b);
   });
 
@@ -316,20 +490,21 @@ describe('planWorktreeClean: ignored files', () => {
     });
   });
 
-  test('ignored files that git could not list block unless --discard-ignored', () => {
-    expect(planWorktreeClean(input({ ignored: null }))).toEqual({
+  test("ignored files that git could not list block unless --discard-ignored, with git's error", () => {
+    const error = 'fatal: not a git repository';
+    expect(planWorktreeClean(input({ ignored: error }))).toEqual({
       blockers: [
-        `could not list the ignored files of ${TARGET}: add --discard-ignored to delete them unchecked`,
+        `could not list the ignored files of ${TARGET}: fatal: not a git repository: add --discard-ignored to delete them unchecked`,
       ],
       warnings: [],
       steps: STEPS,
     });
     expect(
-      planWorktreeClean(input({ ignored: null, discardIgnored: true })),
+      planWorktreeClean(input({ ignored: error, discardIgnored: true })),
     ).toEqual({
       blockers: [],
       warnings: [
-        `could not list the ignored files of ${TARGET}, so they are deleted unchecked`,
+        `could not list the ignored files of ${TARGET}: fatal: not a git repository: they are deleted unchecked`,
       ],
       steps: STEPS,
     });

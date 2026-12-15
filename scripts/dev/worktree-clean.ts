@@ -12,9 +12,10 @@
 // folder outside <main checkout>-worktrees/. It also refuses ignored files
 // that exist only in the worktree, unless --discard-ignored: it skips
 // regenerable output, links, and files byte-identical to the main checkout's
-// copy, and prints only paths. Git follows an ignored link (a junction on
-// Windows) and deletes its target's files, so the command unlinks such links
-// before `git worktree remove`. It first moves the worktree with
+// copy, walks ignored folders file by file up to WALK_BUDGET entries, and
+// prints only paths. Git follows an ignored link (a junction on Windows) and
+// deletes its target's files, so the command unlinks such links before
+// `git worktree remove`, and recreates them if it moves the worktree back. It first moves the worktree with
 // `git worktree move` to <main checkout>-worktrees/.trash/<name>-<hash>, so a
 // folder a process holds is refused before anything is deleted, then runs
 // `git worktree remove` there. A folder in .trash/ that git dropped but could
@@ -29,12 +30,14 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   unlinkSync,
 } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 
 export const USAGE =
   'usage: bun run worktree:clean <name> [--yes] [--discard-ignored]';
@@ -53,9 +56,10 @@ again. Without --yes it prints the plan. Run it from the main checkout.
 It refuses to delete ignored files that exist only in the worktree, such as
 a local environment file edited there, and lists their paths. It skips
 regenerable output (node_modules, .turbo, dist, logs and the like), links,
-and files byte-identical to the main checkout's copy. --discard-ignored
-deletes them anyway, with a warning. It unlinks ignored links before the
-removal, because git would delete the files of their targets.
+and files byte-identical to the main checkout's copy, and checks ignored
+folders file by file. --discard-ignored deletes them anyway, with a warning.
+It unlinks ignored links before the removal, because git would delete the
+files of their targets, and recreates them if it moves the worktree back.
 See docs/worktrees.md.
 `;
 
@@ -92,9 +96,9 @@ export interface CleanInput {
   openPullRequests: number[] | string;
   /**
    * Ignored files and folders that exist only in the worktree, relative to
-   * it, in git's order; null when git could not list them
+   * it; the error of git when it could not list them
    */
-  ignored: string[] | null;
+  ignored: string[] | string;
   /** --discard-ignored: delete the ignored files at risk */
   discardIgnored: boolean;
   /** Ignored links in the worktree, relative to it: unlinked before removal */
@@ -172,7 +176,8 @@ export const trashDir = (mainRoot: string) =>
 /**
  * The trash entry of a worktree: <basename>-<8 hex chars of the sha256 of
  * its path relative to <main>-worktrees, with forward slashes, lowercased>.
- * One bounded path component, unique per target: nested worktrees that share
+ * The basename part is capped at 64 characters. One bounded path component,
+ * unique per target: nested worktrees that share
  * a basename never share an entry, so the resume path in worktreeToRemove
  * only matches the worktree that came from this exact target.
  */
@@ -181,7 +186,10 @@ export function trashDestination(mainRoot: string, path: string) {
   const base = `${normalize(mainRoot)}-worktrees/`;
   const relative = full.startsWith(base) ? full.slice(base.length) : full;
   const hash = createHash('sha256').update(relative).digest('hex').slice(0, 8);
-  return `${trashDir(mainRoot)}/${relative.split('/').at(-1)}-${hash}`;
+  // 64 + 1 + 8 characters stay far below the 255-character limit of a path
+  // component; the hash covers the full path, so the name stays unique.
+  const name = (relative.split('/').at(-1) ?? '').slice(0, 64);
+  return `${trashDir(mainRoot)}/${name}-${hash}`;
 }
 
 export interface WorktreeToRemove {
@@ -254,29 +262,97 @@ function isRegenerable(entry: string) {
   );
 }
 
+/** Entries a walk reads at most, across all folders of one worktree. */
+export const WALK_BUDGET = 2000;
+
+/** The disk as the walk sees it, with paths relative to the worktree. */
+export interface IgnoredFs {
+  /** What lstat finds at the path, never following a link; null when unreadable */
+  kind(path: string): 'dir' | 'file' | 'link' | null;
+  /** The names in the folder, or null when it cannot be read; '' is the top */
+  readdir(path: string): string[] | null;
+  /** The file holds the same bytes as the main checkout's copy */
+  isIdenticalToMain(path: string): boolean;
+}
+
+/**
+ * Walks folders, in name order, under one budget shared by every walk:
+ * collects the links it finds without following them, skips regenerable
+ * output by its full path, and returns the files at risk, or null when the
+ * folder could not be walked whole within the budget.
+ */
+function walker(fs: IgnoredFs, budget: number, skipGit: boolean) {
+  let left = budget;
+  const links: string[] = [];
+  const walk = (dir: string): string[] | null => {
+    if (left <= 0) return null;
+    const names = fs.readdir(dir);
+    if (names === null) return null;
+    const found: string[] = [];
+    for (const name of names.toSorted()) {
+      if (skipGit && name === '.git') continue;
+      if (left <= 0) return null;
+      left -= 1;
+      const path = dir ? `${dir}/${name}` : name;
+      const kind = fs.kind(path);
+      if (kind === 'link') links.push(path);
+      else if (kind === 'dir') {
+        if (isRegenerable(`${path}/`)) continue;
+        const inside = walk(path);
+        if (inside === null) return null;
+        found.push(...inside);
+      } else if (!isRegenerable(path) && !fs.isIdenticalToMain(path))
+        found.push(path);
+    }
+    return found;
+  };
+  return { walk, links };
+}
+
 /**
  * Sorts the entries of `git ls-files --others --ignored --exclude-standard
  * --directory` (a folder ends with a slash). A link goes to `links`, without
  * its slash, even when its name is regenerable: git deletes the files of its
  * target. Regenerable output is skipped, and so is a file that
- * isIdenticalToMain finds byte-identical to the main checkout's copy. Every
- * other entry is at risk, a folder as a whole.
+ * isIdenticalToMain finds byte-identical to the main checkout's copy. A
+ * folder is walked with the same rules, its links collected and its files at
+ * risk listed one by one; past the budget it counts at risk as a whole.
  */
 export function classifyIgnored(
   entries: string[],
-  isIdenticalToMain: (path: string) => boolean,
-  isSymlink: (path: string) => boolean,
+  fs: IgnoredFs,
+  budget = WALK_BUDGET,
 ): { atRisk: string[]; links: string[] } {
+  const { walk, links } = walker(fs, budget, false);
   const atRisk: string[] = [];
-  const links: string[] = [];
   for (const entry of entries) {
     const path = entry.replace(/\/+$/, '');
-    if (isSymlink(path)) links.push(path);
+    const kind = fs.kind(path);
+    if (kind === 'link') links.push(path);
     else if (isRegenerable(entry)) continue;
-    else if (entry.endsWith('/') || !isIdenticalToMain(entry))
-      atRisk.push(entry);
+    else if (entry.endsWith('/') || kind === 'dir')
+      atRisk.push(...(walk(path) ?? [`${path}/`]));
+    else if (!fs.isIdenticalToMain(path)) atRisk.push(entry);
   }
   return { atRisk, links };
+}
+
+/**
+ * The links in the worktree, found from its top when git cannot list the
+ * ignored files: never inside .git or regenerable output, and only within
+ * the budget.
+ */
+export function findLinks(
+  fs: Pick<IgnoredFs, 'kind' | 'readdir'>,
+  budget = WALK_BUDGET,
+): string[] {
+  const { walk, links } = walker(
+    { ...fs, isIdenticalToMain: () => true },
+    budget,
+    true,
+  );
+  walk('');
+  return links;
 }
 
 const MAX_LISTED = 10;
@@ -370,14 +446,14 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
         .map((line) => line.slice(3))
         .join(', ')}`,
     );
-  if (input.ignored === null) {
+  if (typeof input.ignored === 'string') {
     if (input.discardIgnored)
       warnings.push(
-        `could not list the ignored files of ${shown}, so they are deleted unchecked`,
+        `could not list the ignored files of ${shown}: ${input.ignored}: they are deleted unchecked`,
       );
     else
       blockers.push(
-        `could not list the ignored files of ${shown}: add --discard-ignored to delete them unchecked`,
+        `could not list the ignored files of ${shown}: ${input.ignored}: add --discard-ignored to delete them unchecked`,
       );
   } else if (input.ignored.length > 0) {
     const listed = listIgnored(input.ignored);
@@ -572,15 +648,6 @@ function pruneAndDeleteMergedBranch(branch: string | null) {
   return deleted.ok ? null : `failed: git branch -D ${branch}: ${deleted.err}`;
 }
 
-/** The file at `path` is a link; false when it cannot be read. */
-function isLink(path: string) {
-  try {
-    return lstatSync(path).isSymbolicLink();
-  } catch {
-    return false;
-  }
-}
-
 /** Both files exist and hold the same bytes. Never prints them. */
 function sameBytes(a: string, b: string) {
   try {
@@ -591,11 +658,40 @@ function sameBytes(a: string, b: string) {
   }
 }
 
+/** The disk under the worktree at `dir`, read with lstat. */
+function diskOf(dir: string, mainRoot: string): IgnoredFs {
+  const at = (path: string) => (path ? `${dir}/${path}` : dir);
+  return {
+    kind: (path) => {
+      try {
+        const stat = lstatSync(at(path));
+        if (stat.isSymbolicLink()) return 'link';
+        return stat.isDirectory() ? 'dir' : 'file';
+      } catch {
+        return null;
+      }
+    },
+    readdir: (path) => {
+      try {
+        return readdirSync(at(path));
+      } catch {
+        return null;
+      }
+    },
+    isIdenticalToMain: (path) =>
+      sameBytes(at(path), `${slashes(mainRoot)}/${path}`),
+  };
+}
+
 /**
- * The ignored entries of the worktree at `dir`: the ones at risk (null when
- * git could not list them) and the links.
+ * The ignored entries of the worktree at `dir`: the ones at risk (the error
+ * of git when it could not list them) and the links. When git cannot list
+ * them, the links still come from a walk from the top of the worktree.
  */
-function ignoredOf(dir: string, mainRoot: string) {
+function ignoredOf(
+  dir: string,
+  mainRoot: string,
+): { ignored: string[] | string; links: string[] } {
   const listed = run(
     [
       'git',
@@ -608,11 +704,15 @@ function ignoredOf(dir: string, mainRoot: string) {
     ],
     dir,
   );
-  if (!listed.ok) return { ignored: null, links: [] };
+  const disk = diskOf(dir, mainRoot);
+  if (!listed.ok)
+    return {
+      ignored: listed.err || listed.out || 'git ls-files failed',
+      links: findLinks(disk),
+    };
   const { atRisk, links } = classifyIgnored(
     listed.out.split('\0').filter(Boolean),
-    (path) => sameBytes(`${dir}/${path}`, `${slashes(mainRoot)}/${path}`),
-    (path) => isLink(`${dir}/${path}`),
+    disk,
   );
   return { ignored: atRisk, links };
 }
@@ -653,7 +753,7 @@ function cleanWorktree(
     headMerged: true,
     branchMerged: false,
     openPullRequests: [] as number[] | string,
-    ignored: [] as string[] | null,
+    ignored: [] as string[] | string,
     discardIgnored,
     links: [] as string[],
   };
@@ -784,20 +884,28 @@ function removeWorktree(
     return back.ok ? null : back.err;
   };
   // Git follows a link while it deletes the worktree and deletes the files
-  // of its target: unlinkSync deletes only the link.
+  // of its target: unlinkSync deletes only the link. Each link's target and
+  // type are kept first, to recreate it if the worktree stays.
+  const unlinked: UnlinkedLink[] = [];
+  const linkReport = (restoreIn: string | null) =>
+    reportLinks(unlinked, restoreIn);
   for (const link of links) {
     const path = `${dest}/${link}`;
     try {
+      const target = readlinkSync(path);
+      const type = linkType(path, target);
       unlinkSync(path);
+      unlinked.push({ link, target, type });
     } catch (error) {
       const unlinkError = `failed: could not unlink ${path}, so git worktree remove did not run: ${String(error)}`;
       const backError = moveBack();
       return backError === null
-        ? [unlinkError]
+        ? [unlinkError, ...linkReport(worktree.path)]
         : [
             unlinkError,
             `failed: could not move it back from ${dest}: ${backError}`,
             `the worktree is now at ${dest}`,
+            ...linkReport(dest),
           ];
     }
   }
@@ -819,7 +927,7 @@ function removeWorktree(
   let backError = '';
   if (!inTrash) {
     const back = moveBack();
-    if (back === null) return [removeError];
+    if (back === null) return [removeError, ...linkReport(worktree.path)];
     backError = back;
   }
   const listed = run(['git', 'worktree', 'list', '--porcelain']);
@@ -828,14 +936,16 @@ function removeWorktree(
       removeError,
       `failed: git worktree list: ${listed.err}`,
       `the worktree is now at ${dest}`,
+      ...linkReport(null),
     ];
   if (holdsRegisteredWorktree(dest, parseWorktrees(listed.out)))
     return inTrash
-      ? [removeError]
+      ? [removeError, ...linkReport(dest)]
       : [
           removeError,
           `failed: could not move it back from ${dest}: ${backError}`,
           `the worktree is now at ${dest}`,
+          ...linkReport(dest),
         ];
   // Git dropped the registration and left part of the folder, which it had
   // already found clean: finish deleting it.
@@ -846,7 +956,59 @@ function removeWorktree(
     removeError,
     ...(branchError === null ? [] : [branchError]),
     LOCKED_HINT,
+    ...linkReport(null),
   ];
+}
+
+interface UnlinkedLink {
+  /** Relative to the worktree */
+  link: string;
+  target: string;
+  type: 'junction' | 'dir' | 'file' | undefined;
+}
+
+/**
+ * The type to recreate a link with. On Windows a link to a folder by an
+ * absolute path becomes a junction, which needs no privilege, and a relative
+ * one a folder symlink; elsewhere the type does not matter.
+ */
+function linkType(path: string, target: string): UnlinkedLink['type'] {
+  if (process.platform !== 'win32') return undefined;
+  let folder: boolean;
+  try {
+    folder = statSync(path).isDirectory();
+  } catch {
+    // The target is gone: a junction always has an absolute target.
+    folder = isAbsolute(target);
+  }
+  if (!folder) return 'file';
+  return isAbsolute(target) ? 'junction' : 'dir';
+}
+
+/**
+ * Names the links unlinked before the removal and, when the worktree stays
+ * registered in `restoreIn`, recreates them there and says which failed.
+ */
+function reportLinks(unlinked: UnlinkedLink[], restoreIn: string | null) {
+  if (unlinked.length === 0) return [];
+  const named = `unlinked before the removal: ${unlinked
+    .map(({ link, target }) => `${link} (to ${target})`)
+    .join(', ')}`;
+  if (restoreIn === null) return [named];
+  const failures = unlinked.flatMap(({ link, target, type }) => {
+    try {
+      symlinkSync(target, `${restoreIn}/${link}`, type);
+      return [];
+    } catch (error) {
+      return [`${link}: ${String(error)}`];
+    }
+  });
+  return failures.length === 0
+    ? [named, `restored them in ${restoreIn}`]
+    : [
+        named,
+        `failed: could not restore these links in ${restoreIn}: ${failures.join('; ')}`,
+      ];
 }
 
 if (import.meta.main) {

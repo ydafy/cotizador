@@ -7,8 +7,10 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,7 +28,10 @@ import { trashDestination } from './worktree-clean';
 // file named by FAKE_GIT_LIST_FAILS_AFTER exists, `git worktree move` fails
 // when FAKE_GIT_MOVE_FAILS is set, a move out of `.trash` fails when
 // FAKE_GIT_MOVE_BACK_FAILS is set, `git ls-files` fails when
-// FAKE_GIT_LSFILES_FAILS is set, and `git worktree remove` stops halfway
+// FAKE_GIT_LSFILES_FAILS is set, a `git worktree move` into `.trash` that
+// succeeds then replaces the link named by FAKE_GIT_REPLACE_LINK (relative to
+// the moved worktree) with a real folder holding precious.txt, so the command
+// cannot unlink it, and `git worktree remove` stops halfway
 // when FAKE_GIT_REMOVE_STOPS is `unlocked` or `locked`: it drops the
 // registration and the `.git` file, keeps the rest and fails, like git on
 // Windows when a file is locked. With `locked` it also keeps the folder from
@@ -53,6 +58,7 @@ const IGNORE = [
   '.codegraph/',
   '.env*',
   'unknown-cache/',
+  'node_modules_backup/',
   '',
 ].join('\n');
 // Every test spawns git several times: slow on Windows.
@@ -219,6 +225,41 @@ function expectRemoved(wt: string, name: string) {
 
 const mainEnv = () => join(main, '.env.local');
 
+/** A folder outside every worktree, holding keep.txt. */
+function outsideFolder(name: string) {
+  const dir = join(root, name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'keep.txt'), 'keep.txt');
+  return dir;
+}
+
+/** A junction on Windows, a folder symlink elsewhere: git follows either one. */
+function linkFolder(target: string, path: string) {
+  mkdirSync(join(path, '..'), { recursive: true });
+  symlinkSync(target, path, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+const keeps = (dir: string) =>
+  expect(readFileSync(join(dir, 'keep.txt'), 'utf8')).toBe('keep.txt');
+
+/** Steps with unlink lines after the move, for the merged worktree feat/<name>. */
+function removedWithUnlinks(
+  wt: string,
+  name: string,
+  links: string[],
+  apply = true,
+) {
+  const [move, ...rest] = removed(wt, name, apply);
+  return [
+    move,
+    ...links.map(
+      (link) =>
+        `[worktree-clean] ${apply ? 'run' : 'would run'}: unlink ${trashed(name)}/${link} (its target outside the worktree is kept)`,
+    ),
+    ...rest,
+  ];
+}
+
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'worktree-clean-'));
   const gitConfig = join(root, 'gitconfig');
@@ -252,7 +293,7 @@ beforeAll(() => {
     join(gitBin, 'git.ts'),
     [
       "import { spawn } from 'node:child_process';",
-      "import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';",
+      "import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';",
       'const args = Bun.argv.slice(2);',
       "const worktree = (sub: string) => args.includes('worktree') && args.includes(sub);",
       'const marker = process.env.FAKE_GIT_LIST_FAILS_AFTER;',
@@ -273,6 +314,16 @@ beforeAll(() => {
       '  const [src, dst] = args.slice(-2);',
       "  console.error(`fatal: failed to move '${src}' to '${dst}': Permission denied`);",
       '  process.exit(128);',
+      '}',
+      "if (process.env.FAKE_GIT_REPLACE_LINK && worktree('move') && (args.at(-1) ?? '').replace(/\\\\/g, '/').includes('/.trash/')) {",
+      "  const moved = Bun.spawnSync([process.env.FAKE_REAL_GIT ?? 'git', ...args], { stdio: ['inherit', 'inherit', 'inherit'] });",
+      '  if (moved.exitCode === 0) {',
+      '    const link = `${args.at(-1)}/${process.env.FAKE_GIT_REPLACE_LINK}`;',
+      '    unlinkSync(link);',
+      '    mkdirSync(link);',
+      "    writeFileSync(`${link}/precious.txt`, 'precious.txt');",
+      '  }',
+      '  process.exit(moved.exitCode ?? 1);',
       '}',
       'const stops = process.env.FAKE_GIT_REMOVE_STOPS;',
       "if (stops && worktree('remove')) {",
@@ -1404,7 +1455,7 @@ describe('worktree:clean', () => {
     );
 
     test(
-      'refuses an unknown ignored folder as a whole',
+      'refuses the files of an unknown ignored folder one by one',
       () => {
         const wt = worktree('unknown-dir', true);
         mkdirSync(join(wt, 'unknown-cache', 'deep'), { recursive: true });
@@ -1413,7 +1464,7 @@ describe('worktree:clean', () => {
         expect(clean(['unknown-dir', '--yes'])).toEqual({
           exitCode: 1,
           stdout: '',
-          stderr: `[worktree-clean] refused: ${RISK(wt, 'unknown-cache/')}\n`,
+          stderr: `[worktree-clean] refused: ${RISK(wt, 'unknown-cache/b.txt, unknown-cache/deep/a.txt')}\n`,
         });
         expect(
           readFileSync(join(wt, 'unknown-cache', 'deep', 'a.txt'), 'utf8'),
@@ -1461,11 +1512,13 @@ describe('worktree:clean', () => {
       'refuses when git cannot list the ignored files, and warns with --discard-ignored',
       () => {
         const wt = worktree('lsfiles', true);
+        const outside = outsideFolder('lsfiles-outside');
+        linkFolder(outside, join(wt, '.env-link'));
         const failing = withStubGit({ FAKE_GIT_LSFILES_FAILS: '1' });
         expect(clean(['lsfiles', '--yes'], failing)).toEqual({
           exitCode: 1,
           stdout: '',
-          stderr: `[worktree-clean] refused: could not list the ignored files of ${wt}: add --discard-ignored to delete them unchecked\n`,
+          stderr: `[worktree-clean] refused: could not list the ignored files of ${wt}: fatal: unable to list the ignored files: add --discard-ignored to delete them unchecked\n`,
         });
         expectUntouched(wt, 'feat/lsfiles', ['lsfiles.md']);
         expect(
@@ -1473,14 +1526,15 @@ describe('worktree:clean', () => {
         ).toEqual({
           exitCode: 0,
           stdout: [
-            `[worktree-clean] warning: could not list the ignored files of ${wt}, so they are deleted unchecked`,
-            ...removed(wt, 'lsfiles'),
+            `[worktree-clean] warning: could not list the ignored files of ${wt}: fatal: unable to list the ignored files: they are deleted unchecked`,
+            ...removedWithUnlinks(wt, 'lsfiles', ['.env-link']),
             '[worktree-clean] done',
             '',
           ].join('\n'),
           stderr: '',
         });
         expectRemoved(wt, 'lsfiles');
+        keeps(outside);
       },
       TIMEOUT_MS,
     );
@@ -1524,6 +1578,187 @@ describe('worktree:clean', () => {
         expect(readFileSync(join(outside, 'keep.txt'), 'utf8')).toBe(
           'keep.txt',
         );
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'refuses the files of a lookalike of a regenerable folder',
+      () => {
+        const wt = worktree('lookalike', true);
+        mkdirSync(join(wt, 'node_modules_backup'), { recursive: true });
+        writeFileSync(join(wt, 'node_modules_backup', 'a.txt'), 'a.txt');
+        expect(clean(['lookalike', '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: ${RISK(wt, 'node_modules_backup/a.txt')}\n`,
+        });
+        expectUntouched(wt, 'feat/lookalike', ['lookalike.md']);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'unlinks a link with a regenerable name and keeps its target',
+      () => {
+        const wt = worktree('regen-link', true);
+        const outside = outsideFolder('regen-link-outside');
+        linkFolder(outside, join(wt, 'debug.log'));
+        expect(clean(['regen-link', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            ...removedWithUnlinks(wt, 'regen-link', ['debug.log']),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'regen-link');
+        keeps(outside);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'checks the ignored files of a worktree left registered in the trash',
+      () => {
+        const wt = worktree('trash-env', true);
+        const dest = trashDestination(main, wt);
+        sh(['git', 'worktree', 'move', wt, dest], main);
+        writeFileSync(join(dest, '.env.local'), 'DUMMY=only-in-trash\n');
+        try {
+          expect(clean(['trash-env', '--yes'])).toEqual({
+            exitCode: 1,
+            stdout: '',
+            stderr: `[worktree-clean] refused: ${RISK(dest, '.env.local')}\n`,
+          });
+          expect(readFileSync(join(dest, '.env.local'), 'utf8')).toBe(
+            'DUMMY=only-in-trash\n',
+          );
+          expect(worktreeList()).toContain(dest);
+        } finally {
+          sh(['git', 'worktree', 'remove', '--force', dest], main);
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'removes a worktree whose untracked folder holds only node_modules',
+      () => {
+        const wt = worktree('only-modules', true);
+        mkdirSync(join(wt, 'packages', 'x', 'node_modules', 'y'), {
+          recursive: true,
+        });
+        writeFileSync(
+          join(wt, 'packages', 'x', 'node_modules', 'y', 'index.js'),
+          'index.js',
+        );
+        expect(clean(['only-modules', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            ...removed(wt, 'only-modules'),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'only-modules');
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'unlinks a link inside an ignored folder accepted with --discard-ignored and keeps its target',
+      () => {
+        const wt = worktree('nested-link', true);
+        const outside = outsideFolder('nested-link-outside');
+        mkdirSync(join(wt, 'unknown-cache'), { recursive: true });
+        writeFileSync(join(wt, 'unknown-cache', 'a.txt'), 'a.txt');
+        linkFolder(outside, join(wt, 'unknown-cache', 'j'));
+        expect(clean(['nested-link', '--yes', '--discard-ignored'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            `[worktree-clean] warning: deletes ignored files that exist only in ${wt}: unknown-cache/a.txt`,
+            ...removedWithUnlinks(wt, 'nested-link', ['unknown-cache/j']),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'nested-link');
+        keeps(outside);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'moves the worktree back when a link cannot be unlinked',
+      () => {
+        const wt = worktree('unlink-fails', true);
+        const dest = trashed('unlink-fails');
+        const outside = outsideFolder('unlink-fails-outside');
+        linkFolder(outside, join(wt, '.env-link'));
+        try {
+          const result = clean(
+            ['unlink-fails', '--yes'],
+            withStubGit({ FAKE_GIT_REPLACE_LINK: '.env-link' }),
+          );
+          expect(result.exitCode).toBe(1);
+          expect(result.stderr).toStartWith(
+            `[worktree-clean] failed: could not unlink ${dest}/.env-link, so git worktree remove did not run: `,
+          );
+          expect(
+            readFileSync(join(wt, '.env-link', 'precious.txt'), 'utf8'),
+          ).toBe('precious.txt');
+          expectUntouched(wt, 'feat/unlink-fails', ['unlink-fails.md']);
+          expect(existsSync(dest)).toBe(false);
+          keeps(outside);
+        } finally {
+          sh(['git', 'worktree', 'remove', '--force', wt], main);
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'restores the unlinked links when a late edit moves the worktree back',
+      () => {
+        const wt = worktree('relink', true);
+        const dest = trashed('relink');
+        const outside = outsideFolder('relink-outside');
+        const link = join(wt, '.env-link');
+        linkFolder(outside, link);
+        const target = readlinkSync(link);
+        try {
+          expect(
+            clean(['relink', '--yes'], {
+              FAKE_GH_WRITES: join(wt, 'late-edit.md'),
+            }),
+          ).toEqual({
+            exitCode: 1,
+            stdout: [
+              ...removedWithUnlinks(wt, 'relink', ['.env-link']),
+              '',
+            ].join('\n'),
+            stderr: [
+              `[worktree-clean] failed: git worktree remove: fatal: '${dest}' contains modified or untracked files, use --force to delete it`,
+              `[worktree-clean] unlinked before the removal: .env-link (to ${target})`,
+              `[worktree-clean] restored them in ${wt}`,
+              '',
+            ].join('\n'),
+          });
+          expectUntouched(wt, 'feat/relink', ['relink.md']);
+          expect(readlinkSync(link)).toBe(target);
+          keeps(link);
+          keeps(outside);
+        } finally {
+          // Missing when the command did not restore it.
+          try {
+            unlinkSync(link);
+          } catch {}
+          sh(['git', 'worktree', 'remove', '--force', wt], main);
+        }
       },
       TIMEOUT_MS,
     );
