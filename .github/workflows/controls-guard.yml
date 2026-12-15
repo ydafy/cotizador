@@ -1,0 +1,114 @@
+# The controls-guard required check (issue #47): a pull request that changes a
+# control path (CI, a Git hook, a required check, lint, type check and format
+# rules, agent instructions) passes only with the `maintainer-approved` label,
+# which only the maintainer adds. Any other pull request passes at once. The
+# rules and paths are in scripts/ci/controls-guard.ts; the script only reads.
+#
+# A new push revokes the approval: on `opened`, `synchronize`, `reopened`, and
+# an `edited` that changed the base branch, the first step removes the label
+# before the script reads the labels, so the label approves the exact diff
+# that merges. `opened` covers a pull request created with the label already
+# on it. A label removed with the job's token starts no new run.
+#
+# Agents use the maintainer's own GitHub token, so this stops a mistaken agent,
+# not a deliberate one (Selene #970).
+#
+# The job runs the base branch's copy of the script, never the pull request's:
+# a pull request that edits the script is judged by the script it would replace.
+# The workflow file itself runs as the pull request has it (`pull_request`), so
+# a pull request that edits this file can change its own check; the maintainer
+# reviews such a pull request before adding the label.
+# Every third-party action is pinned to a commit with its tag in a comment;
+# scripts/ci/workflow-actions.test.ts fails otherwise.
+name: controls-guard
+
+on:
+  pull_request:
+    # `labeled` and `unlabeled` decide again when the label changes; `edited`
+    # covers a retargeted base branch.
+    types:
+      [
+        opened,
+        synchronize,
+        reopened,
+        labeled,
+        unlabeled,
+        ready_for_review,
+        edited,
+      ]
+
+permissions: {}
+
+jobs:
+  controls-guard:
+    name: controls-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # contents and pull-requests read the pull request and its files. The write
+    # scopes are only for the step that removes the label (the labels endpoint
+    # is an issues endpoint).
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    # One group per pull request, so runs never overlap. A run that revokes the
+    # label cancels the run in progress, such as a `labeled` run that read the
+    # label before the push. Any other run waits instead of cancelling: a title
+    # edit right after a push must not cancel the run that removes the label.
+    # GitHub keeps one waiting run per group and drops an older waiting one.
+    concurrency:
+      group: controls-guard-${{ github.event.pull_request.number }}
+      cancel-in-progress: ${{ github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened' || (github.event.action == 'edited' && toJSON(github.event.changes.base) != 'null') }}
+    steps:
+      # 404 means the label was not on the pull request. Any other failure
+      # fails the job, so the guard never reads a label it should have removed.
+      - name: Revoke the approval on a new pull request, a push or a new base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          BASE_CHANGE: ${{ toJSON(github.event.changes.base) }}
+          LABEL: maintainer-approved
+        run: |
+          set -euo pipefail
+          case "$ACTION" in
+            opened | synchronize | reopened) ;;
+            edited)
+              if [[ "$BASE_CHANGE" == "null" ]]; then
+                echo "the edit kept the base branch: nothing to revoke"
+                exit 0
+              fi
+              ;;
+            *)
+              echo "$ACTION does not change the diff: nothing to revoke"
+              exit 0
+              ;;
+          esac
+          if out="$(gh api --method DELETE --include "repos/$GH_REPO/issues/$PR_NUMBER/labels/$LABEL" 2>&1)"; then
+            echo "removed the $LABEL label: the diff changed ($ACTION)"
+          elif grep -qE '^HTTP/[0-9.]+ 404' <<< "$out"; then
+            echo "no $LABEL label to remove"
+          else
+            echo "$out"
+            echo "::error::removing the $LABEL label from #$PR_NUMBER failed"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts/ci
+      # The script imports nothing from node_modules, so no install step.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      # The pull request that adds the guard has a base without it.
+      - name: Check that the base branch has the guard
+        run: test -f scripts/ci/controls-guard.ts || { echo '::error::scripts/ci/controls-guard.ts is not on the base branch; update the branch with gh pr update-branch, or, on the pull request that adds the guard, the maintainer merges it'; exit 1; }
+      # Paths, labels and package.json files come from the API at run time, so
+      # adding the label, removing it, or re-running the job decides again.
+      - name: Check for the maintainer's approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bun scripts/ci/controls-guard.ts --pr "$PR_NUMBER"

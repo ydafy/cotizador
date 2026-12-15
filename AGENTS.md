@@ -61,6 +61,7 @@ Always:
 Ask first:
 
 - Changing TypeScript, Oxlint, Prettier, test runner, Git hook, build, Renovate, or CI configuration. Never change it to make a change pass.
+- A pull request that changes a control, as `controls-guard` defines it, needs the maintainer to add `maintainer-approved` ([`docs/reviews.md`](docs/reviews.md)).
 
 Never:
 

@@ -59,3 +59,26 @@ At most 2 CLI rounds per branch. A pull request gets 2 full CodeRabbit rounds, a
 A finding that describes an unfixed vulnerability never goes to an issue or a thread answer: tell the maintainer in the session ([`docs/findings.md`](findings.md)).
 
 When a finding does not apply, say why in its thread. CodeRabbit keeps the answer as a learning for later reviews.
+
+## Maintainer approval for changes to the controls
+
+The required check `controls-guard` ([`scripts/ci/controls-guard.ts`](../scripts/ci/controls-guard.ts)) fails a pull request that changes a control until the maintainer adds the `maintainer-approved` label. A pull request without a control passes at once. When it fails, it lists every control path and prints the command the maintainer runs:
+
+```bash
+gh pr edit <number> --add-label maintainer-approved
+```
+
+`CONTROL_PATHS` in the script is the full list. It covers `.github/`, the Git hooks in `.husky/`, `scripts/ci/`, `scripts/guards/`, `scripts/dev/review-local.ts`, `.coderabbit.yaml`, the Oxlint, TypeScript and Prettier configs at any depth, `tooling/`, every `turbo.json`, `.squawk.toml`, `playwright.config.ts`, the EAS workflows in `apps/mobile/.eas/workflows/`, `bunfig.toml`, `renovate.json`, every `AGENTS.md`, `.pi/`, `skills-lock.json`, and the vendor skill `pr-review-discipline`. Our own skills under `.agents/skills/` are not controls. A `package.json` counts only when its `scripts` or `lint-staged` field differs between the base and the head, so a dependency update needs no label. The old name of a moved file counts too.
+
+A new push revokes the approval. When a pull request opens, gets a push, reopens, or gets a new base branch, the workflow removes the label before the check reads it, so the label approves the exact diff that merges. A pull request opened with the label loses it too. Re-running such a run removes the label again. Add the label instead, and the new run decides.
+
+The check leaves out these paths on purpose:
+
+- `.gitignore`, `.editorconfig`, and `.gitattributes`. Prettier reads them, but they change often and the risk is low.
+- `supabase/config.jsonc`. It is already a critical path for `coderabbit-gate`.
+- `apps/mobile/eas.json`. It is the app build config, not enforcement. The EAS workflows in `apps/mobile/.eas/workflows/` are controls.
+- `scripts/dev/**` other than `review-local.ts`, and `scripts/verify/**`. They are developer tools and harnesses, not enforcement.
+
+The check fails with exit code 2 when GitHub lists fewer changed files than the pull request has, such as past its 3000-file limit. The maintainer then checks the pull request by hand.
+
+The label stops mistakes, not bad intent. Agents use the maintainer's GitHub token, so GitHub cannot tell who added the label, and the check does not try. Selene #970 tracks a separate identity for agents, which would let the check require the maintainer.
