@@ -1,8 +1,9 @@
 -- Guard: a table, view or sequence that `postgres` creates in a schema the Data API
 -- exposes grants nothing to `anon`, `authenticated`, `service_role` or PUBLIC until a
 -- migration grants it. supabase/schemas/00_defaults.sql revokes the Supabase defaults,
--- so the local stack and every remote project behave the same. A migration that creates a relation grants each role exactly what it needs, next
--- to its RLS policies (docs/conventions.md, "Database access").
+-- so the local stack and every remote project behave the same. A migration that creates
+-- a relation grants each role exactly what it needs, next to its RLS policies
+-- (docs/conventions.md, "Database access").
 begin;
 select plan(3);
 

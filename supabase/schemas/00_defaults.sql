@@ -14,9 +14,10 @@
 -- policies, so a new object is never readable, writable or callable by accident.
 --
 -- The remote projects are created with "Default privileges for new entities" off, and
--- `api.auto_expose_new_tables = false` in supabase/config.jsonc does the same for the
--- local stack. These statements make it part of the schema as well, so every project
--- gets it from the migrations, whatever its dashboard says.
+-- `api.auto_expose_new_tables = false` in supabase/config.jsonc matches it on the local
+-- stack. Both are partial: they leave some privileges, such as truncate, references,
+-- trigger and maintain on new tables. These statements revoke every default privilege, and every project gets them
+-- from the migrations, whatever its dashboard says.
 --
 -- PostgreSQL grants execute on functions to PUBLIC through its global default, which a
 -- per-schema `in schema public` revoke cannot remove, so that statement is global.
