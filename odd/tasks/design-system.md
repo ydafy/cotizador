@@ -1,5 +1,7 @@
 # Design system foundation (T7)
 
+Status: closed
+
 Task T7 of `odd/tasks/setup.md`, issue #8. One DTCG token file becomes the mobile Restyle theme and the admin CSS variables, with a contrast gate in CI, a `DESIGN.md` for agents, the chamfered `<Sillar>` block on mobile, and ADR 0008. Direction: `design/brand-form-language/01-sillar.html`. Read `odd/tasks/setup.md` S16, S17, L10, L12 and L15 (L15 lives on PR #3 until it merges) before working here.
 
 ## Specs
