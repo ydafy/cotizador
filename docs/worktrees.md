@@ -17,7 +17,13 @@ Open the agent session from the worktree folder, not from the main checkout.
 
 A new worktree has no local environment files: they are gitignored, and agents may not read or copy them. When the worktree needs them (to run an app or the Supabase stack), the maintainer copies each app's local environment file by hand from the main checkout into the same place in the worktree. The `.env.example` next to each one lists the variables.
 
-Only one worktree may run the local Supabase stack at a time. The stack uses fixed ports until issue #24 gives each worktree its own, so run `bun run db:stop` in one worktree before `bun run db:start` in another.
+Each worktree runs its own local Supabase stack. The stack mode in `supabase/config.jsonc` gives every worktree and branch its own ports and data, so several worktrees can run `bun run db:start` at once. Each running stack takes about 2 GB of memory; stop the ones you are not using with `bun run db:stop`.
+
+The ports are assigned on the first start and stay the same for that worktree. To point the apps at this worktree's stack, run `bun run db:env` with the stack running. It prints one block per app with the Supabase URL and publishable key. Paste each block into that app's local environment file, replacing the old lines. It never prints the secret key. On a physical phone, replace `127.0.0.1` with your computer's LAN address.
+
+The CLI pins the image of every local service in `supabase/supabase.lock`, which is committed so every worktree and CI run the same versions. If a newer CLI cannot read a stack it saved before, destroy that stack with `supabase stack destroy --yes` from the worktree and start it again. This deletes the stack's local data, which `bun run db:reset` would rebuild anyway. If stack mode itself fails, `SUPABASE_EXPERIMENTAL_STACK=0 bun run db:start` starts the classic stack on the CLI's default ports, one worktree at a time.
+
+When you remove a worktree, its stack stays in Docker. `supabase stack prune` destroys the stacks whose folder no longer exists, for every project on the machine, not only this one. Run it with `--dry-run` first to see the list.
 
 ## Remove a worktree
 
