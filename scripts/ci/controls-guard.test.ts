@@ -79,6 +79,9 @@ describe('control paths', () => {
     'scripts/guards/agent-instructions.ts',
     // What the pre-push hook runs.
     'scripts/dev/review-local.ts',
+    // What the required database job runs.
+    'scripts/dev/database-types.ts',
+    'scripts/verify/run-harnesses.ts',
     // CodeRabbit rules.
     '.coderabbit.yaml',
     // Lint configs, root and nested.
@@ -102,6 +105,8 @@ describe('control paths', () => {
     'packages/pricing/prettier.config.ts',
     // Task runner, migration lint, end-to-end tests, mobile release.
     'turbo.json',
+    'turbo.jsonc',
+    'apps/admin/turbo.jsonc',
     'apps/admin/turbo.json',
     'packages/design-tokens/turbo.json',
     '.squawk.toml',
@@ -133,14 +138,16 @@ describe('control paths', () => {
     'scripts/dev/review-local.test.ts',
     'scripts/dev/pre-push-hook.test.ts',
     'scripts/dev/worktree-clean.ts',
-    'scripts/verify/run-harnesses.ts',
+    'scripts/dev/database-types.test.ts',
+    'scripts/verify/README.md',
+    'scripts/verify/run-harnesses.test.ts',
     'docs/AGENTS.md.bak',
     'docs/my-AGENTS.md',
     'apps/admin/tsconfig-notes.md',
     'apps/admin/src/oxlint-rules.ts',
     'docs/prettier.md',
     'docs/turbo.json.md',
-    'apps/admin/turbo.jsonc',
+    'docs/turbo.jsonc.md',
     'docs/renovate.json.md',
     'apps/admin/renovate.json',
     'e2e/playwright.config.ts',
@@ -257,6 +264,19 @@ describe('manifestControlChanged', () => {
       devDependencies: { oxlint: '1.97.0' },
     });
     expect(manifestControlChanged(base, head)).toBe(true);
+  });
+
+  it('counts a changed prettier field', () => {
+    const before = manifest({ prettier: { semi: false }, version: '1.0.0' });
+    const after = manifest({ prettier: { semi: true }, version: '1.0.0' });
+    expect(manifestControlChanged(before, after)).toBe(true);
+    expect(manifestControlChanged(null, after)).toBe(true);
+    expect(
+      manifestControlChanged(
+        before,
+        manifest({ prettier: { semi: false }, version: '1.1.0' }),
+      ),
+    ).toBe(false);
   });
 
   it('counts a removed scripts field', () => {
@@ -443,10 +463,11 @@ describe('runLive', () => {
   const FILES_CALL =
     'api --paginate repos/o/r/pulls/7/files --jq .[] | [.filename, .previous_filename, .status] | tojson';
   const EVENTS_CALL =
-    'api --paginate repos/o/r/issues/7/events --jq .[] | select(.event == "labeled" and .label.name == "maintainer-approved") | .created_at';
+    'api --paginate repos/o/r/issues/7/events --jq .[] | select((.event == "labeled" and .label.name == "maintainer-approved") or .event == "base_ref_changed") | "\\(.event) \\(.created_at)"';
   const SUITES_CALL = `api --paginate repos/o/r/commits/${HEAD}/check-suites --jq .check_suites[].created_at`;
   const SEEN = '2026-12-15T10:00:00Z\n2026-12-15T09:00:00Z\n';
   const STALE = `the maintainer-approved label predates the head commit hhhhhhh: after reviewing the latest push, run \`gh pr edit 7 --remove-label maintainer-approved\`, then add it again`;
+  const BASE_STALE = `the maintainer-approved label predates the latest change of the base branch: after reviewing the pull request against its new base, run \`gh pr edit 7 --remove-label maintainer-approved\`, then add it again`;
   const NO_EVENT =
     'found no event that added the maintainer-approved label: remove it and add it again after reviewing the latest push';
 
@@ -539,7 +560,8 @@ describe('runLive', () => {
     );
 
   it('passes with a label added after GitHub first saw the head commit', () => {
-    const events = '2026-12-14T08:00:00Z\n2026-12-15T09:30:00Z\n';
+    const events =
+      'labeled 2026-12-14T08:00:00Z\nlabeled 2026-12-15T09:30:00Z\n';
     const { gh } = labeled({ [EVENTS_CALL]: events, [SUITES_CALL]: SEEN });
     expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
       exitCode: 0,
@@ -548,11 +570,26 @@ describe('runLive', () => {
     });
   });
 
-  it('fails a label added before the head commit, or with no labeled event', () => {
+  it('passes with a label added after both the head commit and a base change', () => {
+    const events =
+      'base_ref_changed 2026-12-15T09:40:00Z\nlabeled 2026-12-15T09:41:00Z\n';
+    const { gh } = labeled({ [EVENTS_CALL]: events, [SUITES_CALL]: SEEN });
+    expect(runLive(gh, { repo: 'o/r', pr: 7 }).exitCode).toBe(0);
+  });
+
+  it('fails a label added before the head commit or a base change, or with no labeled event', () => {
     const cases: [string, string][] = [
-      ['2026-12-15T08:59:59Z\n', STALE],
-      ['2026-12-15T09:00:00Z\n', STALE],
+      ['labeled 2026-12-15T08:59:59Z\n', STALE],
+      ['labeled 2026-12-15T09:00:00Z\n', STALE],
       ['', NO_EVENT],
+      [
+        'labeled 2026-12-15T09:30:00Z\nbase_ref_changed 2026-12-15T09:40:00Z\n',
+        BASE_STALE,
+      ],
+      [
+        'base_ref_changed 2026-12-15T09:40:00Z\nlabeled 2026-12-15T09:40:00Z\n',
+        BASE_STALE,
+      ],
     ];
     for (const [events, line] of cases) {
       const { gh } = labeled({ [EVENTS_CALL]: events, [SUITES_CALL]: SEEN });
@@ -565,7 +602,7 @@ describe('runLive', () => {
   });
 
   it('fails with 2 when it cannot read the check suites of the head', () => {
-    const { gh } = labeled({ [EVENTS_CALL]: '2026-12-15T11:00:00Z\n' });
+    const { gh } = labeled({ [EVENTS_CALL]: 'labeled 2026-12-15T11:00:00Z\n' });
     const result = runLive(gh, { repo: 'o/r', pr: 7 });
     expect(result.exitCode).toBe(2);
     expect(result.errors).toEqual([

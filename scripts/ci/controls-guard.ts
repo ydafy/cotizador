@@ -41,6 +41,10 @@ export const CONTROL_PATHS = [
   'scripts/guards/**',
   // What the pre-push hook runs before the tests: the CodeRabbit CLI record.
   'scripts/dev/review-local.ts',
+  // What the required `database` job in ci.yml runs: `bun run db:types:check`
+  // and `bun run verify:harnesses`.
+  'scripts/dev/database-types.ts',
+  'scripts/verify/run-harnesses.ts',
   // CodeRabbit's review rules, which the coderabbit-gate check relies on.
   '.coderabbit.yaml',
   // Lint rules, root and nested configs.
@@ -55,6 +59,7 @@ export const CONTROL_PATHS = [
   '**/.prettierignore',
   // The tasks `bun run check` runs, and package-level overrides of them.
   '**/turbo.json',
+  '**/turbo.jsonc',
   // Migration lint rules (`bun run db:lint:migrations`).
   '.squawk.toml',
   // End-to-end tests (`bun run test:e2e`).
@@ -81,6 +86,8 @@ export const EMPTY_CONTROL_PATHS: Record<string, string> = {
     'Oxlint also reads .oxlintrc.json; the repository uses oxlint.config.ts',
   '**/prettier.config.*':
     'Prettier also reads prettier.config.*; the repository uses .prettierrc.js',
+  '**/turbo.jsonc':
+    'Turborepo also reads turbo.jsonc; the repository uses turbo.json',
 };
 
 // Our own skills are not controls, even their AGENTS.md files.
@@ -97,14 +104,17 @@ export const LEFT_OUT: Record<string, string> = {
     'Prettier reads it, but it changes often and the risk is low',
   'supabase/config.jsonc': 'already a coderabbit-gate critical path',
   'apps/mobile/eas.json': 'app build config, not enforcement',
-  'scripts/dev/**': 'developer tools, not enforcement',
-  'scripts/verify/**': 'verification harnesses, not enforcement',
+  'scripts/dev/**':
+    'developer tools that a required check runs only as tests; review-local.ts and database-types.ts are controls',
+  'scripts/verify/**':
+    'verification harnesses that a required check runs only as tests; run-harnesses.ts is a control',
 };
 
 const LABEL = 'maintainer-approved';
 const NO_CONTROL = 'no control path changed: no maintainer approval needed';
 const APPROVED = `changes a control path and has the ${LABEL} label`;
-const MANIFEST_FIELDS = ['scripts', 'lint-staged'];
+// `prettier` is a Prettier config, which Prettier reads before its config files.
+const MANIFEST_FIELDS = ['scripts', 'lint-staged', 'prettier'];
 const USAGE = [
   'usage: bun scripts/ci/controls-guard.ts --pr <number>',
   '       bun scripts/ci/controls-guard.ts --input <state.json>',
@@ -185,6 +195,8 @@ export type Approval = {
   headSeenAt: string;
   // The newest `labeled` event for the label, or null when there is none.
   labeledAt: string | null;
+  // The newest `base_ref_changed` event, or null when the base never changed.
+  baseChangedAt?: string | null;
 };
 
 export type GuardResult = { exitCode: 0 | 1; lines: string[] };
@@ -202,12 +214,20 @@ export function decideGuard(state: GuardState): GuardResult {
   if (lines.length === 0) return { exitCode: 0, lines: [NO_CONTROL] };
   const { pr, approval } = state;
   if (state.labels.includes(LABEL)) {
-    if (approval?.labeledAt && isAfter(approval.labeledAt, approval.headSeenAt))
-      return { exitCode: 0, lines: [APPROVED] };
+    const labeledAt = approval?.labeledAt;
+    const afterHead =
+      labeledAt != null && isAfter(labeledAt, approval?.headSeenAt ?? '');
+    const baseChangedAt = approval?.baseChangedAt ?? null;
+    const afterBase =
+      baseChangedAt === null ||
+      (labeledAt != null && isAfter(labeledAt, baseChangedAt));
+    if (afterHead && afterBase) return { exitCode: 0, lines: [APPROVED] };
     lines.push(
-      approval?.labeledAt
-        ? `the ${LABEL} label predates the head commit ${approval.headSha.slice(0, 7)}: after reviewing the latest push, run \`gh pr edit ${pr} --remove-label ${LABEL}\`, then add it again`
-        : `found no event that added the ${LABEL} label: remove it and add it again after reviewing the latest push`,
+      afterHead
+        ? `the ${LABEL} label predates the latest change of the base branch: after reviewing the pull request against its new base, run \`gh pr edit ${pr} --remove-label ${LABEL}\`, then add it again`
+        : labeledAt && approval
+          ? `the ${LABEL} label predates the head commit ${approval.headSha.slice(0, 7)}: after reviewing the latest push, run \`gh pr edit ${pr} --remove-label ${LABEL}\`, then add it again`
+          : `found no event that added the ${LABEL} label: remove it and add it again after reviewing the latest push`,
     );
   }
   return {
@@ -261,7 +281,10 @@ function isApproval(value: unknown): value is Approval {
     isRecord(value) &&
     typeof value.headSha === 'string' &&
     typeof value.headSeenAt === 'string' &&
-    (value.labeledAt === null || typeof value.labeledAt === 'string')
+    (value.labeledAt === null || typeof value.labeledAt === 'string') &&
+    (value.baseChangedAt === undefined ||
+      value.baseChangedAt === null ||
+      typeof value.baseChangedAt === 'string')
   );
 }
 
@@ -412,8 +435,8 @@ export function readPullRequest(
   };
 }
 
-// The newest `labeled` event for the label, and the earliest check suite of
-// the head commit. No check suite fails closed: GitHub always makes one for
+// The newest `labeled` event for the label, the newest base change, and the
+// earliest check suite of the head commit. No check suite fails closed: GitHub always makes one for
 // the push that runs this check.
 function readApproval(
   gh: Exec,
@@ -426,14 +449,25 @@ function readApproval(
       .split('\n')
       .filter(Boolean)
       .toSorted((a, b) => Date.parse(a) - Date.parse(b));
-  const labeled = times(
-    [
+  const events = must(
+    gh([
+      'api',
+      '--paginate',
       `repos/${repo}/issues/${pr}/events`,
       '--jq',
-      `.[] | select(.event == "labeled" and .label.name == "${LABEL}") | .created_at`,
-    ],
+      `.[] | select((.event == "labeled" and .label.name == "${LABEL}") or .event == "base_ref_changed") | "\\(.event) \\(.created_at)"`,
+    ]),
     'reading the label events',
-  );
+  )
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.split(' '));
+  const newest = (event: string) =>
+    events
+      .filter(([name]) => name === event)
+      .map(([, at = '']) => at)
+      .toSorted((a, b) => Date.parse(a) - Date.parse(b))
+      .at(-1) ?? null;
   const what = `reading the check suites of ${headSha}`;
   const [headSeenAt] = times(
     [
@@ -444,7 +478,12 @@ function readApproval(
     what,
   );
   if (headSeenAt === undefined) throw new Error(`${what} failed: none found`);
-  return { headSha, headSeenAt, labeledAt: labeled.at(-1) ?? null };
+  return {
+    headSha,
+    headSeenAt,
+    labeledAt: newest('labeled'),
+    baseChangedAt: newest('base_ref_changed'),
+  };
 }
 
 export type LiveResult = {
