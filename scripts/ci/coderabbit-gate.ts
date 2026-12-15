@@ -40,9 +40,14 @@ export const CRITICAL_PATHS = [
   'scripts/ci/**',
   // Money.
   'packages/pricing/**',
-  // Review and agent rules.
+  // Review and agent rules, and the Git hooks and script that enforce them.
   '.coderabbit.yaml',
   '**/AGENTS.md',
+  '.husky/**',
+  'scripts/dev/review-local.ts',
+  '.pi/**',
+  '.agents/skills/**',
+  'skills-lock.json',
 ];
 
 const ROUND_CAP = 2;

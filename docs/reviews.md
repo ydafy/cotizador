@@ -2,7 +2,7 @@
 
 CodeRabbit reviews every pull request. Its hourly review limit is shared with the maintainer's other repository, so a critical pull request gets a CodeRabbit CLI review on your machine first, and each kind of review stops after 2 rounds.
 
-A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL, CI, pricing, auth, review and agent rules. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
+A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL, CI, pricing, auth, review and agent rules (including Pi agents, skills, and `skills-lock.json`), the Git hooks, and `review:local` itself. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
 
 ## The flow for a critical pull request
 

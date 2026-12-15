@@ -76,6 +76,12 @@ describe('isCriticalPath', () => {
     '.coderabbit.yaml',
     'AGENTS.md',
     'apps/mobile/AGENTS.md',
+    '.husky/pre-push',
+    'scripts/dev/review-local.ts',
+    '.pi/agents/pr-reviewer.md',
+    '.pi/settings.json',
+    '.agents/skills/pr-review-discipline/SKILL.md',
+    'skills-lock.json',
   ])('%s is critical', (path) => {
     expect(isCriticalPath(path)).toBe(true);
   });
