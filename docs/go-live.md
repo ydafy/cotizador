@@ -35,7 +35,7 @@ Supabase:
 
 Sentry:
 
-- [x] Projects for the mobile app (React Native) and the admin (React), with their DSNs: `cotizador-mobile` and `cotizador-admin` in the organization `unu-zl`. These slugs are the values of `SENTRY_PROJECT` and `SENTRY_ORG`.
+- [x] Projects for the mobile app (React Native) and the admin (React): slugs `cotizador-mobile` and `cotizador-admin` in the organization `unu-zl`. These slugs are the values of `SENTRY_PROJECT` and `SENTRY_ORG`, not DSNs. Each project's DSN, a URL from its Client Keys (DSN) settings, goes in `EXPO_PUBLIC_SENTRY_DSN` or `VITE_SENTRY_DSN`.
 - [x] Organization settings, Security & Privacy: Require Data Scrubber, Require Using Default Scrubbers, and Prevent Storing of IP Addresses on.
 - [ ] An organization auth token for source map uploads, stored as `SENTRY_AUTH_TOKEN` in EAS (sensitive) and Vercel, next to `SENTRY_ORG` and `SENTRY_PROJECT`.
 
