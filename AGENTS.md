@@ -85,7 +85,7 @@ Run from the repository root. `package.json` is the source of truth for scripts.
 
 ## Git
 
-- A delicate pull request, as [ADR 0009](docs/adr/0009-merge-delicate-pull-requests-after-an-independent-verdict.md) defines it, merges only after the `pr-reviewer` subagent returns "merge", run from a session that did not write the code.
+- A delicate pull request, as [ADR 0010](docs/adr/0010-let-the-writing-session-ask-a-fresh-subagent-for-the-merge-verdict.md) defines it, merges only after the `pr-reviewer` subagent returns "merge". The writing session may launch it with only the pull request number, posts the verdict on the pull request, and follows it. "do not merge" or a second "merge after changes" goes to the maintainer.
 - Use Conventional Commits. The commit-msg hook rejects other headers.
 - Target about 400 changed lines per commit, generated files included. Plan the split when you plan the task, one commit per layer (SQL, shared code, UI).
 - Generated files, such as the Supabase types, go in the same commit as the migration that produced them.
@@ -99,6 +99,6 @@ When you find a bug, gap, or idea that is not part of the task, do not fix it. O
 
 - Code, identifiers, comments, tests, commits, and docs are in English. UI copy is Spanish for Mexico with "tú" ([`docs/conventions.md`](docs/conventions.md)).
 - Speak up. When you see a risk or a better practice, say so with a recommendation and ask for a decision. Sort it by the foundation-versus-capacity rule in [`docs/conventions.md`](docs/conventions.md).
-- CodeRabbit reviews only on request, and only critical pull requests need it: the `coderabbit-gate` check blocks a pull request that touches a critical path (SQL, pricing, auth, workflows: [`scripts/ci/coderabbit-gate.ts`](scripts/ci/coderabbit-gate.ts)) until a completed review covers the head commit's diff. Open the pull request after `review:local` is clean, then comment `@coderabbitai review` once per round. Do not request a review for other pull requests: the weekly budget is shared ([`docs/reviews.md`](docs/reviews.md)).
-- Before you push a critical pull request, run `bun run review:local`; the pre-push hook refuses it otherwise. At most 2 CLI rounds and 2 pull request rounds: after round 2, only critical or major findings change code, and minor ones are answered, resolved and filed as an issue ([`docs/reviews.md`](docs/reviews.md)).
+- CodeRabbit reviews only on request, and only critical pull requests need it. The `coderabbit-gate` check blocks a pull request that touches a critical path (SQL, pricing, auth, workflows: [`scripts/ci/coderabbit-gate.ts`](scripts/ci/coderabbit-gate.ts)) until a completed review covers the head commit's diff. Open the pull request after `review:local` is clean. Comment `@coderabbitai review` once per round, only when the gate asks for a review. Do not request a review for other pull requests: the weekly budget is shared ([`docs/reviews.md`](docs/reviews.md)).
+- Before you push a critical pull request, run `bun run review:local`. The pre-push hook refuses the push otherwise. The CLI stops after 2 rounds. After 2 pull request rounds, only critical or major findings change code, and the gate still needs a review of each new commit. Answer minor findings, resolve them, and file them as an issue ([`docs/reviews.md`](docs/reviews.md)).
 - If an unrelated failure blocks verification, report the command and its output and stop for a decision. Never weaken a test to get green.

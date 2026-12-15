@@ -19,7 +19,7 @@
 //   (retargeted or force-pushed) does not count.
 // - The workflow and this script as the pull request has them. A pull request
 //   that edits them can pass itself, so the gate catches honest mistakes, not
-//   a hostile change: they are delicate under ADR 0009, and the pr-reviewer
+//   a hostile change: they are delicate under ADR 0010, and the pr-reviewer
 //   verdict and the maintainer read that diff before merging.
 //
 // Past ROUND_CAP completed reviews of the pull request, the gate prints the
@@ -33,9 +33,10 @@
 import { parseArgs } from 'node:util';
 
 // Globs as Bun.Glob reads them. A path with an `/auth/` folder is critical too.
-// Auth and roles: the `/auth/` folder rule in isCriticalPath.
-// Other scripts, docs and agent rules fail loudly and are cheap to fix, so CI,
-// tests and `review:local` cover them (docs/reviews.md).
+// A mistake in other scripts, docs and agent rules is cheaper to undo, and tests,
+// CI and `review:local` catch most of them. A broken guard can still pass
+// silently, so CI, hooks and agent rules get the pr-reviewer verdict
+// (docs/reviews.md).
 export const CRITICAL_PATHS = [
   // Database: migrations, RLS and grants.
   'supabase/**',
