@@ -18,8 +18,9 @@
 //   review. A review that started before the base branch changed
 //   (retargeted or force-pushed) does not count.
 // - The workflow and this script as the pull request has them. A pull request
-//   that edits them can pass itself; both paths are critical, so the maintainer
-//   reads that diff before merging.
+//   that edits them can pass itself, so the gate catches honest mistakes, not
+//   a hostile change: they are delicate under ADR 0009, and the pr-reviewer
+//   verdict and the maintainer read that diff before merging.
 //
 // Past ROUND_CAP completed reviews of the pull request, the gate prints the
 // round so the cap in docs/reviews.md is visible; it never blocks on it.
@@ -32,17 +33,17 @@
 import { parseArgs } from 'node:util';
 
 // Globs as Bun.Glob reads them. A path with an `/auth/` folder is critical too.
+// Auth and roles: the `/auth/` folder rule in isCriticalPath.
+// Other scripts, docs and agent rules fail loudly and are cheap to fix, so CI,
+// tests and `review:local` cover them (docs/reviews.md).
 export const CRITICAL_PATHS = [
-  // Database, RLS and grants.
+  // Database: migrations, RLS and grants.
   'supabase/**',
-  // CI, deploys and the checks they run.
-  '.github/**',
-  'scripts/ci/**',
-  // Money.
+  // Pricing: quote math and margin floors.
   'packages/pricing/**',
-  // Review and agent rules.
-  '.coderabbit.yaml',
-  '**/AGENTS.md',
+  // Workflows: secrets, token permissions and pinned actions. A mistake there
+  // keeps CI green.
+  '.github/workflows/**',
 ];
 
 const ROUND_CAP = 2;
@@ -190,7 +191,7 @@ function decideReview(state: GateState): GateResult {
   lines.push(
     latest && latest.conclusion === null
       ? `a CodeRabbit review of ${head} is in progress; this check re-runs when it finishes`
-      : `waiting for a CodeRabbit review of ${head}; after fixing its findings, comment \`@coderabbitai review\``,
+      : `waiting for a CodeRabbit review of ${head}; CodeRabbit reviews only on request: comment \`@coderabbitai review\` once`,
   );
   if (latest) {
     const title = latest.output.title ? ` (${latest.output.title})` : '';
