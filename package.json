@@ -37,6 +37,7 @@
     "verify:harnesses": "bun scripts/verify/run-harnesses.ts",
     "review:local": "bun scripts/dev/review-local.ts",
     "worktree:clean": "bun scripts/dev/worktree-clean.ts",
+    "issue:new": "bun scripts/dev/issue-new.ts",
     "prepare": "husky"
   },
   "lint-staged": {
