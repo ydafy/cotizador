@@ -334,6 +334,22 @@ describe('main', () => {
     ]);
   });
 
+  it('leaves a group unchanged when its heading appears twice', () => {
+    const body = `### What happens\n\nSteps\n\n### Priority\n\n${HIGH}\n\n${formBody(LOW, 'db')}`;
+    const result = run(['9'], { body });
+    expect(result.exitCode).toBe(0);
+    expect(result.writes[0]?.args).toEqual([
+      'issue',
+      'edit',
+      '9',
+      '--add-label',
+      'area:db',
+    ]);
+    expect(result.writes[1]?.stdin).toContain(
+      "- The `### Priority` heading appears more than once. Keep only the form's own heading.",
+    );
+  });
+
   it('treats an empty answer as not one of the options', () => {
     const result = run(['9'], { body: formBody('', 'db') });
     expect(result.writes[1]?.stdin).toContain(

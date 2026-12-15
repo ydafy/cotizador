@@ -73,13 +73,15 @@ An issue blocks the launch when it is a money, data loss, security, or privacy d
 
 It blocks when the answer is serious harm, expensive to change later, or silent. A broken main journey also blocks: the owner publishes a tariff, a seller quotes and negotiates, and the owner approves a request below the floor. A legal or app store requirement blocks too. Never add an issue to the milestone to get it noticed.
 
-When it blocks, set the milestone and comment `Go-live: blocks launch.` with the rule and a one-line reason:
+An unfixed vulnerability never goes in an issue or the milestone, as "Report a vulnerability" says. It blocks the launch until it is fixed.
+
+When any other issue blocks, set the milestone and comment `Go-live: blocks launch.` with the rule and a one-line reason:
 
 ```bash
 gh issue edit <N> -R ydafy/cotizador --milestone Go-live
 ```
 
-When it does not block, say so in your report to the maintainer. An unfixed vulnerability never goes in an issue or the milestone, as "Report a vulnerability" says. It blocks the launch until it is fixed.
+When it does not block, say so in your report to the maintainer.
 
 ## Record an idea
 
@@ -124,7 +126,15 @@ Open Findings, Ideas, Bugs, and agent mistakes with `bun run issue:new`, never w
 
 4. Run the same command without `--dry-run`. It prints the new issue's URL.
 
-The command adds the form's title prefix (`[Finding] `) and labels, and writes one `### <label>` heading per field, in form order. Before it calls `gh`, it refuses a missing required answer, a field the form does not have, a dropdown answer that is not exactly one option (it lists the valid options), a free-text line that starts with `###` and a space, which would read as another section, and a free-text answer that opens a code fence without closing it, which would hide the next sections. A field the form renders as a code block, such as a Finding's Evidence, keeps such lines. If `gh` fails, check the issue list before you run the command again, so you do not open the issue twice.
+The command adds the form's title prefix (`[Finding] `) and labels, and writes one `### <label>` heading per field, in form order. Before it calls `gh`, it refuses:
+
+- a missing required answer;
+- a field the form does not have;
+- a dropdown answer that is not exactly one option (it lists the valid options);
+- a free-text line that starts with `###` and a space, which would read as another section;
+- a free-text answer that opens a code fence without closing it, which would hide the next sections.
+
+A field the form renders as a code block, such as a Finding's Evidence, keeps `###` lines. If `gh` fails, check the issue list before you run the command again, so you do not open the issue twice.
 
 If the body of a Finding, Idea, or Bug later loses its `### Priority` or `### Area` answer, such as after an edit by hand, the labeler leaves that label unchanged. It comments once on the issue with the valid options. Fix the body, and the labeler runs again on the edit.
 

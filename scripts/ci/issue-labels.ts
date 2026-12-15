@@ -75,7 +75,7 @@ const GROUPS: Group[] = [
   },
 ];
 
-type Problem = 'missing' | 'many' | 'unmatched';
+type Problem = 'missing' | 'repeated' | 'many' | 'unmatched';
 type Resolved =
   { group: Group; label: string } | { group: Group; problem: Problem };
 
@@ -91,6 +91,10 @@ function answerLines(lines: string[], heading: string): string[] | undefined {
 }
 
 function resolve(lines: string[], group: Group): Resolved {
+  // A heading typed into a free-text answer would add a second section, and
+  // either copy could be the dropdown's, so neither one is trusted.
+  const headings = lines.filter((line) => line === `### ${group.heading}`);
+  if (headings.length > 1) return { group, problem: 'repeated' };
   const answer = answerLines(lines, group.heading);
   if (answer === undefined) return { group, problem: 'missing' };
   if (answer.length > 1) return { group, problem: 'many' };
@@ -143,6 +147,8 @@ function missingAnswersComment(failed: { group: Group; problem: Problem }[]) {
   const reasons = failed.map(({ group, problem }) => {
     if (problem === 'missing')
       return `- The \`### ${group.heading}\` heading is missing.`;
+    if (problem === 'repeated')
+      return `- The \`### ${group.heading}\` heading appears more than once. Keep only the form's own heading.`;
     if (problem === 'many')
       return `- The \`### ${group.heading}\` heading must keep exactly one option.`;
     return `- The \`### ${group.heading}\` answer is not one of the options.`;
