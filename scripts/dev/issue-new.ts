@@ -90,6 +90,30 @@ function fence(value: string, language: string): string {
   return `${ticks}${language}\n${value}\n${ticks}`;
 }
 
+// Whether a Markdown answer leaves a code fence open: an open fence would
+// swallow the sections appended after it, such as "### Priority".
+function hasOpenFence(value: string): boolean {
+  let open: { char: string; length: number } | undefined;
+  for (const line of value.split('\n')) {
+    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (!match?.[1]) continue;
+    const marker = match[1];
+    const char = marker.charAt(0);
+    if (open === undefined) {
+      // A backtick fence's info string cannot contain a backtick.
+      if (char === '`' && match[2]?.includes('`')) continue;
+      open = { char, length: marker.length };
+    } else if (
+      char === open.char &&
+      marker.length >= open.length &&
+      match[2]?.trim() === ''
+    ) {
+      open = undefined;
+    }
+  }
+  return open !== undefined;
+}
+
 function optionList(options: string[]): string {
   return options.map((option) => `\n  ${option}`).join('');
 }
@@ -146,6 +170,12 @@ export function buildIssue(
     ) {
       problems.push(
         `${name} has a line that starts with "### ", which the labeler reads as a section heading. Use "####" or plain text.`,
+      );
+      continue;
+    }
+    if (field.attributes.render === undefined && hasOpenFence(value)) {
+      problems.push(
+        `${name} opens a code fence it does not close, which would hide the next sections from the labeler. Close it or remove it.`,
       );
       continue;
     }

@@ -168,6 +168,27 @@ describe('buildIssue', () => {
     ]);
   });
 
+  it('refuses a free-text answer with an unclosed code fence', () => {
+    for (const what of ['Steps:\n```text\nlog', 'Steps:\n~~~\nlog']) {
+      expect(
+        problemsOf(() =>
+          buildIssue(FORM, 's', { what, priority: 'Low (two)' }),
+        ),
+      ).toEqual([
+        '"what" (What happens) opens a code fence it does not close, which would hide the next sections from the labeler. Close it or remove it.',
+      ]);
+    }
+  });
+
+  it('keeps a free-text answer with a closed code fence', () => {
+    const issue = buildIssue(FORM, 's', {
+      what: 'Steps:\n```text\nlog\n```',
+      priority: 'Low (two)',
+    });
+    expect(issue.body).toContain('Steps:\n```text\nlog\n```');
+    expect(issue.body).toContain('### Priority\n\nLow (two)\n');
+  });
+
   it('keeps "###" inside a line and inside a rendered block', () => {
     const issue = buildIssue(FORM, 's', {
       what: 'The parser reads ### Priority headings.',
