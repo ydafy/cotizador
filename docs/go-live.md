@@ -8,7 +8,7 @@ The maintainer creates these accounts. Agents never create or change them.
 
 - [ ] Supabase organization with the staging and production projects.
 - [x] Sentry projects for `apps/mobile` and `apps/admin`, with the alert rule "new issue, send an email". Organization `unu-zl`, alerts `Page: new or regressed issue` and `Page: high volume` (more than 100 events in an issue within an hour), both on all projects and environments, emailing the maintainer.
-- [ ] Expo account and EAS project for `apps/mobile`.
+- [x] Expo account and EAS project for `apps/mobile`: project `cotizador` in the organization `unu-mx` (Free plan), separate from the maintainer's personal account so its build quota is its own.
 - [ ] Apple Developer Program account.
 - [ ] Google Play Console account.
 - [x] GitHub repository ruleset on `main`: pull requests only, required checks, no force-push, no deletion.
@@ -41,8 +41,8 @@ Sentry:
 
 Expo and EAS:
 
-- [ ] Final app identifier chosen. `apps/mobile/app.json` holds the placeholder `mx.cotizador.app` for `ios.bundleIdentifier` and `android.package`; neither can change after the first store upload.
-- [ ] `bunx eas-cli init` run in `apps/mobile`, and the `extra.eas.projectId` and `owner` it writes to `app.json` committed through a pull request.
+- [x] `bunx eas-cli init` run in `apps/mobile`, and the `extra.eas.projectId` and `owner` it writes to `app.json` committed through a pull request.
+- [ ] Final app identifier chosen before the first store upload, together with the Apple and Google accounts. `apps/mobile/app.json` holds the placeholder `mx.cotizador.app` for `ios.bundleIdentifier` and `android.package`; EAS builds work with it, but neither can change after the first store upload. It needs no domain: the reverse-domain form is a convention that the stores do not verify.
 - [ ] GitHub repository connected in the Expo project settings with base directory `apps/mobile`, so the EAS workflows run on push.
 - [ ] EAS environment variables in `preview` and `production`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` as plain text, and `SENTRY_AUTH_TOKEN` as sensitive. `EXPO_PUBLIC_APP_ENV` comes from `eas.json`.
 - [ ] Google Play: the app created, its first build uploaded by hand (Google requires it before uploads through the API), and a service account key added to the EAS credentials.
