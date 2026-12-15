@@ -11,15 +11,15 @@ Cotizador (working name) is a B2B app for ready-mix concrete plants in Mexico. T
 
 Each workspace's `package.json` is the source of truth for versions. Read it instead of assuming one.
 
-| Path           | What                                                                   | Read first                                                                                                                   |
-| -------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `apps/mobile/` | Expo app for sellers and the owner                                     | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
-| `apps/admin/`  | React + Vite admin for the owner                                       | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
-| `packages/`    | Shared code, such as Zod contracts and pricing logic                   | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
-| `tooling/`     | Shared configs for TypeScript, Oxlint, and Prettier                    |                                                                                                                              |
-| `supabase/`    | Declarative schema, migrations, pgTAP tests, local stack               | [ADR 0003](docs/adr/0003-scope-every-row-to-a-company.md), [ADR 0004](docs/adr/0004-store-exact-numbers-with-their-units.md) |
-| `docs/`        | Decisions, conventions, launch checklist, maintenance                  | [`docs/adr/README.md`](docs/adr/README.md)                                                                                   |
-| `odd/tasks/`   | One document per feature. Its `## Specs` and `## Log` say what it asks |                                                                                                                              |
+| Path           | What                                                                                                                                          | Read first                                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `apps/mobile/` | Expo app for sellers and the owner                                                                                                            | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
+| `apps/admin/`  | React + Vite admin for the owner                                                                                                              | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
+| `packages/`    | Shared code, such as Zod contracts and pricing logic                                                                                          | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
+| `tooling/`     | Shared configs for TypeScript, Oxlint, and Prettier                                                                                           |                                                                                                                              |
+| `supabase/`    | Declarative schema, migrations, pgTAP tests, local stack                                                                                      | [ADR 0003](docs/adr/0003-scope-every-row-to-a-company.md), [ADR 0004](docs/adr/0004-store-exact-numbers-with-their-units.md) |
+| `docs/`        | Decisions, conventions, launch checklist, maintenance                                                                                         | [`docs/adr/README.md`](docs/adr/README.md)                                                                                   |
+| `odd/tasks/`   | One document per feature. Its `## Specs` and `## Log` say what it asks. Each starts with `Status: active` or `Status: closed` after its title |                                                                                                                              |
 
 ## Verifying a change
 

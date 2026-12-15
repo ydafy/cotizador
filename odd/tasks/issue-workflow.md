@@ -1,5 +1,7 @@
 # Issue workflow
 
+Status: closed
+
 Bring Selene's issue workflow to this repository: a script that opens issues from the forms and lists similar issues first, rules for related issues and roadmaps, area and priority labels set by a workflow, a `Go-live` milestone, and an `agent-mistake` form.
 
 Reference implementation: ydafy/Selene-project `scripts/dev/issue-new.ts`, `scripts/dev/issue-new.test.ts`, `.github/workflows/issue-labels.yml`, `.github/ISSUE_TEMPLATE/*.yml`, `docs/findings.md`, `odd/tasks/issue-new.md`. Read them with `gh api repos/ydafy/Selene-project/contents/<path> -q .content | base64 -d`. Port what the specs ask, adapted to this repository; do not port unrelated Selene features.
