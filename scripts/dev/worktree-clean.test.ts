@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 
 import {
+  classifyIgnored,
   parseArgs,
   parseWorktrees,
   planWorktreeClean,
@@ -24,11 +25,28 @@ describe('parseArgs', () => {
       kind: 'run',
       target: 'feature',
       apply: false,
+      discardIgnored: false,
     });
     expect(parseArgs(['--yes', 'feature'])).toEqual({
       kind: 'run',
       target: 'feature',
       apply: true,
+      discardIgnored: false,
+    });
+  });
+
+  test('--discard-ignored accepts deleting the ignored files at risk', () => {
+    expect(parseArgs(['feature', '--discard-ignored'])).toEqual({
+      kind: 'run',
+      target: 'feature',
+      apply: false,
+      discardIgnored: true,
+    });
+    expect(parseArgs(['--discard-ignored', '--yes', 'feature'])).toEqual({
+      kind: 'run',
+      target: 'feature',
+      apply: true,
+      discardIgnored: true,
     });
   });
 
@@ -105,6 +123,90 @@ describe('resolveTarget', () => {
   );
 });
 
+const never = () => false;
+
+describe('classifyIgnored', () => {
+  test('skips regenerable output by folder, prefix and file name', () => {
+    const regenerable = [
+      'node_modules/',
+      'apps/admin/node_modules/',
+      'packages/x/node_modules/y/index.js',
+      '.turbo/',
+      'apps/admin/dist/',
+      'coverage/',
+      '.expo/',
+      'apps/mobile/.expo-shared/',
+      'web-build/',
+      'test-results/',
+      'playwright-report/',
+      'blob-report/',
+      '.codegraph/',
+      '.atl/',
+      '.husky/_/',
+      'supabase/.branches/',
+      'supabase/.temp/',
+      'apps/mobile/android/',
+      'apps/mobile/ios/',
+      'tsconfig.tsbuildinfo',
+      'apps/admin/tsconfig.app.tsbuildinfo',
+      'foo.log',
+      'logs/debug.log',
+      '.DS_Store',
+      'docs/Thumbs.db',
+      'desktop.ini',
+    ];
+    expect(classifyIgnored(regenerable, never, never)).toEqual({
+      atRisk: [],
+      links: [],
+    });
+  });
+
+  test('a lookalike of a regenerable name is at risk', () => {
+    const lookalikes = [
+      'node_modules_backup/',
+      'distribution/',
+      '.husky/hooks/',
+      'supabase/.branches-old/',
+      'apps/mobile/androidx/',
+      'log/',
+      'app.log.bak',
+    ];
+    expect(classifyIgnored(lookalikes, never, never)).toEqual({
+      atRisk: lookalikes,
+      links: [],
+    });
+  });
+
+  test('links and files identical to the main checkout are not at risk, a folder always is', () => {
+    const entries = [
+      '.env.local',
+      'apps/admin/.env.local',
+      'link',
+      'junction/',
+      'node_modules/',
+      'unknown-cache/',
+      'notes.txt',
+    ];
+    const checked: string[] = [];
+    const identical = (path: string) => {
+      checked.push(path);
+      return path === 'apps/admin/.env.local' || path === 'unknown-cache/';
+    };
+    const links = new Set(['link', 'junction', 'node_modules']);
+    expect(
+      classifyIgnored(entries, identical, (path) => links.has(path)),
+    ).toEqual({
+      atRisk: ['.env.local', 'unknown-cache/', 'notes.txt'],
+      links: ['link', 'junction', 'node_modules'],
+    });
+    expect(checked).toEqual([
+      '.env.local',
+      'apps/admin/.env.local',
+      'notes.txt',
+    ]);
+  });
+});
+
 test('trashDir is .trash under <main>-worktrees', () => {
   expect(trashDir(MAIN)).toBe(`${MAIN}-worktrees/.trash`);
   expect(trashDir(`${MAIN}/`)).toBe(`${MAIN}-worktrees/.trash`);
@@ -125,9 +227,116 @@ function input(overrides: Partial<CleanInput> = {}): CleanInput {
     headMerged: true,
     branchMerged: true,
     openPullRequests: [],
+    ignored: [],
+    discardIgnored: false,
+    links: [],
     ...overrides,
   };
 }
+
+const STEPS = [
+  `git worktree move ${TARGET} ${DEST}`,
+  `git worktree remove ${DEST}`,
+  'git worktree prune',
+  'git branch -D feat/x (merged into origin/main)',
+];
+
+describe('planWorktreeClean: ignored files', () => {
+  test('ignored files at risk block, .env files first, at most 10 listed', () => {
+    const ignored = [
+      'a.txt',
+      'b/',
+      'apps/admin/.env.local',
+      'c.txt',
+      'd.txt',
+      'e.txt',
+      'f.txt',
+      'g.txt',
+      'h.txt',
+      '.env',
+      'i.txt',
+      'j.txt',
+    ];
+    expect(planWorktreeClean(input({ ignored }))).toEqual({
+      blockers: [
+        `ignored files that exist only in ${TARGET} would be deleted: apps/admin/.env.local, .env, a.txt, b/, c.txt, d.txt, e.txt, f.txt, g.txt, h.txt (and 2 more): move them out, or add --discard-ignored to delete them`,
+      ],
+      warnings: [],
+      steps: STEPS,
+    });
+  });
+
+  test('--discard-ignored turns the blocker into a warning', () => {
+    expect(
+      planWorktreeClean(
+        input({ ignored: ['.env.local', 'x/'], discardIgnored: true }),
+      ),
+    ).toEqual({
+      blockers: [],
+      warnings: [
+        `deletes ignored files that exist only in ${TARGET}: .env.local, x/`,
+      ],
+      steps: STEPS,
+    });
+  });
+
+  test('ignored files that git could not list block unless --discard-ignored', () => {
+    expect(planWorktreeClean(input({ ignored: null }))).toEqual({
+      blockers: [
+        `could not list the ignored files of ${TARGET}: add --discard-ignored to delete them unchecked`,
+      ],
+      warnings: [],
+      steps: STEPS,
+    });
+    expect(
+      planWorktreeClean(input({ ignored: null, discardIgnored: true })),
+    ).toEqual({
+      blockers: [],
+      warnings: [
+        `could not list the ignored files of ${TARGET}, so they are deleted unchecked`,
+      ],
+      steps: STEPS,
+    });
+  });
+
+  test('--discard-ignored without files at risk adds nothing', () => {
+    expect(planWorktreeClean(input({ discardIgnored: true }))).toEqual({
+      blockers: [],
+      warnings: [],
+      steps: STEPS,
+    });
+  });
+
+  test('ignored links are unlinked after the move, before the removal', () => {
+    expect(
+      planWorktreeClean(input({ links: ['.env-link', 'apps/x/cache'] })).steps,
+    ).toEqual([
+      `git worktree move ${TARGET} ${DEST}`,
+      `unlink ${DEST}/.env-link (its target outside the worktree is kept)`,
+      `unlink ${DEST}/apps/x/cache (its target outside the worktree is kept)`,
+      `git worktree remove ${DEST}`,
+      'git worktree prune',
+      'git branch -D feat/x (merged into origin/main)',
+    ]);
+  });
+
+  test('a worktree resumed from the trash is named by its current path', () => {
+    const plan = planWorktreeClean(
+      input({
+        worktrees: [
+          input().worktrees[0]!,
+          { path: DEST, head: 'bbb', branch: 'feat/x' },
+        ],
+        present: false,
+        trashedPresent: true,
+        ignored: ['.env.local'],
+      }),
+    );
+    expect(plan.blockers).toEqual([
+      `ignored files that exist only in ${DEST} would be deleted: .env.local: move them out, or add --discard-ignored to delete them`,
+    ]);
+  });
+});
 
 describe('planWorktreeClean', () => {
   test('a clean merged worktree: move to the trash, remove, prune, delete the branch', () => {

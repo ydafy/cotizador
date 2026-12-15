@@ -23,14 +23,16 @@ import { delimiter, join } from 'node:path';
 // `git` that runs the real one, except `git worktree list` fails while the
 // file named by FAKE_GIT_LIST_FAILS_AFTER exists, `git worktree move` fails
 // when FAKE_GIT_MOVE_FAILS is set, a move out of `.trash` fails when
-// FAKE_GIT_MOVE_BACK_FAILS is set, and `git worktree remove` stops halfway
+// FAKE_GIT_MOVE_BACK_FAILS is set, `git ls-files` fails when
+// FAKE_GIT_LSFILES_FAILS is set, and `git worktree remove` stops halfway
 // when FAKE_GIT_REMOVE_STOPS is `unlocked` or `locked`: it drops the
 // registration and the `.git` file, keeps the rest and fails, like git on
 // Windows when a file is locked. With `locked` it also keeps the folder from
 // being deleted: on Windows a process runs with the folder as its working
 // folder and its pid goes to the file named by FAKE_LOCK_PID; elsewhere a
 // subfolder loses its write permission. The test unlocks it afterwards.
-// Nothing outside the temp folder is touched.
+// origin/main has a .gitignore with the patterns of IGNORE. Nothing outside
+// the temp folder is touched.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 const LEFTOVER =
@@ -41,6 +43,16 @@ const MOVE_HINT =
   'close terminals, editors and agent sessions in that folder, then run this command again';
 const ONLY_COPY =
   'is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune';
+const IGNORE = [
+  'node_modules/',
+  '.turbo/',
+  'dist/',
+  '*.log',
+  '.codegraph/',
+  '.env*',
+  'unknown-cache/',
+  '',
+].join('\n');
 // Every test spawns git several times: slow on Windows.
 const TIMEOUT_MS = 30_000;
 
@@ -181,6 +193,26 @@ function expectUntouched(wt: string, branch: string, files: string[]) {
     expect(readFileSync(join(wt, file), 'utf8')).toBe(file);
 }
 
+const RISK = (wt: string, list: string) =>
+  `ignored files that exist only in ${wt} would be deleted: ${list}: move them out, or add --discard-ignored to delete them`;
+
+/** The steps that remove the merged worktree feat/<name> through the trash. */
+const removed = (wt: string, name: string, apply = true) => [
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: git worktree move ${wt} ${trashed(name)}`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: git worktree remove ${trashed(name)}`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: git worktree prune`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: git branch -D feat/${name} (merged into origin/main)`,
+];
+
+function expectRemoved(wt: string, name: string) {
+  expect(existsSync(wt)).toBe(false);
+  expect(worktreeList()).not.toContain(wt);
+  expect(branches()).not.toContain(`feat/${name}`);
+  expect(trashEntries()).toEqual([]);
+}
+
+const mainEnv = () => join(main, '.env.local');
+
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'worktree-clean-'));
   const gitConfig = join(root, 'gitconfig');
@@ -225,6 +257,10 @@ beforeAll(() => {
       "if (process.env.FAKE_GIT_MOVE_BACK_FAILS && worktree('move') && (args.at(-2) ?? '').replace(/\\\\/g, '/').includes('/.trash/')) {",
       '  const [src, dst] = args.slice(-2);',
       "  console.error(`fatal: failed to move '${src}' to '${dst}': Permission denied`);",
+      '  process.exit(128);',
+      '}',
+      "if (process.env.FAKE_GIT_LSFILES_FAILS && args.includes('ls-files')) {",
+      "  console.error('fatal: unable to list the ignored files');",
       '  process.exit(128);',
       '}',
       "if (process.env.FAKE_GIT_MOVE_FAILS && worktree('move')) {",
@@ -280,6 +316,9 @@ beforeAll(() => {
   sh(['git', 'init', '-q', '--bare', '-b', 'main', 'origin.git'], root);
   sh(['git', 'clone', '-q', 'origin.git', 'repo'], root);
   commit(join(root, 'repo'), 'readme.md');
+  writeFileSync(join(root, 'repo', '.gitignore'), IGNORE);
+  sh(['git', 'add', '.gitignore'], join(root, 'repo'));
+  sh(['git', 'commit', '-q', '-m', 'gitignore'], join(root, 'repo'));
   sh(['git', 'push', '-q', 'origin', 'HEAD:main'], join(root, 'repo'));
   // git prints its own spelling of the path; the command prints that one.
   main = sh(['git', 'rev-parse', '--show-toplevel'], join(root, 'repo'));
@@ -578,7 +617,11 @@ describe('worktree:clean', () => {
         expect(clean(['untracked', '--yes'])).toEqual({
           exitCode: 1,
           stdout: '',
-          stderr: `[worktree-clean] refused: uncommitted changes in ${wt}: .gitignore, new.txt\n`,
+          stderr: [
+            `[worktree-clean] refused: uncommitted changes in ${wt}: .gitignore, new.txt`,
+            `[worktree-clean] refused: ignored files that exist only in ${wt} would be deleted: ignored.txt: move them out, or add --discard-ignored to delete them`,
+            '',
+          ].join('\n'),
         });
         expectUntouched(wt, 'feat/untracked', ['new.txt', 'ignored.txt']);
       },
@@ -668,7 +711,7 @@ describe('worktree:clean', () => {
           exitCode: 2,
           stdout: '',
           stderr:
-            '[worktree-clean] unknown option: --force\nusage: bun run worktree:clean <name> [--yes]\n',
+            '[worktree-clean] unknown option: --force\nusage: bun run worktree:clean <name> [--yes] [--discard-ignored]\n',
         });
         expectUntouched(wt, 'feat/flag', ['flag.md']);
       },
@@ -1207,7 +1250,214 @@ describe('worktree:clean', () => {
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe('');
     expect(result.stdout).toStartWith(
-      'usage: bun run worktree:clean <name> [--yes]\n',
+      'usage: bun run worktree:clean <name> [--yes] [--discard-ignored]\n',
+    );
+    expect(result.stdout).toContain('--discard-ignored');
+  });
+
+  describe('ignored files', () => {
+    test(
+      'refuses an .env.local edited only in the worktree, in the plan too, and keeps it',
+      () => {
+        const wt = worktree('env-edited', true);
+        writeFileSync(mainEnv(), 'DUMMY=main\n');
+        writeFileSync(join(wt, '.env.local'), 'DUMMY=edited\n');
+        try {
+          const refusal = {
+            exitCode: 1,
+            stdout: '',
+            stderr: `[worktree-clean] refused: ${RISK(wt, '.env.local')}\n`,
+          };
+          expect(clean(['env-edited'])).toEqual(refusal);
+          expect(clean(['env-edited', '--yes'])).toEqual(refusal);
+          expect(readFileSync(join(wt, '.env.local'), 'utf8')).toBe(
+            'DUMMY=edited\n',
+          );
+          expectUntouched(wt, 'feat/env-edited', ['env-edited.md']);
+          expect(trashEntries()).toEqual([]);
+        } finally {
+          rmSync(mainEnv(), { force: true });
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'removes a worktree whose .env.local is identical to the main checkout',
+      () => {
+        const wt = worktree('env-same', true);
+        writeFileSync(mainEnv(), 'DUMMY=same\n');
+        writeFileSync(join(wt, '.env.local'), 'DUMMY=same\n');
+        try {
+          expect(clean(['env-same', '--yes'])).toEqual({
+            exitCode: 0,
+            stdout: [
+              ...removed(wt, 'env-same'),
+              '[worktree-clean] done',
+              '',
+            ].join('\n'),
+            stderr: '',
+          });
+          expectRemoved(wt, 'env-same');
+          expect(readFileSync(mainEnv(), 'utf8')).toBe('DUMMY=same\n');
+        } finally {
+          rmSync(mainEnv(), { force: true });
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'removes a worktree whose ignored files are all regenerable',
+      () => {
+        const wt = worktree('regenerable', true);
+        for (const file of [
+          'node_modules/x/index.js',
+          '.turbo/cache.txt',
+          'dist/out.js',
+          'foo.log',
+          '.codegraph/codegraph.db',
+        ]) {
+          mkdirSync(join(wt, file, '..'), { recursive: true });
+          writeFileSync(join(wt, file), file);
+        }
+        expect(clean(['regenerable', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            ...removed(wt, 'regenerable'),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'regenerable');
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'refuses an unknown ignored folder as a whole',
+      () => {
+        const wt = worktree('unknown-dir', true);
+        mkdirSync(join(wt, 'unknown-cache', 'deep'), { recursive: true });
+        writeFileSync(join(wt, 'unknown-cache', 'deep', 'a.txt'), 'a.txt');
+        writeFileSync(join(wt, 'unknown-cache', 'b.txt'), 'b.txt');
+        expect(clean(['unknown-dir', '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: ${RISK(wt, 'unknown-cache/')}\n`,
+        });
+        expect(
+          readFileSync(join(wt, 'unknown-cache', 'deep', 'a.txt'), 'utf8'),
+        ).toBe('a.txt');
+        expectUntouched(wt, 'feat/unknown-dir', ['unknown-dir.md']);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      '--discard-ignored warns and deletes the ignored files at risk',
+      () => {
+        const wt = worktree('discard', true);
+        writeFileSync(join(wt, '.env.local'), 'DUMMY=only-here\n');
+        const warning = `[worktree-clean] warning: deletes ignored files that exist only in ${wt}: .env.local`;
+        expect(clean(['discard', '--discard-ignored'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            warning,
+            ...removed(wt, 'discard', false),
+            '[worktree-clean] plan only: add --yes to run it',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expect(readFileSync(join(wt, '.env.local'), 'utf8')).toBe(
+          'DUMMY=only-here\n',
+        );
+        expect(clean(['discard', '--yes', '--discard-ignored'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            warning,
+            ...removed(wt, 'discard'),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'discard');
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'refuses when git cannot list the ignored files, and warns with --discard-ignored',
+      () => {
+        const wt = worktree('lsfiles', true);
+        const failing = withStubGit({ FAKE_GIT_LSFILES_FAILS: '1' });
+        expect(clean(['lsfiles', '--yes'], failing)).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: could not list the ignored files of ${wt}: add --discard-ignored to delete them unchecked\n`,
+        });
+        expectUntouched(wt, 'feat/lsfiles', ['lsfiles.md']);
+        expect(
+          clean(['lsfiles', '--yes', '--discard-ignored'], failing),
+        ).toEqual({
+          exitCode: 0,
+          stdout: [
+            `[worktree-clean] warning: could not list the ignored files of ${wt}, so they are deleted unchecked`,
+            ...removed(wt, 'lsfiles'),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'lsfiles');
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'unlinks an ignored link before the removal and keeps its target',
+      () => {
+        const wt = worktree('ignored-link', true);
+        const outside = join(root, 'link-outside');
+        mkdirSync(outside, { recursive: true });
+        writeFileSync(join(outside, 'keep.txt'), 'keep.txt');
+        // A junction on Windows, a folder symlink elsewhere: git deletes the
+        // files of the target of either one.
+        symlinkSync(outside, join(wt, '.env-link'), 'junction');
+        const unlink = `unlink ${trashed('ignored-link')}/.env-link (its target outside the worktree is kept)`;
+        const [move, ...rest] = removed(wt, 'ignored-link', false);
+        expect(clean(['ignored-link'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            move,
+            `[worktree-clean] would run: ${unlink}`,
+            ...rest,
+            '[worktree-clean] plan only: add --yes to run it',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        const [moveRun, ...restRun] = removed(wt, 'ignored-link');
+        expect(clean(['ignored-link', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            moveRun,
+            `[worktree-clean] run: ${unlink}`,
+            ...restRun,
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'ignored-link');
+        expect(readFileSync(join(outside, 'keep.txt'), 'utf8')).toBe(
+          'keep.txt',
+        );
+      },
+      TIMEOUT_MS,
     );
   });
 });

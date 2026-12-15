@@ -41,15 +41,26 @@ bun run worktree:clean <name> --yes  # runs it
 It refuses, and changes nothing, when:
 
 - the worktree has uncommitted changes or untracked files that are not ignored;
+- the worktree has ignored files that exist only there, or git cannot list its ignored files, and you did not add `--discard-ignored` (see below);
 - the branch has an open pull request (`gh pr list`), or `gh` cannot tell;
 - the worktree is on a detached `HEAD` that is not in `origin/main`;
 - the target is the main checkout, a folder outside `cotizador-worktrees/`, or a folder that is not a worktree of this repository;
 - the folder has no registration and is not in the `.trash` folder under `cotizador-worktrees/` (see below);
 - it does not run from the main checkout, or gets an unknown option.
 
+`git worktree remove` deletes ignored files without asking, so the command checks them first, in the plan too. It lists them with `git ls-files --others --ignored --exclude-standard --directory` and skips three kinds of entries:
+
+- regenerable output from `.gitignore`, which is any path with a `node_modules`, `.turbo`, `dist`, `coverage`, `.expo`, `.expo-shared`, `web-build`, `test-results`, `playwright-report`, `blob-report`, `.codegraph` or `.atl` folder, anything under the five folders that `REGENERABLE_PREFIXES` in `scripts/dev/worktree-clean.ts` lists (the Husky hooks, the Supabase CLI state, and the native mobile projects), and files named `*.tsbuildinfo`, `*.log`, `.DS_Store`, `Thumbs.db` or `desktop.ini`;
+- links;
+- a file with the same bytes as the file at the same path in the main checkout, such as a local environment file copied from it and never edited. The main checkout keeps that copy, so deleting the worktree's copy loses nothing.
+
+Every other ignored entry is at risk, and an ignored folder outside that list counts as a whole. When files are at risk, the command refuses and lists up to 10 paths, environment files first. Move them out of the worktree and run the command again, or add `--discard-ignored` to delete them. With `--discard-ignored`, the plan lists them in a warning. When git cannot list the ignored files, the command refuses unless you add `--discard-ignored`. The command compares bytes in memory and prints only paths, never file contents. It checks once, before the move, so an ignored file created after the check is still deleted.
+
+Git follows an ignored link (a junction on Windows) while it removes the worktree and deletes the files of the link's target, even outside the worktree. So after the move the command unlinks each ignored link that git listed, which keeps its target, and only then runs `git worktree remove`. If a link cannot be unlinked, the command moves the worktree back and reports the error. Links nested inside skipped folders such as `node_modules` are not scanned.
+
 After its checks pass, the command moves the worktree with `git worktree move` to `cotizador-worktrees/.trash/<name>`, then runs `git worktree remove` on the moved folder. On Windows, the move fails when a terminal, editor or agent session holds a file in the folder or has it as its working folder. The command then refuses with git's error, and the folder, its registration and its branch stay as they were. Close what holds the folder and run the same command again.
 
-It runs `git worktree remove` without `--force`, so git checks again for uncommitted work. If a file changed after the command's own check, git refuses. The command moves the worktree back to its path, reports the failure, and keeps the worktree and its branch.
+It runs `git worktree remove` without `--force`, so git checks again for uncommitted work. If a file changed after the command's own check, git refuses. The command moves the worktree back to its path, without the ignored links it unlinked, reports the failure, and keeps the worktree and its branch.
 
 A process can still lock a file after the move. Then `git worktree remove` can drop the registration and leave part of the folder behind. When git already dropped the registration, the command deletes the rest itself. If the folder is still locked, the command deletes the branch when it is merged into `origin/main`, reports the failure, and leaves the folder in `.trash`. Close what holds it and run the same command again. Every run deletes the folders left in `.trash`, even when you name a worktree that is already gone.
 

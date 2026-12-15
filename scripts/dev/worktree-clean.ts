@@ -5,10 +5,16 @@
 //
 //   bun run worktree:clean <name>          plan only
 //   bun run worktree:clean <name> --yes    do it
+//   add --discard-ignored                  also delete ignored files at risk
 //
 // It refuses uncommitted or untracked work, the branch of an open pull
 // request, a detached HEAD outside origin/main, the main checkout, and a
-// folder outside <main checkout>-worktrees/. It first moves the worktree with
+// folder outside <main checkout>-worktrees/. It also refuses ignored files
+// that exist only in the worktree, unless --discard-ignored: it skips
+// regenerable output, links, and files byte-identical to the main checkout's
+// copy, and prints only paths. Git follows an ignored link (a junction on
+// Windows) and deletes its target's files, so the command unlinks such links
+// before `git worktree remove`. It first moves the worktree with
 // `git worktree move` to <main checkout>-worktrees/.trash/<folder name>, so a
 // folder a process holds is refused before anything is deleted, then runs
 // `git worktree remove` there. A folder in .trash/ that git dropped but could
@@ -21,12 +27,16 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
+  statSync,
+  unlinkSync,
 } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const USAGE = 'usage: bun run worktree:clean <name> [--yes]';
+export const USAGE =
+  'usage: bun run worktree:clean <name> [--yes] [--discard-ignored]';
 
 const HELP = `${USAGE}
 
@@ -38,6 +48,13 @@ terminal, editor or agent session holds is refused before anything is deleted.
 Folders left in .trash/ by a removal that stopped halfway are deleted on the
 next run, and a worktree left registered there is removed when you name it
 again. Without --yes it prints the plan. Run it from the main checkout.
+
+It refuses to delete ignored files that exist only in the worktree, such as
+a local environment file edited there, and lists their paths. It skips
+regenerable output (node_modules, .turbo, dist, logs and the like), links,
+and files byte-identical to the main checkout's copy. --discard-ignored
+deletes them anyway, with a warning. It unlinks ignored links before the
+removal, because git would delete the files of their targets.
 See docs/worktrees.md.
 `;
 
@@ -72,6 +89,15 @@ export interface CleanInput {
   branchMerged: boolean;
   /** Open pull request numbers of the branch, or the error of gh */
   openPullRequests: number[] | string;
+  /**
+   * Ignored files and folders that exist only in the worktree, relative to
+   * it, in git's order; null when git could not list them
+   */
+  ignored: string[] | null;
+  /** --discard-ignored: delete the ignored files at risk */
+  discardIgnored: boolean;
+  /** Ignored links in the worktree, relative to it: unlinked before removal */
+  links: string[];
 }
 
 export interface CleanPlan {
@@ -81,16 +107,18 @@ export interface CleanPlan {
 }
 
 export type ParsedArgs =
-  | { kind: 'run'; target: string; apply: boolean }
+  | { kind: 'run'; target: string; apply: boolean; discardIgnored: boolean }
   | { kind: 'help' }
   | { kind: 'error'; message: string };
 
 export function parseArgs(args: string[]): ParsedArgs {
   let apply = false;
+  let discardIgnored = false;
   const targets: string[] = [];
   for (const arg of args) {
     if (arg === '--help' || arg === '-h') return { kind: 'help' };
     if (arg === '--yes') apply = true;
+    else if (arg === '--discard-ignored') discardIgnored = true;
     else if (arg.startsWith('-'))
       return { kind: 'error', message: `unknown option: ${arg}` };
     else targets.push(arg);
@@ -98,7 +126,7 @@ export function parseArgs(args: string[]): ParsedArgs {
   const [target] = targets;
   if (targets.length !== 1 || target === undefined)
     return { kind: 'error', message: 'name one worktree' };
-  return { kind: 'run', target, apply };
+  return { kind: 'run', target, apply, discardIgnored };
 }
 
 export function parseWorktrees(porcelain: string): Worktree[] {
@@ -177,6 +205,83 @@ export function worktreeToRemove(
   };
 }
 
+/** Build, cache and tool folders that a command regenerates. */
+const REGENERABLE_FOLDERS = new Set([
+  'node_modules',
+  '.turbo',
+  'dist',
+  'coverage',
+  '.expo',
+  '.expo-shared',
+  'web-build',
+  'test-results',
+  'playwright-report',
+  'blob-report',
+  '.codegraph',
+  '.atl',
+]);
+const REGENERABLE_PREFIXES = [
+  '.husky/_/',
+  'supabase/.branches/',
+  'supabase/.temp/',
+  'apps/mobile/android/',
+  'apps/mobile/ios/',
+];
+const REGENERABLE_FILES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
+
+function isRegenerable(entry: string) {
+  const path = entry.replace(/\/+$/, '');
+  const segments = path.split('/');
+  const last = segments.at(-1) ?? '';
+  return (
+    segments.some((segment) => REGENERABLE_FOLDERS.has(segment)) ||
+    REGENERABLE_PREFIXES.some((prefix) => `${path}/`.startsWith(prefix)) ||
+    last.endsWith('.tsbuildinfo') ||
+    last.endsWith('.log') ||
+    REGENERABLE_FILES.has(last)
+  );
+}
+
+/**
+ * Sorts the entries of `git ls-files --others --ignored --exclude-standard
+ * --directory` (a folder ends with a slash). A link goes to `links`, without
+ * its slash, even when its name is regenerable: git deletes the files of its
+ * target. Regenerable output is skipped, and so is a file that
+ * isIdenticalToMain finds byte-identical to the main checkout's copy. Every
+ * other entry is at risk, a folder as a whole.
+ */
+export function classifyIgnored(
+  entries: string[],
+  isIdenticalToMain: (path: string) => boolean,
+  isSymlink: (path: string) => boolean,
+): { atRisk: string[]; links: string[] } {
+  const atRisk: string[] = [];
+  const links: string[] = [];
+  for (const entry of entries) {
+    const path = entry.replace(/\/+$/, '');
+    if (isSymlink(path)) links.push(path);
+    else if (isRegenerable(entry)) continue;
+    else if (entry.endsWith('/') || !isIdenticalToMain(entry))
+      atRisk.push(entry);
+  }
+  return { atRisk, links };
+}
+
+const MAX_LISTED = 10;
+
+const isEnv = (path: string) =>
+  (path.replace(/\/+$/, '').split('/').at(-1) ?? '').startsWith('.env');
+
+/** Environment files first, then git's order; at most MAX_LISTED. */
+function listIgnored(paths: string[]) {
+  const sorted = [
+    ...paths.filter(isEnv),
+    ...paths.filter((path) => !isEnv(path)),
+  ];
+  const more = sorted.length - MAX_LISTED;
+  return `${sorted.slice(0, MAX_LISTED).join(', ')}${more > 0 ? ` (and ${more} more)` : ''}`;
+}
+
 const refused = (blocker: string): CleanPlan => ({
   blockers: [blocker],
   warnings: [],
@@ -253,6 +358,26 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
         .map((line) => line.slice(3))
         .join(', ')}`,
     );
+  if (input.ignored === null) {
+    if (input.discardIgnored)
+      warnings.push(
+        `could not list the ignored files of ${shown}, so they are deleted unchecked`,
+      );
+    else
+      blockers.push(
+        `could not list the ignored files of ${shown}: add --discard-ignored to delete them unchecked`,
+      );
+  } else if (input.ignored.length > 0) {
+    const listed = listIgnored(input.ignored);
+    if (input.discardIgnored)
+      warnings.push(
+        `deletes ignored files that exist only in ${shown}: ${listed}`,
+      );
+    else
+      blockers.push(
+        `ignored files that exist only in ${shown} would be deleted: ${listed}: move them out, or add --discard-ignored to delete them`,
+      );
+  }
   const { branch } = worktree;
   if (branch === null) {
     if (!input.headMerged)
@@ -276,14 +401,18 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
       );
   }
 
+  const removedFrom = inTrash ? worktree.path : dest;
+  const unlinks = input.links.map(
+    (link) =>
+      `unlink ${removedFrom}/${link} (its target outside the worktree is kept)`,
+  );
   const removal = !present
     ? []
-    : inTrash
-      ? [`git worktree remove ${worktree.path}`]
-      : [
-          `git worktree move ${worktree.path} ${dest}`,
-          `git worktree remove ${dest}`,
-        ];
+    : [
+        ...(inTrash ? [] : [`git worktree move ${worktree.path} ${dest}`]),
+        ...unlinks,
+        `git worktree remove ${removedFrom}`,
+      ];
   const steps = [
     ...leftoverSteps,
     ...removal,
@@ -431,10 +560,59 @@ function pruneAndDeleteMergedBranch(branch: string | null) {
   return deleted.ok ? null : `failed: git branch -D ${branch}: ${deleted.err}`;
 }
 
+/** The file at `path` is a link; false when it cannot be read. */
+function isLink(path: string) {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** Both files exist and hold the same bytes. Never prints them. */
+function sameBytes(a: string, b: string) {
+  try {
+    if (statSync(a).size !== statSync(b).size) return false;
+    return readFileSync(a).equals(readFileSync(b));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The ignored entries of the worktree at `dir`: the ones at risk (null when
+ * git could not list them) and the links.
+ */
+function ignoredOf(dir: string, mainRoot: string) {
+  const listed = run(
+    [
+      'git',
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '--directory',
+      '-z',
+    ],
+    dir,
+  );
+  if (!listed.ok) return { ignored: null, links: [] };
+  const { atRisk, links } = classifyIgnored(
+    listed.out.split('\0').filter(Boolean),
+    (path) => sameBytes(`${dir}/${path}`, `${slashes(mainRoot)}/${path}`),
+    (path) => isLink(`${dir}/${path}`),
+  );
+  return { ignored: atRisk, links };
+}
+
 const say = (text: string) => console.log(`[worktree-clean] ${text}`);
 const fail = (text: string) => console.error(`[worktree-clean] ${text}`);
 
-function cleanWorktree(arg: string, apply: boolean): number {
+function cleanWorktree(
+  arg: string,
+  apply: boolean,
+  discardIgnored: boolean,
+): number {
   const worktrees = parseWorktrees(
     run(['git', 'worktree', 'list', '--porcelain']).out,
   );
@@ -463,26 +641,33 @@ function cleanWorktree(arg: string, apply: boolean): number {
     headMerged: true,
     branchMerged: false,
     openPullRequests: [] as number[] | string,
+    ignored: [] as string[] | null,
+    discardIgnored,
+    links: [] as string[],
   };
   const found = worktreeToRemove(base);
   const worktree = found?.worktree;
   const present = found?.present ?? false;
   // Only a registered worktree reaches the network and the status checks.
   let plan = planWorktreeClean(base);
+  let links: string[] = [];
   if (worktree && plan.blockers.length === 0) {
     const fetched = run(['git', 'fetch', '-q', 'origin']);
     if (!fetched.ok)
       say(
         `warning: git fetch origin failed, comparing with the last fetched origin/main: ${fetched.err}`,
       );
+    const dir = found.resumed ? worktree.path : target;
     const status = present
-      ? run(
-          ['git', 'status', '--porcelain', '--untracked-files=all'],
-          found.resumed ? worktree.path : target,
-        )
+      ? run(['git', 'status', '--porcelain', '--untracked-files=all'], dir)
       : { ok: true, out: '', err: '' };
+    const ignored = present
+      ? ignoredOf(dir, mainRoot)
+      : { ignored: [], links: [] };
+    links = ignored.links;
     plan = planWorktreeClean({
       ...base,
+      ...ignored,
       status: status.ok ? lines(status.out) : null,
       headMerged: isMerged(worktree.head),
       branchMerged: worktree.branch
@@ -534,7 +719,7 @@ function cleanWorktree(arg: string, apply: boolean): number {
   }
 
   if (present) {
-    const failed = removeWorktree(worktree, mainRoot);
+    const failed = removeWorktree(worktree, mainRoot, links);
     if (failed !== null) {
       for (const line of failed) fail(line);
       return 1;
@@ -553,7 +738,11 @@ function cleanWorktree(arg: string, apply: boolean): number {
  * Moves a present worktree to the trash and removes it there. Returns the
  * lines to report when it fails, or null.
  */
-function removeWorktree(worktree: Worktree, mainRoot: string): string[] | null {
+function removeWorktree(
+  worktree: Worktree,
+  mainRoot: string,
+  links: string[],
+): string[] | null {
   const trash = trashDir(mainRoot);
   const inTrash = isStrictlyInside(worktree.path, trash);
   const dest = inTrash
@@ -574,6 +763,32 @@ function removeWorktree(worktree: Worktree, mainRoot: string): string[] | null {
     }
     if (!moved.ok) return [`${notMoved}: ${moved.err}`, MOVE_HINT];
   }
+  const moveBack = () => {
+    if (inTrash) return null;
+    // Same as the move above: never move into a folder that exists.
+    const back = pathTaken(worktree.path)
+      ? { ok: false, err: `${worktree.path} already exists` }
+      : run(['git', 'worktree', 'move', dest, worktree.path]);
+    return back.ok ? null : back.err;
+  };
+  // Git follows a link while it deletes the worktree and deletes the files
+  // of its target: unlinkSync deletes only the link.
+  for (const link of links) {
+    const path = `${dest}/${link}`;
+    try {
+      unlinkSync(path);
+    } catch (error) {
+      const unlinkError = `failed: could not unlink ${path}, so git worktree remove did not run: ${String(error)}`;
+      const backError = moveBack();
+      return backError === null
+        ? [unlinkError]
+        : [
+            unlinkError,
+            `failed: could not move it back from ${dest}: ${backError}`,
+            `the worktree is now at ${dest}`,
+          ];
+    }
+  }
   // core.longpaths: node_modules holds paths over 260 characters, which git
   // on Windows cannot delete without it. No --force: git checks again for
   // uncommitted work, which an editor may have saved since the check above.
@@ -591,12 +806,9 @@ function removeWorktree(worktree: Worktree, mainRoot: string): string[] | null {
   // proves git refused before deleting anything.
   let backError = '';
   if (!inTrash) {
-    // Same as the move above: never move into a folder that exists.
-    const back = pathTaken(worktree.path)
-      ? { ok: false, err: `${worktree.path} already exists` }
-      : run(['git', 'worktree', 'move', dest, worktree.path]);
-    if (back.ok) return [removeError];
-    backError = back.err;
+    const back = moveBack();
+    if (back === null) return [removeError];
+    backError = back;
   }
   const listed = run(['git', 'worktree', 'list', '--porcelain']);
   if (!listed.ok)
@@ -635,5 +847,7 @@ if (import.meta.main) {
     console.error(`[worktree-clean] ${parsed.message}\n${USAGE}`);
     process.exit(2);
   }
-  process.exit(cleanWorktree(parsed.target, parsed.apply));
+  process.exit(
+    cleanWorktree(parsed.target, parsed.apply, parsed.discardIgnored),
+  );
 }
