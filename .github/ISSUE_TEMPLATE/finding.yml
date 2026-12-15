@@ -1,6 +1,7 @@
 name: Finding
 description: A bug, gap, or follow-up found outside the work in progress.
 title: '[Finding] '
+# Priority and area labels come from .github/workflows/issue-labels.yml.
 labels: [finding]
 body:
   - type: markdown
@@ -38,7 +39,7 @@ body:
     attributes:
       label: Priority
       options:
-        - Critical (wrong prices, data loss, or production broken)
+        - Critical (money, data loss, or production broken)
         - High (wrong behavior users will hit)
         - Medium (edge case or degraded experience)
         - Low (cleanup, tooling, docs)
@@ -49,13 +50,13 @@ body:
     attributes:
       label: Area
       options:
-        - Pricing and tariffs
-        - Quotes and negotiation
-        - Mobile app
-        - Admin
-        - Database
-        - Dependencies and tooling
-        - Docs
+        - mobile
+        - admin
+        - db
+        - pricing
+        - ci
+        - docs
+        - tooling
     validations:
       required: true
   - type: textarea

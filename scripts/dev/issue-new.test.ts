@@ -234,7 +234,7 @@ describe('loadForm', () => {
 
   it('names the forms that exist when the name is unknown', () => {
     expect(() => loadForm('nope')).toThrow(
-      /Unknown form "nope"\. Forms: bug, finding, idea/,
+      /Unknown form "nope"\. Forms: agent-mistake, bug, finding, idea/,
     );
   });
 });
@@ -247,6 +247,24 @@ function firstOption(form: IssueForm, id: string): string {
   if (option === undefined) throw new Error(`no options for "${id}"`);
   return option;
 }
+
+// The Priority and Area options every Finding, Idea, and Bug asks for
+// (odd/tasks/issue-workflow.md, S5).
+const PRIORITY_OPTIONS = [
+  'Critical (money, data loss, or production broken)',
+  'High (wrong behavior users will hit)',
+  'Medium (edge case or degraded experience)',
+  'Low (cleanup, tooling, docs)',
+];
+const AREA_OPTIONS = [
+  'mobile',
+  'admin',
+  'db',
+  'pricing',
+  'ci',
+  'docs',
+  'tooling',
+];
 
 const headings = (body: string) =>
   body.split('\n').filter((line) => line.startsWith('### '));
@@ -278,10 +296,13 @@ describe('the repository forms', () => {
   });
 
   it('renders an Idea with its prefix, label, and headings in form order', () => {
-    const issue = buildIssue(loadForm('idea'), 'Offline quotes', {
+    const form = loadForm('idea');
+    const issue = buildIssue(form, 'Offline quotes', {
       what: 'Quote without signal.',
       why: 'Plants have poor coverage.',
       when: 'second company',
+      priority: firstOption(form, 'priority'),
+      area: firstOption(form, 'area'),
     });
     expect(issue.title).toBe('[Idea] Offline quotes');
     expect(issue.labels).toEqual(['idea']);
@@ -289,25 +310,31 @@ describe('the repository forms', () => {
       '### Idea',
       '### Why',
       '### When to revisit',
+      '### Priority',
+      '### Area',
       '### Notes',
     ]);
   });
 
-  it('requires what an Idea is, why, and when to revisit it', () => {
+  it('requires what an Idea is, why, when to revisit it, its priority, and its area', () => {
     expect(problemsOf(() => buildIssue(loadForm('idea'), 's', {}))).toEqual([
       '"what" (Idea) is required.',
       '"why" (Why) is required.',
       '"when" (When to revisit) is required.',
+      `"priority" (Priority) is required. Use exactly one of:\n  ${PRIORITY_OPTIONS.join('\n  ')}`,
+      `"area" (Area) is required. Use exactly one of:\n  ${AREA_OPTIONS.join('\n  ')}`,
     ]);
   });
 
-  it('renders a Bug with its prefix and label', () => {
+  it('renders a Bug with its prefix, label, and headings in form order', () => {
     const form = loadForm('bug');
     const issue = buildIssue(form, 'Quote total blank', {
       steps: '1. Open a quote.',
       expected: 'A total.',
       actual: 'Blank.',
       where: firstOption(form, 'where'),
+      priority: firstOption(form, 'priority'),
+      area: firstOption(form, 'area'),
     });
     expect(issue.title).toBe('[Bug] Quote total blank');
     expect(issue.labels).toEqual(['bug']);
@@ -316,9 +343,44 @@ describe('the repository forms', () => {
       '### Expected',
       '### Actual',
       '### Where',
+      '### Priority',
+      '### Area',
       '### App version and environment',
       '### Sentry issue',
     ]);
+  });
+
+  it('renders an agent mistake with its prefix, label, and headings in form order', () => {
+    const issue = buildIssue(loadForm('agent-mistake'), 'Skipped the RED run', {
+      did: 'Wrote the code before the test.',
+      expected: 'A failing test first.',
+      evidence: 'odd/tasks/<feature>.md, L3',
+    });
+    expect(issue.title).toBe('[Agent mistake] Skipped the RED run');
+    expect(issue.labels).toEqual(['agent-mistake']);
+    expect(headings(issue.body)).toEqual([
+      '### What the agent did',
+      '### What the maintainer expected',
+      '### Evidence',
+      '### Why no check caught it',
+      '### Proposed fix',
+    ]);
+  });
+
+  it('asks every Finding, Idea, and Bug for the same Priority and Area options', () => {
+    for (const name of ['finding', 'idea', 'bug']) {
+      const form = loadForm(name);
+      const options = (id: string) =>
+        form.body.find((field) => field.id === id)?.attributes.options;
+      expect({ name, priority: options('priority') }).toEqual({
+        name,
+        priority: PRIORITY_OPTIONS,
+      });
+      expect({ name, area: options('area') }).toEqual({
+        name,
+        area: AREA_OPTIONS,
+      });
+    }
   });
 });
 

@@ -18,13 +18,15 @@ Reference implementation: ydafy/Selene-project `scripts/dev/issue-new.ts`, `scri
 
 ## Tasks
 
-| ID  | Specs          | Route                                                                                                                                        | Commit |
-| --- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| T1  | S2, S3, S4, S9 | worker: `scripts/dev/issue-new.ts` + tests, `package.json` script, `docs/findings.md`, `AGENTS.md`; PR 1 (critical only through `AGENTS.md`) |        |
-| T2  | S5, S6, S8     | worker after T1: forms, `issue-labels.yml`, docs; PR 2 (critical: `.github/`)                                                                |        |
-| T3  | S7             | parent: create the `Go-live` milestone and the `area:*`/`priority:*` labels with `gh`                                                        |        |
+| ID  | Specs          | Route                                                                                                                                        | Commit                                            |
+| --- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| T1  | S2, S3, S4, S9 | worker: `scripts/dev/issue-new.ts` + tests, `package.json` script, `docs/findings.md`, `AGENTS.md`; PR 1 (critical only through `AGENTS.md`) | e02c354, 144bbcc (PR #63)                         |
+| T2  | S5, S6, S8     | worker after T1: forms, `issue-labels.yml`, docs; PR 2 (critical: `.github/`)                                                                |                                                   |
+| T3  | S7             | parent: create the `Go-live` milestone and the `area:*`/`priority:*` labels with `gh`                                                        | no commit: milestone 1 and labels created with gh |
 
 ## Log
 
 - L1 (2026-12-15): Request in S1. Context: issue #53 was opened without a duplicate search; #43 and #35 were related.
 - L2 (2026-12-15): Maintainer chose all five pieces (script, related-issue rules, roadmap link, area and priority labels, Go-live milestone and agent-mistake form) and the area list in S5.
+- L3 (2026-12-15): T1 is one slice of about 1,085 lines (script, tests ported with it, docs). review:local round 1 found an unclosed code fence hiding later sections, fixed in 144bbcc; round 2 minor findings filed as #62 (round cap).
+- L4 (2026-12-15): T2 ported Selene's `label-finding.sh` as `scripts/ci/issue-labels.ts` with tests, so it runs on Findings, Ideas, and Bugs from one table that a test checks against the forms. The Finding, Idea, and Bug forms ask for the S5 Priority and Area options, and the Finding's Critical option now reads "money" instead of "wrong prices". The workflow runs on `opened` and `edited` only, since every form adds its label at creation. Selene's `agent-mistake` form has no Priority or Area, so ours has none and the workflow skips it. The `agent-mistake` label does not exist yet: create it with `gh` before the form is used. `docs/findings.md` gained "Pick the priority and area", "Go-live", and "Record a repeated agent mistake".
