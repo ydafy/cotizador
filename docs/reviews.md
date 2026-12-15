@@ -17,7 +17,7 @@ The native Gentle review does not decide this. It runs on the agent's machine an
 
 CodeRabbit counts pull request reviews per developer, and every session uses the maintainer's account. The hourly allowance shrinks with the reviews of the past 7 days: on the Essentials plan, 0 to 29 reviews give 5 per hour, 30 to 39 give 4, 40 to 49 give 3, 50 to 59 give 2, and 60 or more give 1 at a time ([rate limits](https://docs.coderabbit.ai/management/rate-limits)). The CLI has its own quota, so `coderabbit usage --agent` can show reviews left while pull request reviews are refused. CodeRabbit then comments "Review limit reached" and ignores `@coderabbitai review` until the time it names.
 
-Each `@coderabbitai review` costs one review, and `coderabbit-gate` needs a review of the head commit, so a new commit, rebase, or "Update branch" after a review needs another one. To save them:
+Each `@coderabbitai review` costs one review. A new commit that changes reviewed paths needs another one; a merge of `origin/main` that touches other paths, or a commit only to excluded paths, keeps the review. Check `coderabbit-gate` before you request one. To save them:
 
 - Open the pull request after `review:local` is clean. Pushes to a branch with no pull request cost nothing.
 - Push the fixes of one round together, then request one review.

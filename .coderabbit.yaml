@@ -11,9 +11,11 @@ reviews:
   auto_review:
     # Only on request (#60): the weekly review budget goes to critical pull
     # requests, the ones coderabbit-gate waits for (docs/reviews.md). Comment
-    # `@coderabbitai review` once per round. A request reviews any non-draft
-    # pull request, to any base branch.
+    # `@coderabbitai review` once per round; a request works whatever the keys
+    # below say. Keep `labels` and `description_keyword` unset: either would
+    # start reviews on its own.
     enabled: false
+    # The keys below apply only if automatic reviews are turned back on.
     drafts: false
     base_branches:
       - '.*'
