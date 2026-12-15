@@ -2,6 +2,16 @@
 
 CodeRabbit reviews every pull request. Its hourly review limit is shared with the maintainer's other repository, so a critical pull request gets a CodeRabbit CLI review on your machine first, and each kind of review stops after 2 rounds.
 
+## Pull requests that skip CodeRabbit
+
+Open a pull request with the label `skip-coderabbit` when it changes no code, no rule, and no decision, and only records work already done: ticked checklist items, account names, slugs, or dates, such as PR #52. Add the label when you open it, because CodeRabbit decides when the pull request opens:
+
+```bash
+gh pr create --label skip-coderabbit
+```
+
+When in doubt, leave the label off. The label never lets a critical pull request through: CodeRabbit skips it, so `coderabbit-gate` stays red until you remove the label and comment `@coderabbitai review`.
+
 A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL, CI, pricing, auth, review and agent rules. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
 
 ## The flow for a critical pull request

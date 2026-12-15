@@ -4,6 +4,7 @@
     "slug": "cotizador",
     "scheme": "cotizador",
     "version": "0.1.0",
+    "owner": "unu-mx",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
@@ -46,7 +47,10 @@
       "reactCompiler": true
     },
     "extra": {
-      "storeUrls": {}
+      "storeUrls": {},
+      "eas": {
+        "projectId": "62f259b7-3dcd-4e26-8aa7-0f280e829e9e"
+      }
     }
   }
 }

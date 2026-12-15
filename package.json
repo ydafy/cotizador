@@ -28,6 +28,7 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
+    "db:env": "bun scripts/dev/database-env.ts",
     "db:types": "bun scripts/dev/database-types.ts",
     "db:types:check": "bun scripts/dev/database-types.ts --check",
     "tokens": "bun run --filter @cotizador/design-tokens tokens",

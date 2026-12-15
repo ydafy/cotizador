@@ -6,11 +6,12 @@
   // that is off here gets turned on when a feature needs it.
   "project_id": "cotizador",
 
-  // Every port sits in the 553xx block so this stack runs next to the maintainer's other
-  // project, whose stacks use the CLI defaults (543xx) or automatic ports.
+  // No service sets a port: in stack mode (see `experimental.stack` below) each worktree and
+  // branch gets its own free ports, and a port set here would be shared by every stack and
+  // stop the second one from starting. Read this worktree's ports with
+  // `supabase status --env`, and the apps' values with `bun run db:env`.
   "api": {
     "enabled": true,
-    "port": 55321,
     // When you add a schema here, add it to `pg_temp.guarded_schemas()` in every guard in
     // supabase/tests/database/. scripts/ci/guarded-schemas.test.ts fails until you do.
     "schemas": ["public", "graphql_public"],
@@ -19,12 +20,9 @@
   },
 
   "db": {
-    "port": 55322,
-    "shadow_port": 55320,
     "major_version": 17,
     "pooler": {
       "enabled": false,
-      "port": 55329,
     },
     "migrations": {
       "enabled": true,
@@ -41,14 +39,12 @@
 
   "studio": {
     "enabled": true,
-    "port": 55323,
     "api_url": "http://127.0.0.1",
   },
 
-  // Catches the emails Auth sends locally; open it on this port.
+  // Catches the emails Auth sends locally; `supabase status` prints its URL.
   "local_smtp": {
     "enabled": true,
-    "port": 55324,
   },
 
   "storage": {
@@ -82,17 +78,21 @@
 
   "edge_runtime": {
     "enabled": false,
-    "inspector_port": 55383,
     "deno_version": 2,
   },
 
   "analytics": {
     "enabled": false,
-    "port": 55327,
     "backend": "postgres",
   },
 
   "experimental": {
+    // Stack mode: `supabase start` gives each worktree and branch its own local project,
+    // with its own ports and data, so several sessions run the database at once. The CLI
+    // pins every service image in supabase/supabase.lock, which is committed. Experimental
+    // in the CLI: SUPABASE_EXPERIMENTAL_STACK=0 falls back to the classic stack on the
+    // CLI's default ports (543xx), one at a time.
+    "stack": true,
     // Declarative schemas: supabase/schemas/ is the source of truth and
     // `supabase db schema declarative sync` writes each migration from it.
     // https://supabase.com/docs/guides/local-development/declarative-database-schemas
