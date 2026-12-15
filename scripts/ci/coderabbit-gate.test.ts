@@ -30,7 +30,7 @@ const NOT_CRITICAL = 'not a critical pull request: no CodeRabbit review needed';
 const NOTHING_TO_REVIEW =
   'every change is in .coderabbit.yaml path_filters: nothing for CodeRabbit to review';
 const WAITING = (sha: string) =>
-  `waiting for a CodeRabbit review of ${sha}; after fixing its findings, comment \`@coderabbitai review\``;
+  `waiting for a CodeRabbit review of ${sha}; CodeRabbit reviews only on request: comment \`@coderabbitai review\` once`;
 const ROUND = (round: number) =>
   `CodeRabbit review round ${round} of 2: minor findings after round 2 go to an issue`;
 const IN_PROGRESS = (sha: string) =>

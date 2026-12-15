@@ -190,7 +190,7 @@ function decideReview(state: GateState): GateResult {
   lines.push(
     latest && latest.conclusion === null
       ? `a CodeRabbit review of ${head} is in progress; this check re-runs when it finishes`
-      : `waiting for a CodeRabbit review of ${head}; after fixing its findings, comment \`@coderabbitai review\``,
+      : `waiting for a CodeRabbit review of ${head}; CodeRabbit reviews only on request: comment \`@coderabbitai review\` once`,
   );
   if (latest) {
     const title = latest.output.title ? ` (${latest.output.title})` : '';
