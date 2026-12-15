@@ -1,0 +1,2 @@
+# Syncs the CodeGraph index with the files this merge or pull changed.
+sh "$(dirname "$0")/../scripts/dev/codegraph-refresh.sh"
