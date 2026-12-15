@@ -15,13 +15,14 @@
 // copy, and prints only paths. Git follows an ignored link (a junction on
 // Windows) and deletes its target's files, so the command unlinks such links
 // before `git worktree remove`. It first moves the worktree with
-// `git worktree move` to <main checkout>-worktrees/.trash/<folder name>, so a
+// `git worktree move` to <main checkout>-worktrees/.trash/<name>-<hash>, so a
 // folder a process holds is refused before anything is deleted, then runs
 // `git worktree remove` there. A folder in .trash/ that git dropped but could
 // not delete is a leftover: every run deletes it, with a warning, and only
 // warns when it cannot. A worktree still registered in .trash/ under the
-// target's folder name is removed there when the target is gone. Every other
+// target's trash name is removed there when the target is gone. Every other
 // folder without a registration is refused.
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   lstatSync,
@@ -168,9 +169,20 @@ export function resolveTarget(arg: string, mainRoot: string, cwd: string) {
 export const trashDir = (mainRoot: string) =>
   `${slashes(mainRoot)}-worktrees/.trash`;
 
-/** The basename only, so the destination is always one path component. */
-const trashDestination = (mainRoot: string, path: string) =>
-  `${trashDir(mainRoot)}/${slashes(path).split('/').at(-1)}`;
+/**
+ * The trash entry of a worktree: <basename>-<8 hex chars of the sha256 of
+ * its path relative to <main>-worktrees, with forward slashes, lowercased>.
+ * One bounded path component, unique per target: nested worktrees that share
+ * a basename never share an entry, so the resume path in worktreeToRemove
+ * only matches the worktree that came from this exact target.
+ */
+export function trashDestination(mainRoot: string, path: string) {
+  const full = normalize(path);
+  const base = `${normalize(mainRoot)}-worktrees/`;
+  const relative = full.startsWith(base) ? full.slice(base.length) : full;
+  const hash = createHash('sha256').update(relative).digest('hex').slice(0, 8);
+  return `${trashDir(mainRoot)}/${relative.split('/').at(-1)}-${hash}`;
+}
 
 export interface WorktreeToRemove {
   worktree: Worktree;

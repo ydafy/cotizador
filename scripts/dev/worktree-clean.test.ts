@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 
@@ -8,6 +9,7 @@ import {
   parseWorktrees,
   planWorktreeClean,
   resolveTarget,
+  trashDestination,
   trashDir,
 } from './worktree-clean';
 import type { CleanInput } from './worktree-clean';
@@ -15,7 +17,7 @@ import type { CleanInput } from './worktree-clean';
 const MAIN = 'C:/dev/cotizador';
 const TARGET = 'C:/dev/cotizador-worktrees/feature';
 const TRASH = 'C:/dev/cotizador-worktrees/.trash';
-const DEST = `${TRASH}/feature`;
+const DEST = trashDestination(MAIN, TARGET);
 const LEFTOVER =
   'is left over from a removal that stopped halfway, after git checked it for uncommitted work';
 
@@ -210,6 +212,40 @@ describe('classifyIgnored', () => {
 test('trashDir is .trash under <main>-worktrees', () => {
   expect(trashDir(MAIN)).toBe(`${MAIN}-worktrees/.trash`);
   expect(trashDir(`${MAIN}/`)).toBe(`${MAIN}-worktrees/.trash`);
+});
+
+/** The documented hash: 8 hex chars of sha256 of the normalized relative path. */
+const hash8 = (relative: string) =>
+  createHash('sha256').update(relative).digest('hex').slice(0, 8);
+
+describe('trashDestination', () => {
+  test('names the entry <basename>-<hash of the path relative to <main>-worktrees>', () => {
+    expect(trashDestination(MAIN, `${MAIN}-worktrees/nest/feature`)).toBe(
+      `${TRASH}/feature-${hash8('nest/feature')}`,
+    );
+    expect(trashDestination(MAIN, TARGET)).toBe(
+      `${TRASH}/feature-${hash8('feature')}`,
+    );
+  });
+
+  test('two nested targets with the same basename get different entries', () => {
+    const a = trashDestination(MAIN, `${MAIN}-worktrees/a/x`);
+    const b = trashDestination(MAIN, `${MAIN}-worktrees/b/x`);
+    expect(a).toBe(`${TRASH}/x-${hash8('a/x')}`);
+    expect(b).toBe(`${TRASH}/x-${hash8('b/x')}`);
+    expect(a).not.toBe(b);
+  });
+
+  test('case, slash direction and a trailing slash do not change the name', () => {
+    const name = trashDestination(MAIN, `${MAIN}-worktrees/Nest/Feature`);
+    expect(name).toBe(`${TRASH}/feature-${hash8('nest/feature')}`);
+    expect(
+      trashDestination(MAIN, 'C:\\dev\\cotizador-worktrees\\NEST\\feature\\'),
+    ).toBe(name);
+    expect(
+      trashDestination(MAIN, 'c:/DEV/cotizador-worktrees/nest/feature'),
+    ).toBe(name);
+  });
 });
 
 function input(overrides: Partial<CleanInput> = {}): CleanInput {

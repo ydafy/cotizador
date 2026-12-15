@@ -14,6 +14,8 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
+import { trashDestination } from './worktree-clean';
+
 // Runs the real command against a throwaway repository: a bare origin, a main
 // clone named `repo`, and worktrees under `repo-worktrees`. A stub `gh` first
 // on PATH answers `gh pr list` from FAKE_OPEN_PRS (comma-separated branches
@@ -117,7 +119,11 @@ function worktree(name: string, merged: boolean) {
 
 /** Where the command moves a worktree before `git worktree remove`. */
 const trash = () => `${main}-worktrees/.trash`;
-const trashed = (name: string) => `${trash()}/${name}`;
+/** The trash entry of the worktree <main>-worktrees/<name>. */
+const trashed = (name: string) =>
+  trashDestination(main, `${main}-worktrees/${name}`);
+/** Any entry in the trash, such as a leftover folder. */
+const inTrash = (entry: string) => `${trash()}/${entry}`;
 const trashEntries = () =>
   existsSync(trash()) ? readdirSync(trash()).toSorted() : [];
 
@@ -570,7 +576,7 @@ describe('worktree:clean', () => {
       'a leftover in the trash that holds a registered worktree',
       () => {
         const wt = worktree('beside', true);
-        const inner = `${trashed('holder')}/inner`;
+        const inner = `${inTrash('holder')}/inner`;
         sh(
           ['git', 'worktree', 'add', '-q', '--detach', inner, 'origin/main'],
           main,
@@ -579,13 +585,13 @@ describe('worktree:clean', () => {
           expect(clean(['beside', '--yes'])).toEqual({
             exitCode: 1,
             stdout: '',
-            stderr: `[worktree-clean] refused: ${trashed('holder')} contains the worktree ${inner}\n`,
+            stderr: `[worktree-clean] refused: ${inTrash('holder')} contains the worktree ${inner}\n`,
           });
           expectUntouched(wt, 'feat/beside', ['beside.md']);
           expect(existsSync(inner)).toBe(true);
         } finally {
           sh(['git', 'worktree', 'remove', '--force', inner], main);
-          rmSync(trashed('holder'), { recursive: true, force: true });
+          rmSync(inTrash('holder'), { recursive: true, force: true });
         }
       },
       TIMEOUT_MS,
@@ -863,7 +869,7 @@ describe('worktree:clean', () => {
   test(
     'deletes a leftover in the trash when the target is gone',
     () => {
-      const leftover = trashed('orphan');
+      const leftover = inTrash('orphan');
       mkdirSync(join(leftover, 'sub'), { recursive: true });
       writeFileSync(join(leftover, 'sub', 'file.txt'), 'file.txt');
       expect(clean(['gone', '--yes'])).toEqual({
@@ -898,7 +904,7 @@ describe('worktree:clean', () => {
     'a locked leftover warns and the named worktree is still removed',
     () => {
       const wt = worktree('past-lock', true);
-      const leftover = trashed('stuck');
+      const leftover = inTrash('stuck');
       const pidFile = join(root, 'stuck-pid');
       mkdirSync(leftover, { recursive: true });
       try {
@@ -925,6 +931,68 @@ describe('worktree:clean', () => {
       } finally {
         unlock(leftover, pidFile);
         removeEventually(leftover);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'fails and keeps a named leftover in the trash that stays locked',
+    () => {
+      const leftover = inTrash('named-lock');
+      const pidFile = join(root, 'named-lock-pid');
+      mkdirSync(leftover, { recursive: true });
+      try {
+        lockFolder(leftover, pidFile);
+        expect(clean([leftover, '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] warning: ${leftover} ${LEFTOVER}`,
+            `[worktree-clean] run: delete the leftover folder ${leftover}`,
+            '[worktree-clean] run: git worktree prune',
+            `[worktree-clean] warning: could not delete the leftover ${leftover}: ${LOCKED_HINT}`,
+            '',
+          ].join('\n'),
+          stderr: `[worktree-clean] failed: could not delete ${leftover}\n`,
+        });
+        expect(existsSync(leftover)).toBe(true);
+        expect(trashEntries()).toEqual(['named-lock']);
+      } finally {
+        unlock(leftover, pidFile);
+        removeEventually(leftover);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'never adopts a nested worktree in the trash that shares the basename of the gone target',
+    () => {
+      const nested = (parent: string) => {
+        const wt = `${main}-worktrees/${parent}/same`;
+        sh(
+          ['git', 'worktree', 'add', '-q', '-b', `feat/${parent}`, wt, 'main'],
+          main,
+        );
+        commit(wt, `${parent}.md`);
+        return wt;
+      };
+      const a = nested('nest-a');
+      const b = nested('nest-b');
+      const aTrashed = trashed('nest-a/same');
+      mkdirSync(trash(), { recursive: true });
+      sh(['git', 'worktree', 'move', a, aTrashed], main);
+      sh(['git', 'worktree', 'remove', b], main);
+      try {
+        expect(clean([b, '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: ${b} is not a worktree of this repository\n`,
+        });
+        expectUntouched(aTrashed, 'feat/nest-a', ['nest-a.md']);
+      } finally {
+        if (worktreeList().includes(aTrashed))
+          sh(['git', 'worktree', 'remove', '--force', aTrashed], main);
       }
     },
     TIMEOUT_MS,
@@ -972,7 +1040,7 @@ describe('worktree:clean', () => {
       mkdirSync(realTrash);
       symlinkSync(realTrash, trash(), 'junction');
       const wt = worktree('junctioned', true);
-      const moved = trashed('gg');
+      const moved = inTrash('gg');
       try {
         sh(['git', 'worktree', 'move', wt, moved], main);
         writeFileSync(join(moved, 'dirty.txt'), 'dirty.txt');
@@ -1005,7 +1073,7 @@ describe('worktree:clean', () => {
     'keeps the leftovers when git cannot list the worktrees just before deleting them',
     () => {
       const wt = worktree('relist', true);
-      const leftover = trashed('relist-old');
+      const leftover = inTrash('relist-old');
       const marker = join(root, 'relist-marker');
       mkdirSync(leftover, { recursive: true });
       try {
@@ -1043,7 +1111,7 @@ describe('worktree:clean', () => {
   test(
     'keeps the leftovers when git cannot list the worktrees at the start',
     () => {
-      const leftover = trashed('kept-on-list');
+      const leftover = inTrash('kept-on-list');
       mkdirSync(leftover, { recursive: true });
       const marker = join(leftover, 'file.txt');
       writeFileSync(marker, 'file.txt');
@@ -1073,7 +1141,7 @@ describe('worktree:clean', () => {
       mkdirSync(target);
       writeFileSync(join(target, 'keep.txt'), 'keep.txt');
       mkdirSync(trash(), { recursive: true });
-      const link = trashed('link');
+      const link = inTrash('link');
       symlinkSync(target, link, 'junction');
       expect(clean(['gone-link', '--yes'])).toEqual({
         exitCode: 0,
