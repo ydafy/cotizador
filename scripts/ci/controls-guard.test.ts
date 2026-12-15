@@ -1,0 +1,668 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  CONTROL_PATHS,
+  EMPTY_CONTROL_PATHS,
+  LEFT_OUT,
+  decideGuard,
+  isControlPath,
+  manifestControlChanged,
+  runLive,
+  type Exec,
+  type GuardState,
+} from './controls-guard';
+
+const SCRIPT = join(import.meta.dir, 'controls-guard.ts');
+const REPO_ROOT = join(import.meta.dir, '..', '..');
+
+const NO_CONTROL = 'no control path changed: no maintainer approval needed\n';
+const APPROVED =
+  'changes a control path and has the maintainer-approved label\n';
+const ASK = (pr: number) =>
+  `waiting for the maintainer's approval: the maintainer reviews this pull request and runs \`gh pr edit ${pr} --add-label maintainer-approved\`\n`;
+const MANIFEST = (path: string) =>
+  `control path: ${path} (scripts or lint-staged changed)`;
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true });
+});
+
+function runCli(args: string[]) {
+  const run = Bun.spawnSync(['bun', SCRIPT, ...args], {
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  return {
+    exitCode: run.exitCode,
+    stdout: run.stdout.toString(),
+    stderr: run.stderr.toString(),
+  };
+}
+
+function scratch() {
+  const root = mkdtempSync(join(tmpdir(), 'controls-guard-'));
+  roots.push(root);
+  return root;
+}
+
+function decide(state: Partial<GuardState>) {
+  const file = join(scratch(), 'state.json');
+  writeFileSync(file, JSON.stringify({ pr: 7, labels: [], ...state }));
+  return runCli(['--input', file]);
+}
+
+function trackedFiles() {
+  const run = Bun.spawnSync(['git', 'ls-files', '-z'], {
+    cwd: REPO_ROOT,
+    stdout: 'pipe',
+  });
+  return run.stdout.toString().split('\0').filter(Boolean);
+}
+
+describe('control paths', () => {
+  const controls = [
+    // GitHub settings and workflows.
+    '.github/workflows/ci.yml',
+    '.github/workflows/controls-guard.yml',
+    '.github/pull_request_template.md',
+    // Git hooks.
+    '.husky/pre-push',
+    '.husky/commit-msg',
+    // CI scripts and repository guards.
+    'scripts/ci/coderabbit-gate.ts',
+    'scripts/ci/controls-guard.ts',
+    'scripts/guards/agent-instructions.ts',
+    // What the pre-push hook runs.
+    'scripts/dev/review-local.ts',
+    // CodeRabbit rules.
+    '.coderabbit.yaml',
+    // Lint configs, root and nested.
+    'oxlint.config.ts',
+    'apps/admin/oxlint.config.ts',
+    'packages/design-tokens/oxlint.config.ts',
+    '.oxlintrc.json',
+    'apps/mobile/.oxlintrc.json',
+    // Type check configs, root and nested.
+    'tsconfig.json',
+    'e2e/tsconfig.json',
+    'apps/admin/tsconfig.app.json',
+    'tooling/typescript/base.json',
+    'tooling/typescript/package.json',
+    // Format configs, root and nested.
+    '.prettierrc.js',
+    'apps/admin/.prettierrc.json',
+    '.prettierignore',
+    'apps/mobile/.prettierignore',
+    'prettier.config.mjs',
+    'packages/pricing/prettier.config.ts',
+    // Task runner, migration lint, end-to-end tests, mobile release.
+    'turbo.json',
+    'apps/admin/turbo.json',
+    'packages/design-tokens/turbo.json',
+    '.squawk.toml',
+    'playwright.config.ts',
+    'apps/mobile/.eas/workflows/release-production.yml',
+    'apps/mobile/.eas/workflows/nested/build.yml',
+    // Bun settings.
+    'bunfig.toml',
+    // Renovate's update rules.
+    'renovate.json',
+    // Agent instructions and harness.
+    'AGENTS.md',
+    'apps/admin/AGENTS.md',
+    '.pi/agents/pr-reviewer.md',
+    // The vendor skill and its pin.
+    'skills-lock.json',
+    '.agents/skills/pr-review-discipline/SKILL.md',
+    '.agents/skills/pr-review-discipline/references/six-fold-evaluation.md',
+    '.agents/skills/pr-review-discipline/AGENTS.md',
+  ];
+  for (const path of controls)
+    it(`matches ${path}`, () => expect(isControlPath(path)).toBe(true));
+
+  const notControls = [
+    'docs/github.md',
+    'github/workflows/ci.yml',
+    'scripts/cix.ts',
+    'scripts/ci.ts',
+    'scripts/dev/review-local.test.ts',
+    'scripts/dev/pre-push-hook.test.ts',
+    'scripts/dev/worktree-clean.ts',
+    'scripts/verify/run-harnesses.ts',
+    'docs/AGENTS.md.bak',
+    'docs/my-AGENTS.md',
+    'apps/admin/tsconfig-notes.md',
+    'apps/admin/src/oxlint-rules.ts',
+    'docs/prettier.md',
+    'docs/turbo.json.md',
+    'apps/admin/turbo.jsonc',
+    'docs/renovate.json.md',
+    'apps/admin/renovate.json',
+    'e2e/playwright.config.ts',
+    'apps/mobile/eas.json',
+    'apps/mobile/.eas/build.yml',
+    'tooling.md',
+    // package.json counts only through its scripts and lint-staged fields.
+    'package.json',
+    'apps/admin/package.json',
+    'bun.lock',
+    // Our own skills, even their AGENTS.md files.
+    '.agents/skills/technical-writing/SKILL.md',
+    '.agents/skills/engineering-principles/AGENTS.md',
+    '.agents/skills/pr-review-discipline-fork/SKILL.md',
+    // Left out on purpose (LEFT_OUT).
+    '.gitignore',
+    'apps/mobile/.gitignore',
+    '.editorconfig',
+    '.gitattributes',
+    'supabase/config.jsonc',
+  ];
+  for (const path of notControls)
+    it(`does not match ${path}`, () => expect(isControlPath(path)).toBe(false));
+
+  it('lists only patterns that match a tracked file, other than the ones allowed to be empty', () => {
+    const tracked = trackedFiles();
+    const unmatched = CONTROL_PATHS.filter(
+      (pattern) => !tracked.some((path) => new Bun.Glob(pattern).match(path)),
+    );
+    expect(unmatched).toEqual(Object.keys(EMPTY_CONTROL_PATHS));
+  });
+
+  it('allows a pattern to be empty only while it matches nothing, with a reason', () => {
+    const tracked = trackedFiles();
+    for (const [pattern, reason] of Object.entries(EMPTY_CONTROL_PATHS)) {
+      expect(CONTROL_PATHS).toContain(pattern);
+      expect(reason.trim()).not.toBe('');
+      expect(
+        tracked.filter((path) => new Bun.Glob(pattern).match(path)),
+      ).toEqual([]);
+    }
+  });
+
+  it('leaves out every tracked file a LEFT_OUT pattern matches, other than a named control', () => {
+    const tracked = trackedFiles();
+    const leftOut = tracked.filter((path) =>
+      Object.keys(LEFT_OUT).some((pattern) =>
+        new Bun.Glob(pattern).match(path),
+      ),
+    );
+    expect(leftOut.length).toBeGreaterThan(0);
+    expect(
+      leftOut.filter(
+        (path) => isControlPath(path) && !CONTROL_PATHS.includes(path),
+      ),
+    ).toEqual([]);
+    for (const reason of Object.values(LEFT_OUT))
+      expect(reason.trim()).not.toBe('');
+  });
+
+  it('records why apps/mobile/eas.json is left out', () => {
+    expect(LEFT_OUT['apps/mobile/eas.json']).toBe(
+      'app build config, not enforcement',
+    );
+    expect(isControlPath('apps/mobile/eas.json')).toBe(false);
+  });
+});
+
+const manifest = (fields: object) => JSON.stringify(fields, null, 2);
+
+describe('manifestControlChanged', () => {
+  const base = manifest({
+    name: 'cotizador',
+    scripts: { check: 'turbo run lint', test: 'bun test scripts' },
+    'lint-staged': { '*.ts': ['oxlint --fix', 'prettier --write'] },
+    devDependencies: { oxlint: '1.97.0' },
+  });
+
+  it('ignores a change to dependencies only', () => {
+    const head = manifest({
+      name: 'cotizador',
+      scripts: { check: 'turbo run lint', test: 'bun test scripts' },
+      'lint-staged': { '*.ts': ['oxlint --fix', 'prettier --write'] },
+      devDependencies: { oxlint: '1.98.0', zod: '4.0.0' },
+    });
+    expect(manifestControlChanged(base, head)).toBe(false);
+  });
+
+  it('ignores the order of the keys', () => {
+    const head = manifest({
+      devDependencies: { oxlint: '1.97.0' },
+      'lint-staged': { '*.ts': ['oxlint --fix', 'prettier --write'] },
+      scripts: { test: 'bun test scripts', check: 'turbo run lint' },
+      name: 'cotizador',
+    });
+    expect(manifestControlChanged(base, head)).toBe(false);
+  });
+
+  it('counts a changed script', () => {
+    const head = manifest({
+      name: 'cotizador',
+      scripts: { check: 'turbo run typecheck', test: 'bun test scripts' },
+      'lint-staged': { '*.ts': ['oxlint --fix', 'prettier --write'] },
+      devDependencies: { oxlint: '1.97.0' },
+    });
+    expect(manifestControlChanged(base, head)).toBe(true);
+  });
+
+  it('counts a changed lint-staged entry', () => {
+    const head = manifest({
+      name: 'cotizador',
+      scripts: { check: 'turbo run lint', test: 'bun test scripts' },
+      'lint-staged': { '*.ts': ['prettier --write'] },
+      devDependencies: { oxlint: '1.97.0' },
+    });
+    expect(manifestControlChanged(base, head)).toBe(true);
+  });
+
+  it('counts a removed scripts field', () => {
+    const head = manifest({
+      name: 'cotizador',
+      'lint-staged': { '*.ts': ['oxlint --fix', 'prettier --write'] },
+    });
+    expect(manifestControlChanged(base, head)).toBe(true);
+  });
+
+  it('counts an added package.json only when it has scripts or lint-staged', () => {
+    expect(manifestControlChanged(null, manifest({ scripts: {} }))).toBe(true);
+    expect(
+      manifestControlChanged(null, manifest({ 'lint-staged': { '*': 'x' } })),
+    ).toBe(true);
+    expect(
+      manifestControlChanged(null, manifest({ name: '@cotizador/pricing' })),
+    ).toBe(false);
+  });
+
+  it('counts a deleted package.json only when it had scripts or lint-staged', () => {
+    expect(manifestControlChanged(base, null)).toBe(true);
+    expect(manifestControlChanged(manifest({ private: true }), null)).toBe(
+      false,
+    );
+  });
+
+  it('counts a package.json it cannot read as a control', () => {
+    expect(manifestControlChanged(base, '{ not json')).toBe(true);
+    expect(manifestControlChanged('[1, 2]', base)).toBe(true);
+  });
+});
+
+describe('decideGuard', () => {
+  it('names each control path once, in order, and the label command', () => {
+    expect(
+      decideGuard({
+        pr: 9,
+        files: ['AGENTS.md', 'docs/a.md', '.husky/pre-push', 'AGENTS.md'],
+        labels: ['coderabbit'],
+      }),
+    ).toEqual({
+      exitCode: 1,
+      lines: [
+        'control path: AGENTS.md',
+        'control path: .husky/pre-push',
+        ASK(9).trimEnd(),
+      ],
+    });
+  });
+});
+
+describe('controls-guard CLI', () => {
+  it('fails closed with 2 on a non-numeric --pr', () => {
+    const run = runCli(['--pr', 'abc']);
+    expect(run.exitCode).toBe(2);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toContain('GH_REPO and a numeric --pr are required');
+  });
+
+  it('fails closed with 2 on an unreadable or incomplete --input state', () => {
+    const file = join(scratch(), 'state.json');
+    writeFileSync(file, '{ not json');
+    const broken = runCli(['--input', file]);
+    expect(broken.exitCode).toBe(2);
+    expect(broken.stdout).toBe('');
+    expect(broken.stderr).not.toBe('');
+    writeFileSync(file, JSON.stringify({ pr: 7, labels: [] }));
+    const missing = runCli(['--input', file]);
+    expect(missing.exitCode).toBe(2);
+    expect(missing.stdout).toBe('');
+    expect(missing.stderr).not.toBe('');
+  });
+
+  it('fails a control path without the label, naming the path and the label command', () => {
+    expect(decide({ files: ['.github/workflows/ci.yml'] })).toEqual({
+      exitCode: 1,
+      stdout: `control path: .github/workflows/ci.yml\n${ASK(7)}`,
+      stderr: '',
+    });
+  });
+
+  it('passes a control path with the maintainer-approved label', () => {
+    expect(
+      decide({
+        files: ['.github/workflows/ci.yml'],
+        labels: ['coderabbit', 'maintainer-approved'],
+      }),
+    ).toEqual({ exitCode: 0, stdout: APPROVED, stderr: '' });
+  });
+
+  it('passes a pull request with no control path', () => {
+    expect(
+      decide({ files: ['apps/admin/src/main.tsx', 'docs/github.md'] }),
+    ).toEqual({ exitCode: 0, stdout: NO_CONTROL, stderr: '' });
+  });
+
+  it('passes a pull request with no changed file', () => {
+    expect(decide({ files: [] })).toEqual({
+      exitCode: 0,
+      stdout: NO_CONTROL,
+      stderr: '',
+    });
+  });
+
+  it('fails a package.json whose scripts or lint-staged changed', () => {
+    expect(
+      decide({
+        files: ['package.json', 'docs/a.md'],
+        manifestControls: ['package.json'],
+      }),
+    ).toEqual({
+      exitCode: 1,
+      stdout: `${MANIFEST('package.json')}\n${ASK(7)}`,
+      stderr: '',
+    });
+  });
+
+  it('lists only the control paths of a mixed pull request', () => {
+    expect(
+      decide({
+        files: [
+          'docs/worktrees.md',
+          'scripts/ci/controls-guard.ts',
+          'scripts/cix.ts',
+          'apps/admin/tsconfig.json',
+          '.agents/skills/technical-writing/SKILL.md',
+          '.agents/skills/pr-review-discipline/SKILL.md',
+          '.pi/agents/pr-reviewer.md',
+        ],
+        labels: ['maintainer-approved-later'],
+      }),
+    ).toEqual({
+      exitCode: 1,
+      stdout:
+        'control path: scripts/ci/controls-guard.ts\n' +
+        'control path: apps/admin/tsconfig.json\n' +
+        'control path: .agents/skills/pr-review-discipline/SKILL.md\n' +
+        'control path: .pi/agents/pr-reviewer.md\n' +
+        ASK(7),
+      stderr: '',
+    });
+  });
+
+  const USAGE =
+    'usage: bun scripts/ci/controls-guard.ts --pr <number>\n' +
+    '       bun scripts/ci/controls-guard.ts --input <state.json>\n';
+
+  it('rejects an unknown option with the usage', () => {
+    expect(runCli(['--bogus'])).toEqual({
+      exitCode: 2,
+      stdout: '',
+      stderr: USAGE,
+    });
+  });
+
+  it('rejects --input together with --pr', () => {
+    expect(runCli(['--input', 'x.json', '--pr', '7'])).toEqual({
+      exitCode: 2,
+      stdout: '',
+      stderr: USAGE,
+    });
+  });
+});
+
+const contentsCall = (path: string, sha: string) =>
+  `api -H Accept: application/vnd.github.raw+json repos/o/r/contents/${path}?ref=${sha}`;
+const ok = (stdout: string) => ({ exitCode: 0, stdout, stderr: '' });
+const failingGh: Exec = () => ({
+  exitCode: 1,
+  stdout: '',
+  stderr: 'HTTP 502\n',
+});
+const shapelessGh: Exec = () => ok('{"labels":[]}');
+
+describe('runLive', () => {
+  const BASE = 'b'.repeat(40);
+  const HEAD = 'h'.repeat(40);
+  const FILES_CALL =
+    'api --paginate repos/o/r/pulls/7/files --jq .[] | [.filename, .previous_filename, .status] | tojson';
+
+  type FileEntry = [string, string | null, string];
+
+  // Answers the gh calls the live guard makes and records them in order.
+  // `contents` maps `<path>@<sha>` to the file's text at that commit.
+  function fakeGh(
+    pull: { changed_files: number; labels: { name: string }[] },
+    files: FileEntry[],
+    contents: Record<string, string> = {},
+  ) {
+    const calls: string[] = [];
+    const gh: Exec = (args) => {
+      const call = args.join(' ');
+      calls.push(call);
+      if (call === 'api repos/o/r/pulls/7')
+        return ok(
+          JSON.stringify({ ...pull, base: { sha: BASE }, head: { sha: HEAD } }),
+        );
+      if (call === FILES_CALL)
+        return ok(files.map((file) => `${JSON.stringify(file)}\n`).join(''));
+      for (const [key, text] of Object.entries(contents)) {
+        const [path = '', sha = ''] = key.split('@');
+        if (call === contentsCall(path, sha)) return ok(text);
+      }
+      return { exitCode: 1, stdout: '', stderr: `unexpected call: ${call}` };
+    };
+    return { gh, calls };
+  }
+
+  const ROOT_BASE = JSON.stringify({
+    scripts: { check: 'turbo run lint typecheck test' },
+    'lint-staged': { '*.md': 'prettier --write' },
+    devDependencies: { turbo: '2.11.14' },
+  });
+
+  it('reads the files and labels through gh, and only reads', () => {
+    const { gh, calls } = fakeGh(
+      { changed_files: 2, labels: [{ name: 'coderabbit' }] },
+      [
+        ['docs/a.md', null, 'modified'],
+        ['.husky/pre-push', '.husky/pre-commit', 'renamed'],
+      ],
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 1,
+      lines: [
+        'control path: .husky/pre-push',
+        'control path: .husky/pre-commit',
+        ASK(7).trimEnd(),
+      ],
+      errors: [],
+    });
+    expect(calls.every((call) => call.startsWith('api '))).toBe(true);
+    expect(
+      calls.some((call) => /-X|--method|DELETE|POST|PATCH/.test(call)),
+    ).toBe(false);
+  });
+
+  it('counts the old name of a moved file', () => {
+    const { gh } = fakeGh({ changed_files: 1, labels: [] }, [
+      ['docs/ci-notes.md', 'scripts/ci/notes.md', 'renamed'],
+    ]);
+    expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
+      'control path: scripts/ci/notes.md',
+      ASK(7).trimEnd(),
+    ]);
+  });
+
+  it('passes a pull request with no control path', () => {
+    const { gh } = fakeGh({ changed_files: 1, labels: [] }, [
+      ['apps/admin/src/main.tsx', null, 'modified'],
+    ]);
+    expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 0,
+      lines: [NO_CONTROL.trimEnd()],
+      errors: [],
+    });
+  });
+
+  it('passes with the label', () => {
+    const { gh } = fakeGh(
+      { changed_files: 1, labels: [{ name: 'maintainer-approved' }] },
+      [['bunfig.toml', null, 'modified']],
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 0,
+      lines: [APPROVED.trimEnd()],
+      errors: [],
+    });
+  });
+
+  it('passes a package.json whose dependencies changed and nothing else', () => {
+    const head = JSON.stringify({
+      scripts: { check: 'turbo run lint typecheck test' },
+      'lint-staged': { '*.md': 'prettier --write' },
+      devDependencies: { turbo: '2.12.0' },
+    });
+    const { gh, calls } = fakeGh(
+      { changed_files: 2, labels: [] },
+      [
+        ['package.json', null, 'modified'],
+        ['bun.lock', null, 'modified'],
+      ],
+      { [`package.json@${BASE}`]: ROOT_BASE, [`package.json@${HEAD}`]: head },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 0,
+      lines: [NO_CONTROL.trimEnd()],
+      errors: [],
+    });
+    expect(calls).toContain(contentsCall('package.json', BASE));
+    expect(calls).toContain(contentsCall('package.json', HEAD));
+  });
+
+  it('fails a package.json whose scripts changed', () => {
+    const head = JSON.stringify({
+      scripts: { check: 'turbo run typecheck test' },
+      'lint-staged': { '*.md': 'prettier --write' },
+      devDependencies: { turbo: '2.11.14' },
+    });
+    const { gh } = fakeGh(
+      { changed_files: 1, labels: [] },
+      [['package.json', null, 'modified']],
+      { [`package.json@${BASE}`]: ROOT_BASE, [`package.json@${HEAD}`]: head },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 1,
+      lines: [MANIFEST('package.json'), ASK(7).trimEnd()],
+      errors: [],
+    });
+  });
+
+  it('fails a workspace package.json whose lint-staged changed', () => {
+    const path = 'apps/admin/package.json';
+    const before = JSON.stringify({ 'lint-staged': { '*.ts': 'oxlint' } });
+    const after = JSON.stringify({ 'lint-staged': { '*.ts': 'true' } });
+    const { gh } = fakeGh(
+      { changed_files: 1, labels: [] },
+      [[path, null, 'modified']],
+      { [`${path}@${BASE}`]: before, [`${path}@${HEAD}`]: after },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
+      MANIFEST(path),
+      ASK(7).trimEnd(),
+    ]);
+  });
+
+  it('reads an added package.json only at the head and a deleted one only at the base', () => {
+    const added = 'packages/pricing/package.json';
+    const deleted = 'packages/old/package.json';
+    const { gh, calls } = fakeGh(
+      { changed_files: 2, labels: [] },
+      [
+        [added, null, 'added'],
+        [deleted, null, 'removed'],
+      ],
+      {
+        [`${added}@${HEAD}`]: JSON.stringify({ scripts: { test: 'bun test' } }),
+        [`${deleted}@${BASE}`]: JSON.stringify({ name: 'old' }),
+      },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
+      MANIFEST(added),
+      ASK(7).trimEnd(),
+    ]);
+    expect(calls).not.toContain(contentsCall(added, BASE));
+    expect(calls).not.toContain(contentsCall(deleted, HEAD));
+  });
+
+  it('compares a moved package.json from its old name', () => {
+    const { gh } = fakeGh(
+      { changed_files: 1, labels: [] },
+      [['packages/b/package.json', 'packages/a/package.json', 'renamed']],
+      {
+        [`packages/a/package.json@${BASE}`]: JSON.stringify({
+          scripts: { test: 'bun test' },
+        }),
+        [`packages/b/package.json@${HEAD}`]: JSON.stringify({
+          scripts: { test: 'bun test' },
+          version: '2.0.0',
+        }),
+      },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
+      NO_CONTROL.trimEnd(),
+    ]);
+  });
+
+  it('fails with 2 when it cannot read a package.json', () => {
+    const { gh } = fakeGh({ changed_files: 1, labels: [] }, [
+      ['package.json', null, 'modified'],
+    ]);
+    const result = runLive(gh, { repo: 'o/r', pr: 7 });
+    expect(result.exitCode).toBe(2);
+    expect(result.lines).toEqual([]);
+    expect(result.errors).toEqual([
+      `reading package.json at ${BASE} failed: unexpected call: ${contentsCall('package.json', BASE)}`,
+    ]);
+  });
+
+  it('fails with 2 when the API lists fewer files than the pull request changes', () => {
+    const { gh } = fakeGh({ changed_files: 3001, labels: [] }, [
+      ['docs/a.md', null, 'modified'],
+    ]);
+    expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 2,
+      lines: [],
+      errors: [
+        'the API listed 1 of the 3001 files the pull request changes; a maintainer checks it by hand',
+      ],
+    });
+  });
+
+  it('fails with 2 when gh fails', () => {
+    expect(runLive(failingGh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 2,
+      lines: [],
+      errors: ['reading the pull request failed: HTTP 502'],
+    });
+  });
+
+  it('fails with 2 when the pull request has an unexpected shape', () => {
+    const result = runLive(shapelessGh, { repo: 'o/r', pr: 7 });
+    expect(result.exitCode).toBe(2);
+    expect(result.errors).toEqual([
+      'reading the pull request failed: unexpected response',
+    ]);
+  });
+});
