@@ -16,6 +16,8 @@ export const NOT_IN_REPO: Record<string, string> = {
   'cotizador-worktrees/': 'worktree parent, next to the main checkout',
   '%LOCALAPPDATA%/PowerToys': 'per-user PowerToys install folder',
   '.git/worktrees': 'Git worktree registrations, never tracked',
+  '.codegraph/': 'local CodeGraph index, gitignored',
+  '.codegraph/codegraph.db': 'database of the local CodeGraph index',
   'origin/main': 'Git remote-tracking branch',
   '.coderabbit.yml': 'example of a CodeRabbit file the CLI must not read',
   'Bun.lock': 'example of a path in another case than bun.lock',

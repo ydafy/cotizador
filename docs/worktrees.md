@@ -15,6 +15,8 @@ bun install --frozen-lockfile
 
 Open the agent session from the worktree folder, not from the main checkout.
 
+The Git hooks keep a CodeGraph index in `.codegraph/` (gitignored), which the agent sessions query. A new worktree and every branch checkout, merge, commit, and rebase run `scripts/dev/codegraph-refresh.sh` in the background: it runs `codegraph init -y` when the worktree has no `.codegraph/codegraph.db`, otherwise `codegraph sync -q`. Git does not wait for it. On a machine without `codegraph` on `PATH`, such as CI, it does nothing. The package `@zhalker/gentle-shell-codegraph-subagents` could replace these hooks once it stops editing agent files on a bundled Gentle Shell install (zhalker/gentle-shell-codegraph-subagents#28); remove them when it is adopted here (#78).
+
 A new worktree has no local environment files: they are gitignored, and agents may not read or copy them. When the worktree needs them (to run an app or the Supabase stack), the maintainer copies each app's local environment file by hand from the main checkout into the same place in the worktree. The `.env.example` next to each one lists the variables.
 
 Each worktree runs its own local Supabase stack. The stack mode in `supabase/config.jsonc` gives every worktree and branch its own ports and data, so several worktrees can run `bun run db:start` at once. Each running stack takes about 2 GB of memory; stop the ones you are not using with `bun run db:stop`.
