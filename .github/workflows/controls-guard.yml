@@ -4,13 +4,14 @@
 # which only the maintainer adds. Any other pull request passes at once. The
 # rules and paths are in scripts/ci/controls-guard.ts; the script only reads.
 #
-# The label approves only the head it was added after: the script passes it
-# only when its newest `labeled` event is later than the earliest check suite
-# of the head commit, so a run that never ran or ran out of order cannot let an
-# old label pass a push. On `opened`, `synchronize`, `reopened`, and an
-# `edited` that changed the base branch, the first step also removes the label,
-# so the pull request shows that the approval is gone. A label removed with the
-# job's token starts no new run.
+# A new push revokes the approval in two ways. On `opened`, `synchronize`,
+# `reopened`, and an `edited` that changed the base branch, the first step
+# removes the label. And the script passes the label only when its newest
+# `labeled` event is later than the earliest check suite of the head commit,
+# which covers a removal run that GitHub dropped from the queue. That time is
+# when GitHub first saw the commit on any branch, so a push of a commit seen
+# before the label (a force-push back to an earlier head) relies on the removal
+# step alone. A label removed with the job's token starts no new run.
 #
 # Agents use the maintainer's own GitHub token, so this stops a mistaken agent,
 # not a deliberate one (Selene #970).
@@ -55,12 +56,15 @@ jobs:
       checks: read
       pull-requests: write
       issues: write
-    # One group per pull request; the newest event cancels an older run.
-    # Correctness does not depend on which run finishes: the script's timestamp
-    # check does.
+    # One group per pull request, so runs never overlap. A run that revokes the
+    # label cancels the run in progress, such as a `labeled` run that read the
+    # label before the push. Any other run waits instead of cancelling, so a
+    # title edit right after a push cannot cancel the run that removes the
+    # label. GitHub keeps one waiting run per group and drops an older waiting
+    # one; the script's timestamp check covers that case.
     concurrency:
       group: controls-guard-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      cancel-in-progress: ${{ github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened' || (github.event.action == 'edited' && toJSON(github.event.changes.base) != 'null') }}
     steps:
       # 404 means the label was not on the pull request. Any other failure
       # fails the job.
