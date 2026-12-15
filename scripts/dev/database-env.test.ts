@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { runDatabaseEnv } from './database-env';
+import { runDatabaseEnv, STATUS_COMMAND } from './database-env';
 import type { StatusRun } from './database-env';
 
 const PUBLISHABLE = 'sb_publishable_localtestkey';
@@ -22,7 +22,8 @@ const run = (result: Partial<StatusRun> | (() => StatusRun)) =>
 
 const EXPECTED_STDOUT = `# Local Supabase stack of this worktree. Paste each block into that app's
 # local env file (Vite and Expo both read .env.local), replacing the old lines.
-# The ports stay the same for this worktree, so this is needed once per worktree.
+# The ports stay the same for this worktree and branch: run it again after you
+# switch branches or recreate the stack.
 
 # apps/admin
 VITE_SUPABASE_URL=http://127.0.0.1:24321
@@ -42,11 +43,14 @@ describe('printing the env blocks', () => {
     });
   });
 
-  test('reads KEY="value" lines when the stack mode is off', () => {
-    const lines = `API_URL="http://127.0.0.1:55321"\nPUBLISHABLE_KEY="${PUBLISHABLE}"\nSECRET_KEY="sb_secret_x"\n`;
-    expect(run({ stdout: lines }).stdout).toBe(
-      EXPECTED_STDOUT.replaceAll('24321', '55321'),
-    );
+  test('asks the CLI for JSON, which a terminal would otherwise get as text', () => {
+    expect(STATUS_COMMAND).toEqual([
+      'supabase',
+      'status',
+      '--env',
+      '--output-format',
+      'json',
+    ]);
   });
 
   test('never prints the secret or legacy JWT keys', () => {
@@ -133,5 +137,52 @@ describe('refusals', () => {
         'supabase status printed no API_URL. Is the stack fully started?\n',
       ),
     );
+  });
+});
+
+describe('the local address check', () => {
+  const status = (url: string, key = PUBLISHABLE) =>
+    run({ stdout: JSON.stringify({ API_URL: url, PUBLISHABLE_KEY: key }) });
+
+  test('accepts localhost and [::1]', () => {
+    for (const url of ['http://localhost:24321', 'http://[::1]:24321']) {
+      expect(status(url).exitCode).toBe(0);
+    }
+  });
+
+  for (const url of [
+    'http://127.0.0.1.evil.com:24321',
+    'http://localhost@evil.com',
+    'http://evil.com#@127.0.0.1',
+    'http://0.0.0.0:24321',
+    'not a url',
+  ]) {
+    test(`refuses ${url}`, () => {
+      expect(status(url)).toEqual(
+        fails(
+          `API_URL is not a local address (${url}); nothing was printed.\n`,
+        ),
+      );
+    });
+  }
+
+  test('refuses the KEY=value text a terminal gets without JSON', () => {
+    expect(
+      run({
+        stdout: `API_URL='http://127.0.0.1:24321'\nPUBLISHABLE_KEY='${PUBLISHABLE}'\n`,
+      }),
+    ).toEqual(
+      fails(
+        'supabase status printed no API_URL. Is the stack fully started?\n',
+      ),
+    );
+  });
+
+  test('never echoes a secret key given as the publishable key', () => {
+    const { stdout, stderr } = status(
+      'http://127.0.0.1:24321',
+      'sb_secret_leak',
+    );
+    expect(`${stdout}${stderr}`).not.toContain('leak');
   });
 });
