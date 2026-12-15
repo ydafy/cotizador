@@ -1,6 +1,6 @@
 # CodeRabbit reviews
 
-CodeRabbit reviews a pull request only on request, and only critical pull requests need a review. Its review budget is shared with every session and the maintainer's other repository, so a critical pull request gets a CodeRabbit CLI review on your machine first, and each kind of review stops after 2 rounds. After round 2, only a critical or major finding changes code, and that new commit needs a new review ("Round cap" below).
+CodeRabbit reviews a pull request only on request, and only critical pull requests need a review. Its review budget is shared with every session and the maintainer's other repository. A critical pull request therefore gets a CodeRabbit CLI review on your machine first. The CLI stops after 2 rounds. After 2 pull request rounds, only a critical or major finding changes code, and `coderabbit-gate` still needs a review of that new commit ("Round cap" below).
 
 ## Which pull requests use CodeRabbit
 
@@ -15,18 +15,20 @@ The native Gentle review does not decide this. It runs on the agent's machine an
 
 ## Review budget
 
-CodeRabbit counts pull request reviews per developer, and every session uses the maintainer's account. The hourly allowance shrinks with the reviews of the past 7 days: on the Essentials plan, 0 to 29 reviews give 5 per hour, 30 to 39 give 4, 40 to 49 give 3, 50 to 59 give 2, and 60 or more give 1 at a time ([rate limits](https://docs.coderabbit.ai/management/rate-limits)). The CLI has its own quota, so `coderabbit usage --agent` can show reviews left while pull request reviews are refused. CodeRabbit then comments "Review limit reached" and ignores `@coderabbitai review` until the time it names.
+CodeRabbit counts pull request reviews per developer, and every session uses the maintainer's account. The hourly allowance shrinks with the reviews of the past 7 days: on the Essentials plan, 0 to 29 reviews give 5 per hour, 30 to 39 give 4, 40 to 49 give 3, 50 to 59 give 2, and 60 or more give 1 at a time ([rate limits](https://docs.coderabbit.ai/management/rate-limits)). The CLI has its own quota, so `coderabbit usage --agent` can show reviews left while pull request reviews are refused. CodeRabbit then comments "Review limit reached" and drops every `@coderabbitai review` until the time it names. It does not queue them. While the limit lasts, CodeRabbit edits its first comment on the pull request to say when the review becomes available. Read that time instead of guessing, then comment `@coderabbitai review` again.
+
+CodeRabbit also skips a pull request with more changed files than the plan allows, counted after `reviews.path_filters` ([plans](https://docs.coderabbit.ai/management/plans)). Split it into smaller pull requests.
 
 Each `@coderabbitai review` costs one review. A new commit that changes reviewed paths needs another one; a merge of `origin/main` that touches other paths, or a commit only to excluded paths, keeps the review. Check `coderabbit-gate` before you request one. To save them:
 
 - Open the pull request after `review:local` is clean. Pushes to a branch with no pull request cost nothing.
 - Push the fixes of one round together, then request one review.
 - Do not push, rebase, or click "Update branch" while a review runs: CodeRabbit discards it and still counts it.
-- When several sessions wait for a review, request them one at a time and agree on the order.
+- Request reviews one pull request at a time, so a request does not hit the limit and get dropped. When several sessions wait for a review, agree on the order.
 
 When a critical pull request cannot wait for a slot, the maintainer can authorize a usage-based "On demand" review. It costs 0.25 USD per reviewed file. The maintainer authorizes it one review at a time; agents never enable it.
 
-A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL and migrations, RLS and grants, pricing, `auth` folders, and the workflows in `.github/workflows/`, which hold secrets and token permissions. A mistake there is silent or hard to undo. Other scripts fail loudly and are cheap to fix, so CI, tests and the CLI cover them. CI, hooks and agent rules are still delicate under [ADR 0009](adr/0009-merge-delicate-pull-requests-after-an-independent-verdict.md) and get the `pr-reviewer` verdict. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
+A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL and migrations, RLS and grants, pricing, `auth` folders, and the workflows in `.github/workflows/`, which hold secrets and token permissions. A mistake there is silent or hard to undo. A mistake in other scripts is cheaper to undo, and tests, CI and the CLI catch most of them. A broken guard in `scripts/ci/` can still pass silently, so CI, hooks and agent rules are delicate under [ADR 0010](adr/0010-let-the-writing-session-ask-a-fresh-subagent-for-the-merge-verdict.md) and get the `pr-reviewer` verdict. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
 
 ## The flow for a critical pull request
 
@@ -34,7 +36,7 @@ A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`
 2. Run `bun run review:local`. It runs `coderabbit review --agent --committed --base origin/main`, prints one line per finding, and keeps the full text of every finding in `<git common dir>/coderabbit-cli/<fingerprint>.findings.md`. When the review completes, it writes `<fingerprint>.json` next to it: the diff fingerprint, the head commit, and the round number. Read the findings file before you fix or answer a finding. It writes no stamp when the diff changed while the CLI ran, through a new commit or a fetch of `origin/main`. It runs no review when the branch's `.coderabbit.yaml` excludes changed paths that the one on `origin/main` reviews, or adds a positive filter that leaves them out, because the CLI reads the branch's copy and would skip them. CodeRabbit matches these filters without case, so it also refuses a changed path that an exclusion on `origin/main` matches only in another case, such as `Bun.lock`. It runs no review when the branch has no `.coderabbit.yaml`, because the CLI would then read another file, such as `.coderabbit.yml`, that `review:local` does not check. Move the filter change to its own pull request, fix the path's case, or push with `CODERABBIT_CLI_SKIP`.
 3. Fix the findings in a new commit and run `bun run review:local` again. When the branch has a stamp for an earlier commit, this round reviews only the commits since that commit, which needs CLI 0.9.9 or later when that commit is not pushed. After a merge commit, or when a change to the exclusions on `origin/main` changed the diff of that commit, it reviews the whole diff.
 4. Push. The pre-push hook runs `bun scripts/dev/review-local.ts --pre-push` before the tests. It refuses a push that changes a critical path without a stamp for that exact diff, and lists the paths. A push without critical paths passes. A merge of `origin/main` that touches other paths keeps the stamp.
-5. Open the pull request and comment `@coderabbitai review` once. The required check `coderabbit-gate` stays red until a completed CodeRabbit review covers the head commit's diff: a review of an earlier commit with the same diff counts. After you push fixes, comment `@coderabbitai review` once again.
+5. Open the pull request and comment `@coderabbitai review` once. The required check `coderabbit-gate` stays red until a completed CodeRabbit review covers the head commit's diff: a review of an earlier commit with the same diff counts. After you push fixes, comment `@coderabbitai review` once again if `coderabbit-gate` asks for a review.
 
 `coderabbit usage --agent` shows how many CLI reviews are left this hour. `coderabbit doctor` checks the CLI install and login. When the CLI cannot run or its quota is spent, push with a reason, which the hook prints:
 
@@ -44,7 +46,7 @@ CODERABBIT_CLI_SKIP="<reason>" git push
 
 ## Round cap
 
-At most 2 CLI rounds per branch and 2 CodeRabbit rounds per pull request. Later rounds of PR #3 found only minor edge cases while the shared quota ran out.
+At most 2 CLI rounds per branch. A pull request gets 2 full CodeRabbit rounds, and later rounds review only fixes of critical or major findings. On PR #3, rounds after the second found only minor edge cases while the shared quota ran out.
 
 - CLI: from round 3, `review:local` runs no review and exits 1. Fix only critical or major findings, file the others as an issue, and push with the command it prints:
 

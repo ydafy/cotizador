@@ -1,6 +1,6 @@
 # 0009. Merge delicate pull requests only after an independent verdict
 
-- Status: Accepted
+- Status: Superseded by [0010](0010-let-the-writing-session-ask-a-fresh-subagent-for-the-merge-verdict.md)
 - Date: 2026-12-14
 - Source: issue #27; [`odd/tasks/setup.md`](../../odd/tasks/setup.md), S9
 
