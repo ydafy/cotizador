@@ -344,6 +344,11 @@ describe('controls-guard CLI', () => {
       decide({
         files: ['.github/workflows/ci.yml'],
         labels: ['coderabbit', 'maintainer-approved'],
+        approval: {
+          headSha: 'h'.repeat(40),
+          headSeenAt: '2026-12-15T10:00:00Z',
+          labeledAt: '2026-12-15T10:05:00Z',
+        },
       }),
     ).toEqual({ exitCode: 0, stdout: APPROVED, stderr: '' });
   });
@@ -437,6 +442,13 @@ describe('runLive', () => {
   const HEAD = 'h'.repeat(40);
   const FILES_CALL =
     'api --paginate repos/o/r/pulls/7/files --jq .[] | [.filename, .previous_filename, .status] | tojson';
+  const EVENTS_CALL =
+    'api --paginate repos/o/r/issues/7/events --jq .[] | select(.event == "labeled" and .label.name == "maintainer-approved") | .created_at';
+  const SUITES_CALL = `api --paginate repos/o/r/commits/${HEAD}/check-suites --jq .check_suites[].created_at`;
+  const SEEN = '2026-12-15T10:00:00Z\n2026-12-15T09:00:00Z\n';
+  const STALE = `the maintainer-approved label predates the head commit hhhhhhh: after reviewing the latest push, run \`gh pr edit 7 --remove-label maintainer-approved\`, then add it again`;
+  const NO_EVENT =
+    'found no event that added the maintainer-approved label: remove it and add it again after reviewing the latest push';
 
   type FileEntry = [string, string | null, string];
 
@@ -446,6 +458,7 @@ describe('runLive', () => {
     pull: { changed_files: number; labels: { name: string }[] },
     files: FileEntry[],
     contents: Record<string, string> = {},
+    answers: Record<string, string> = {},
   ) {
     const calls: string[] = [];
     const gh: Exec = (args) => {
@@ -457,6 +470,7 @@ describe('runLive', () => {
         );
       if (call === FILES_CALL)
         return ok(files.map((file) => `${JSON.stringify(file)}\n`).join(''));
+      if (call in answers) return ok(answers[call] ?? '');
       for (const [key, text] of Object.entries(contents)) {
         const [path = '', sha = ''] = key.split('@');
         if (call === contentsCall(path, sha)) return ok(text);
@@ -516,16 +530,55 @@ describe('runLive', () => {
     });
   });
 
-  it('passes with the label', () => {
-    const { gh } = fakeGh(
+  const labeled = (answers: Record<string, string>, path = 'bunfig.toml') =>
+    fakeGh(
       { changed_files: 1, labels: [{ name: 'maintainer-approved' }] },
-      [['bunfig.toml', null, 'modified']],
+      [[path, null, 'modified']],
+      {},
+      answers,
     );
+
+  it('passes with a label added after GitHub first saw the head commit', () => {
+    const events = '2026-12-14T08:00:00Z\n2026-12-15T09:30:00Z\n';
+    const { gh } = labeled({ [EVENTS_CALL]: events, [SUITES_CALL]: SEEN });
     expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
       exitCode: 0,
       lines: [APPROVED.trimEnd()],
       errors: [],
     });
+  });
+
+  it('fails a label added before the head commit, or with no labeled event', () => {
+    const cases: [string, string][] = [
+      ['2026-12-15T08:59:59Z\n', STALE],
+      ['2026-12-15T09:00:00Z\n', STALE],
+      ['', NO_EVENT],
+    ];
+    for (const [events, line] of cases) {
+      const { gh } = labeled({ [EVENTS_CALL]: events, [SUITES_CALL]: SEEN });
+      expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+        exitCode: 1,
+        lines: ['control path: bunfig.toml', line, ASK(7).trimEnd()],
+        errors: [],
+      });
+    }
+  });
+
+  it('fails with 2 when it cannot read the check suites of the head', () => {
+    const { gh } = labeled({ [EVENTS_CALL]: '2026-12-15T11:00:00Z\n' });
+    const result = runLive(gh, { repo: 'o/r', pr: 7 });
+    expect(result.exitCode).toBe(2);
+    expect(result.errors).toEqual([
+      `reading the check suites of ${HEAD} failed: unexpected call: ${SUITES_CALL}`,
+    ]);
+  });
+
+  it('reads no events for a labeled pull request without a control path', () => {
+    const { gh, calls } = labeled({}, 'docs/a.md');
+    expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
+      NO_CONTROL.trimEnd(),
+    ]);
+    expect(calls).toHaveLength(2);
   });
 
   it('passes a package.json whose dependencies changed and nothing else', () => {

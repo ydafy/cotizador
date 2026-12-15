@@ -171,6 +171,20 @@ export type GuardState = {
   labels: string[];
   // The package.json paths whose `scripts` or `lint-staged` changed.
   manifestControls?: string[];
+  headSha?: string;
+  // Read only when a control changed and the label is on the pull request.
+  approval?: Approval;
+};
+
+// The label approves the head only when the maintainer added it after GitHub
+// first saw the head commit: run order cannot make an old label pass a push.
+export type Approval = {
+  headSha: string;
+  // The earliest check suite of the head. Commit dates are set by the
+  // committer, so they are not used.
+  headSeenAt: string;
+  // The newest `labeled` event for the label, or null when there is none.
+  labeledAt: string | null;
 };
 
 export type GuardResult = { exitCode: 0 | 1; lines: string[] };
@@ -186,7 +200,16 @@ export function decideGuard(state: GuardState): GuardResult {
     ]),
   ];
   if (lines.length === 0) return { exitCode: 0, lines: [NO_CONTROL] };
-  if (state.labels.includes(LABEL)) return { exitCode: 0, lines: [APPROVED] };
+  const { pr, approval } = state;
+  if (state.labels.includes(LABEL)) {
+    if (approval?.labeledAt && isAfter(approval.labeledAt, approval.headSeenAt))
+      return { exitCode: 0, lines: [APPROVED] };
+    lines.push(
+      approval?.labeledAt
+        ? `the ${LABEL} label predates the head commit ${approval.headSha.slice(0, 7)}: after reviewing the latest push, run \`gh pr edit ${pr} --remove-label ${LABEL}\`, then add it again`
+        : `found no event that added the ${LABEL} label: remove it and add it again after reviewing the latest push`,
+    );
+  }
   return {
     exitCode: 1,
     lines: [
@@ -195,6 +218,8 @@ export function decideGuard(state: GuardState): GuardResult {
     ],
   };
 }
+
+const isAfter = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
 function controlLine(path: string, manifests: string[]): string {
   return manifests.includes(path) && !isControlPath(path)
@@ -216,17 +241,28 @@ export function parseGuardState(value: unknown): GuardState {
     !(
       value.manifestControls === undefined ||
       isStringArray(value.manifestControls)
-    )
+    ) ||
+    !(value.approval === undefined || isApproval(value.approval))
   )
     throw new Error(
-      'the state needs pr (an integer), files and labels (string arrays), and optional manifestControls (a string array)',
+      'the state needs pr (an integer), files and labels (string arrays), and optional manifestControls (a string array) and approval',
     );
   return {
     pr: value.pr,
     files: value.files,
     labels: value.labels,
     manifestControls: value.manifestControls,
+    approval: value.approval,
   };
+}
+
+function isApproval(value: unknown): value is Approval {
+  return (
+    isRecord(value) &&
+    typeof value.headSha === 'string' &&
+    typeof value.headSeenAt === 'string' &&
+    (value.labeledAt === null || typeof value.labeledAt === 'string')
+  );
 }
 
 export type Exec = (args: string[]) => {
@@ -372,7 +408,43 @@ export function readPullRequest(
     files,
     labels: pull.labels,
     manifestControls: readManifestControls(gh, repo, pull, entries),
+    headSha: pull.headSha,
   };
+}
+
+// The newest `labeled` event for the label, and the earliest check suite of
+// the head commit. No check suite fails closed: GitHub always makes one for
+// the push that runs this check.
+function readApproval(
+  gh: Exec,
+  repo: string,
+  pr: number,
+  headSha: string,
+): Approval {
+  const times = (args: string[], what: string) =>
+    must(gh(['api', '--paginate', ...args]), what)
+      .split('\n')
+      .filter(Boolean)
+      .toSorted((a, b) => Date.parse(a) - Date.parse(b));
+  const labeled = times(
+    [
+      `repos/${repo}/issues/${pr}/events`,
+      '--jq',
+      `.[] | select(.event == "labeled" and .label.name == "${LABEL}") | .created_at`,
+    ],
+    'reading the label events',
+  );
+  const what = `reading the check suites of ${headSha}`;
+  const [headSeenAt] = times(
+    [
+      `repos/${repo}/commits/${headSha}/check-suites`,
+      '--jq',
+      '.check_suites[].created_at',
+    ],
+    what,
+  );
+  if (headSeenAt === undefined) throw new Error(`${what} failed: none found`);
+  return { headSha, headSeenAt, labeledAt: labeled.at(-1) ?? null };
 }
 
 export type LiveResult = {
@@ -390,7 +462,14 @@ export function runLive(
   opts: { repo: string; pr: number },
 ): LiveResult {
   try {
-    const result = decideGuard(readPullRequest(gh, opts.repo, opts.pr));
+    const state = readPullRequest(gh, opts.repo, opts.pr);
+    if (
+      state.headSha &&
+      state.labels.includes(LABEL) &&
+      decideGuard(state).exitCode === 1
+    )
+      state.approval = readApproval(gh, opts.repo, opts.pr, state.headSha);
+    const result = decideGuard(state);
     return { ...result, errors: [] };
   } catch (error) {
     return { exitCode: 2, lines: [], errors: [errorMessage(error)] };

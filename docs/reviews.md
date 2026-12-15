@@ -70,7 +70,7 @@ gh pr edit <number> --add-label maintainer-approved
 
 `CONTROL_PATHS` in the script is the full list. It covers `.github/`, the Git hooks in `.husky/`, `scripts/ci/`, `scripts/guards/`, `scripts/dev/review-local.ts`, `.coderabbit.yaml`, the Oxlint, TypeScript and Prettier configs at any depth, `tooling/`, every `turbo.json`, `.squawk.toml`, `playwright.config.ts`, the EAS workflows in `apps/mobile/.eas/workflows/`, `bunfig.toml`, `renovate.json`, every `AGENTS.md`, `.pi/`, `skills-lock.json`, and the vendor skill `pr-review-discipline`. Our own skills under `.agents/skills/` are not controls. A `package.json` counts only when its `scripts` or `lint-staged` field differs between the base and the head, so a dependency update needs no label. The old name of a moved file counts too.
 
-A new push revokes the approval. When a pull request opens, gets a push, reopens, or gets a new base branch, the workflow removes the label before the check reads it, so the label approves the exact diff that merges. A pull request opened with the label loses it too. Re-running such a run removes the label again. Add the label instead, and the new run decides.
+A new push revokes the approval. The check accepts the label only when the maintainer added it after GitHub first saw the head commit, measured by the earliest check suite of that commit, so the label approves the exact diff that merges whatever order the runs finish in. When a pull request opens, gets a push, reopens, or gets a new base branch, the workflow also removes the label, and a pull request opened with the label loses it too. If the check says the label predates the head commit, remove the label and add it again.
 
 The check leaves out these paths on purpose:
 
