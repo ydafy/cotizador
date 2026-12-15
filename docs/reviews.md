@@ -6,10 +6,10 @@ CodeRabbit reviews a pull request only on request, and only critical pull reques
 
 One rule decides it: whether `isCriticalPath` matches a changed path.
 
-| Pull request changes a critical path | CodeRabbit CLI (`review:local`) | CodeRabbit pull request review                     |
-| ------------------------------------ | ------------------------------- | -------------------------------------------------- |
-| Yes                                  | Required, at most 2 rounds      | Required: comment `@coderabbitai review` per round |
-| No                                   | Optional                        | None. Do not request one                           |
+| Pull request changes a critical path | CodeRabbit CLI (`review:local`)          | CodeRabbit pull request review                     |
+| ------------------------------------ | ---------------------------------------- | -------------------------------------------------- |
+| Yes                                  | Required, at most 2 rounds               | Required: comment `@coderabbitai review` per round |
+| No                                   | Optional; recommended for CI and scripts | None. Do not request one                           |
 
 The native Gentle review does not decide this. It runs on the agent's machine and CI cannot enforce it.
 
@@ -23,7 +23,9 @@ Each `@coderabbitai review` costs one review. A new commit that changes reviewed
 - Push the fixes of one round together, then request one review.
 - When several sessions wait for a review, request them one at a time and agree on the order.
 
-A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL, CI, pricing, auth, review and agent rules. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
+When a critical pull request cannot wait for a slot, the maintainer can authorize a usage-based "On demand" review. It costs 0.25 USD per reviewed file. The maintainer authorizes it one review at a time; agents never enable it.
+
+A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL and migrations, RLS and grants, pricing, and `auth` folders. A mistake there is silent or hard to undo. CI and scripts fail loudly and are cheap to fix, so CI, tests and the CLI cover them. CI, hooks and agent rules are still delicate under [ADR 0009](adr/0009-merge-delicate-pull-requests-after-an-independent-verdict.md) and get the `pr-reviewer` verdict. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
 
 ## The flow for a critical pull request
 

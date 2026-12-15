@@ -770,7 +770,7 @@ describe('review:local --pre-push', () => {
     const cwd = repo();
     const head = commit(cwd, {
       'supabase/schemas/10_quotes.sql': 'a\n',
-      'AGENTS.md': 'rules\n',
+      'packages/pricing/src/price.ts': 'p\n',
       'docs/notes.md': 'n\n',
     });
     const fp = fingerprint(cwd);
@@ -780,7 +780,7 @@ describe('review:local --pre-push', () => {
       out: [],
       err: [
         `review-local: feature changes critical paths without a CodeRabbit CLI review of its diff (${fp}):`,
-        '  AGENTS.md',
+        '  packages/pricing/src/price.ts',
         '  supabase/schemas/10_quotes.sql',
         'Review it with:',
         '  bun run review:local',

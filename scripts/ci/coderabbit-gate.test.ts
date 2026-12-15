@@ -68,14 +68,9 @@ function state(overrides: Partial<GateState> = {}): GateState {
 describe('isCriticalPath', () => {
   test.each([
     'supabase/migrations/20261215000000_quotes.sql',
-    '.github/workflows/ci.yml',
-    'scripts/ci/check-commit-msg.ts',
     'packages/pricing/src/price.ts',
     'apps/admin/src/features/auth/login.tsx',
     'apps/mobile/src/shared/auth/session.ts',
-    '.coderabbit.yaml',
-    'AGENTS.md',
-    'apps/mobile/AGENTS.md',
   ])('%s is critical', (path) => {
     expect(isCriticalPath(path)).toBe(true);
   });
@@ -88,6 +83,11 @@ describe('isCriticalPath', () => {
     'packages/db-types/src/database.types.ts',
     'bun.lock',
     'design/brand-palette/01.html',
+    '.github/workflows/ci.yml',
+    'scripts/ci/check-commit-msg.ts',
+    '.coderabbit.yaml',
+    'AGENTS.md',
+    'apps/mobile/AGENTS.md',
   ])('%s is not critical', (path) => {
     expect(isCriticalPath(path)).toBe(false);
   });
@@ -484,10 +484,10 @@ describe('runLive', () => {
   test('waits for a review of a change to the mode of a file only', () => {
     const cwd = repo();
     git(cwd, ['checkout', '--quiet', 'main']);
-    commit(cwd, { 'scripts/ci/run.sh': 'echo\n' });
+    commit(cwd, { 'supabase/scripts/run.sh': 'echo\n' });
     git(cwd, ['checkout', '--quiet', 'pr']);
     git(cwd, ['merge', '--quiet', '--no-edit', 'main']);
-    git(cwd, ['update-index', '--chmod=+x', 'scripts/ci/run.sh']);
+    git(cwd, ['update-index', '--chmod=+x', 'supabase/scripts/run.sh']);
     git(cwd, ['commit', '--quiet', '-m', 'chore: make it executable']);
     const head = git(cwd, ['rev-parse', 'HEAD']);
     const gh = fakeGh({ commits: [head] });
