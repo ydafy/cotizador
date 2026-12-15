@@ -87,7 +87,7 @@ function readGlossaryRows(markdown: string): GlossaryRow[] {
       header = row;
       continue;
     }
-    if (header[0] !== 'Término' || /^-+$/.test(row[0] ?? '')) continue;
+    if (header[0] !== 'Término' || /^:?-+:?$/.test(row[0] ?? '')) continue;
     rows.push({
       term: row[0] ?? '',
       codeName: row[header.indexOf('Code name')] ?? '',

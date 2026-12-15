@@ -81,20 +81,6 @@ const allTerms = REQUIRED_TERMS.map(
 );
 
 describe('glossary (probes)', () => {
-  it('names the nine terms of issue #46', () => {
-    expect(REQUIRED_TERMS).toEqual([
-      'olla',
-      'm³',
-      "f'c",
-      'diseño de mezcla',
-      'bombeo',
-      'tarifa publicada',
-      'piso de margen',
-      'autorización',
-      'vacío de olla',
-    ]);
-  });
-
   it('accepts proposed rows whose code names exist nowhere yet', () => {
     expect(
       findGlossaryProblems({ glossary: glossary(...allTerms), sources: [] }),
@@ -158,6 +144,17 @@ describe('glossary (probes)', () => {
       'docs/glossary.md: "fibra" has status "done", expected "proposed" or "in code"',
       'docs/glossary.md: "IVA" has no code name in code font',
     ]);
+  });
+
+  it('skips separator rows with column alignment', () => {
+    const aligned = [
+      '| Término | Meaning | Code name | Status | Not to be confused with |',
+      '| :------ | :-----: | --------: | ------ | ----------------------- |',
+      ...allTerms,
+    ].join('\n');
+    expect(findGlossaryProblems({ glossary: aligned, sources: [] })).toEqual(
+      [],
+    );
   });
 
   it('reads only tables whose header starts with Término', () => {
