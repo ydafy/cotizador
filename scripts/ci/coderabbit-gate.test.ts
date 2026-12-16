@@ -652,6 +652,22 @@ describe('runLive', () => {
     });
   });
 
+  test('fails with 2 when GitHub lists 250 commits and no review covers the head', () => {
+    const cwd = repo();
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    const commits = Array.from({ length: 250 }, (_, i) =>
+      i.toString(16).padStart(40, 'c'),
+    );
+    const gh = fakeGh({ commits });
+    expect(live(cwd, gh, head)).toEqual({
+      exitCode: 2,
+      lines: [],
+      errors: [
+        'GitHub lists at most 250 commits of a pull request, and it listed 250',
+      ],
+    });
+  });
+
   test('fails with 2 when an older commit cannot be read and no review covers the head', () => {
     const cwd = repo();
     const first = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });

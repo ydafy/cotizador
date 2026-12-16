@@ -294,7 +294,8 @@ describe('review:local', () => {
 
   test('a review that does not complete writes no stamp and prints the CLI errors', () => {
     const cwd = repo();
-    commit(cwd, { 'notes/a.txt': 'one\n' });
+    const head = commit(cwd, { 'notes/a.txt': 'one\n' });
+    const fp = fingerprint(cwd);
     const result = run(cwd, [], {
       cli: () => ({
         exitCode: 1,
@@ -302,13 +303,50 @@ describe('review:local', () => {
         stderr: 'boom\n',
       }),
     });
-    expect(result.code).toBe(1);
-    expect(result.err).toEqual([
-      'coderabbit: Rate limit exceeded',
-      'coderabbit: boom',
-      'review-local: coderabbit exited with code 1',
-      'review-local: the CodeRabbit CLI review did not complete; no stamp written',
-    ]);
+    expect(result).toEqual({
+      code: 1,
+      out: [
+        FIRST_ROUND,
+        `review-local: running coderabbit ${CLI_ARGS.join(' ')} on ${head} (${fp})`,
+      ],
+      err: [
+        'coderabbit: Rate limit exceeded',
+        'coderabbit: boom',
+        'review-local: coderabbit exited with code 1',
+        'review-local: the CodeRabbit CLI review did not complete; no stamp written',
+      ],
+      calls: [{ args: CLI_ARGS, cwd }],
+    });
+    expect(stamps(cwd)).toEqual([]);
+  });
+
+  test('a review whose complete event has outcome failed writes no stamp and prints its message', () => {
+    const cwd = repo();
+    const head = commit(cwd, { 'notes/a.txt': 'one\n' });
+    const fp = fingerprint(cwd);
+    const result = run(cwd, [], {
+      cli: () => ({
+        exitCode: 0,
+        stdout: cliOutput({
+          ...COMPLETE,
+          outcome: 'failed',
+          message: 'Could not read the base commit',
+        }),
+        stderr: '',
+      }),
+    });
+    expect(result).toEqual({
+      code: 1,
+      out: [
+        FIRST_ROUND,
+        `review-local: running coderabbit ${CLI_ARGS.join(' ')} on ${head} (${fp})`,
+      ],
+      err: [
+        'coderabbit: Could not read the base commit',
+        'review-local: the CodeRabbit CLI review did not complete; no stamp written',
+      ],
+      calls: [{ args: CLI_ARGS, cwd }],
+    });
     expect(stamps(cwd)).toEqual([]);
   });
 
@@ -794,13 +832,39 @@ describe('review:local --pre-push', () => {
   test('refuses a critical push whose stamp names another fingerprint', () => {
     const cwd = repo();
     const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    const fp = fingerprint(cwd);
     mkdirSync(stampDir(cwd), { recursive: true });
-    writeFileSync(
-      join(stampDir(cwd), `${fingerprint(cwd)}.json`),
-      '{"fingerprint":"other"}',
-    );
+    writeFileSync(join(stampDir(cwd), `${fp}.json`), '{"fingerprint":"other"}');
     const result = run(cwd, ['--pre-push'], { stdin: pushLine(head) });
-    expect(result.code).toBe(1);
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        `review-local: feature changes critical paths without a CodeRabbit CLI review of its diff (${fp}):`,
+        '  supabase/schemas/10_quotes.sql',
+        'Review it with:',
+        '  bun run review:local',
+        STALE_BASE,
+        ...BYPASS,
+      ],
+      calls: [],
+    });
+  });
+
+  test('a git error, such as no local origin/main, refuses the push and prints how to push without the check', () => {
+    const cwd = repo();
+    const head = commit(cwd, { 'supabase/schemas/10_quotes.sql': 'a\n' });
+    git(cwd, 'update-ref', '-d', 'refs/remotes/origin/main');
+    const result = run(cwd, ['--pre-push'], { stdin: pushLine(head) });
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [
+        'review-local: git merge-base failed: fatal: Not a valid object name origin/main',
+        ...BYPASS,
+      ],
+      calls: [],
+    });
   });
 
   test('a refused branch that is not checked out is reviewed after checking it out', () => {
