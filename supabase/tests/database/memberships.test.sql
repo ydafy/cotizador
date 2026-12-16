@@ -5,7 +5,7 @@
 -- own role or company. claim_invitation() turns the caller's pending invitation into
 -- their membership, once.
 begin;
-select plan(46);
+select plan(47);
 
 -- Fixtures. The ids are fixed so each role switch can name its user in
 -- `request.jwt.claims` without a query: `ca…`/`cb…` are companies A and B, `0a…` users
@@ -478,6 +478,23 @@ select results_eq(
   array['active', 'removed'],
   'the re-invited seller has a new active membership next to the removed one'
 );
+
+-- A second owner of company A, invited by the bootstrap script: an owner removes only
+-- sellers, never another owner (S6).
+insert into auth.users (id, phone, phone_confirmed_at)
+values ('0a000000-0000-4000-8000-000000000004', '5215550300020', now());
+insert into public.invitations (company_id, phone_e164, display_name, role, invited_by)
+values ('ca000000-0000-4000-8000-000000000000', '+5215550300020', 'Socio A', 'owner', null);
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000004", "role": "authenticated"}';
+do $$ begin perform public.claim_invitation(); end $$;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+select is_empty(
+  $$ update public.memberships set status = 'removed'
+     where user_id = '0a000000-0000-4000-8000-000000000004' returning id $$,
+  'an owner cannot remove another owner of their company'
+);
+reset role;
 
 select * from finish();
 rollback;

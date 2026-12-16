@@ -158,6 +158,9 @@ with check (
   and invited_by = (select auth.uid())
 );
 
+-- An owner revokes only a seller's invitation that is still pending and unexpired. A
+-- past-expiry invitation is expired, not revoked, and owner invitations come from the
+-- bootstrap script, as an owner removes only sellers.
 create policy owners_revoke_pending_invitations
 on public.invitations
 for update
@@ -165,6 +168,8 @@ to authenticated
 using (
   company_id in (select private.company_ids_with_role(array['owner']::public.company_role[]))
   and status = 'pending'
+  and role = 'seller'
+  and expires_at > now()
 )
 with check (
   company_id in (select private.company_ids_with_role(array['owner']::public.company_role[]))

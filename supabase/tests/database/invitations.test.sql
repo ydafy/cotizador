@@ -5,7 +5,7 @@
 -- and is never deleted. The hook lets a phone with a pending, unexpired invitation
 -- create its account and refuses everything else with one message.
 begin;
-select plan(56);
+select plan(59);
 
 -- Fixtures. The ids are fixed so each role switch can name its user in
 -- `request.jwt.claims` without a query: `ca…`/`cb…` are companies A and B, `0a…` users
@@ -180,9 +180,14 @@ select throws_ok(
   'an owner cannot accept an invitation'
 );
 select throws_ok(
-  $$ update public.invitations set status = 'expired' where phone_e164 = '+5215550200013' $$,
-  '42501', 'new row violates row-level security policy for table "invitations"',
-  'an owner cannot expire an invitation, even one past expires_at'
+  $$ update public.invitations set status = 'expired' where phone_e164 = '+5215550200021' $$,
+  'P0001', 'a pending invitation expires only after expires_at',
+  'an owner cannot expire a pending invitation'
+);
+select is_empty(
+  $$ update public.invitations set status = 'expired'
+     where phone_e164 = '+5215550200013' returning id $$,
+  'an owner cannot expire an invitation past expires_at'
 );
 select throws_ok(
   $$ update public.invitations set phone_e164 = '+5215550200099' where phone_e164 = '+5215550200021' $$,
@@ -476,6 +481,25 @@ select is(
   private.before_user_created('{"user": {"phone": "5215550200099"}}'::jsonb),
   'the hook refuses an email sign-up with the same message'
 );
+
+-- An owner revokes only a seller's invitation that is still pending and unexpired: a
+-- past-expiry invitation is expired, not revoked, and owner invitations belong to the
+-- bootstrap script (S6, S7).
+insert into public.invitations (company_id, phone_e164, display_name, role, invited_by)
+values ('ca000000-0000-4000-8000-000000000000', '+5215550200051', 'Socio A', 'owner', null);
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+select is_empty(
+  $$ update public.invitations set status = 'revoked'
+     where phone_e164 = '+5215550200041' returning id $$,
+  'an owner cannot revoke an invitation past expires_at'
+);
+select is_empty(
+  $$ update public.invitations set status = 'revoked'
+     where phone_e164 = '+5215550200051' returning id $$,
+  'an owner cannot revoke an owner invitation'
+);
+reset role;
 
 select * from finish();
 rollback;
