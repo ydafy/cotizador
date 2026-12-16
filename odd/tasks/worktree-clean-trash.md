@@ -72,3 +72,5 @@ Fix issues #41 and #40 on `bun run worktree:clean`. Instead of the leftover mark
   - the refusal for a link scan cut off after a git failure has new wording.
 
   Worker results: 155 focused tests, `bun test scripts` 439 pass, `bun run check` exit 0.
+
+- L14 (2026-12-16): Rebased on 5f89ac2: `bun test scripts` 580 pass, `bun run check` exit 0. The maintainer chose one pull request with the seven commits, and a real plan-only run. `controls-guard` was already gone. Plan mode on this worktree, run from the main checkout, listed this session's ten processes (agent, node servers, bash) as `cannot close` and did not list Gentle Shell. Plan mode on `gate-tests` refused because of its open pull request #90. The T4 hardening's native review approved with no findings (lineage review-64552e8d9d3ffbca).
