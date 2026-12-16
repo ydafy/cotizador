@@ -50,6 +50,15 @@ import { trashDestination } from './worktree-clean';
 // ancestry, the PIDs whose closing fails and the PIDs that survive it, and
 // the command appends each PID it would close to the file named by
 // FAKE_KILL_LOG. Its clock is fake, so the command never waits.
+//
+// Stub `supabase` and `docker` commands are first on PATH too, so no test
+// lists, stops or destroys a real stack or talks to Docker. `supabase stack
+// list` prints the JSON file named by FAKE_STACKS (no stacks when unset), or
+// fails when FAKE_SUPABASE_FAILS is set. `supabase stack destroy` appends its
+// arguments to the file named by FAKE_STACK_LOG, with whether the stack's
+// project folder still exists, fails for the ids in FAKE_DESTROY_FAILS, and
+// otherwise drops the stack from FAKE_STACKS. `docker ps` prints the stack ids
+// in FAKE_DOCKER_RUNNING, one per line, or fails when FAKE_DOCKER_FAILS is set.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 const LEFTOVER =
@@ -297,6 +306,58 @@ beforeAll(() => {
     { mode: 0o755 },
   );
   writeFileSync(join(bin, 'gh.cmd'), '@bun "%~dp0gh.ts" %*\r\n');
+  writeFileSync(
+    join(bin, 'supabase.ts'),
+    [
+      "import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';",
+      'const args = Bun.argv.slice(2);',
+      'const file = process.env.FAKE_STACKS;',
+      'type Listed = { id: string; project_root: string };',
+      'const read = (): { stacks: Listed[] } =>',
+      "  file ? JSON.parse(readFileSync(file, 'utf8')) : { stacks: [] };",
+      "if (args.join(' ') === 'stack list --output-format json') {",
+      "  if (process.env.FAKE_SUPABASE_FAILS) { console.error('failed to read the stacks'); process.exit(1); }",
+      '  console.log(JSON.stringify(read()));',
+      '  process.exit(0);',
+      '}',
+      "if (args.length === 5 && args.slice(0, 3).join(' ') === 'stack destroy --stack' && args[4] === '--yes') {",
+      "  const id = args[3] ?? '';",
+      '  const data = read();',
+      '  const found = data.stacks.find((s) => s.id === id);',
+      "  const folder = found ? (existsSync(found.project_root) ? ' (folder present)' : ' (folder gone)') : '';",
+      "  appendFileSync(process.env.FAKE_STACK_LOG ?? '', `${args.join(' ')}${folder}\\n`);",
+      "  if ((process.env.FAKE_DESTROY_FAILS ?? '').split(',').includes(id)) { console.error(`failed to destroy ${id}`); process.exit(1); }",
+      '  if (file) writeFileSync(file, JSON.stringify({ stacks: data.stacks.filter((s) => s.id !== id) }));',
+      '  process.exit(0);',
+      '}',
+      "console.error(`stub supabase: unexpected arguments ${args.join(' ')}`);",
+      'process.exit(2);',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(bin, 'supabase'),
+    '#!/bin/sh\nexec bun "$(dirname "$0")/supabase.ts" "$@"\n',
+    { mode: 0o755 },
+  );
+  writeFileSync(join(bin, 'supabase.cmd'), '@bun "%~dp0supabase.ts" %*\r\n');
+  writeFileSync(
+    join(bin, 'docker.ts'),
+    [
+      'const args = Bun.argv.slice(2);',
+      "if (args.join(' ') !== 'ps --format {{.Label `com.supabase.stack`}}') {",
+      "  console.error(`stub docker: unexpected arguments ${args.join(' ')}`);",
+      '  process.exit(2);',
+      '}',
+      "if (process.env.FAKE_DOCKER_FAILS) { console.error('error during connect: the Docker daemon is not running'); process.exit(1); }",
+      "for (const id of (process.env.FAKE_DOCKER_RUNNING ?? '').split(',').filter(Boolean)) console.log(id);",
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(bin, 'docker'),
+    '#!/bin/sh\nexec bun "$(dirname "$0")/docker.ts" "$@"\n',
+    { mode: 0o755 },
+  );
+  writeFileSync(join(bin, 'docker.cmd'), '@bun "%~dp0docker.ts" %*\r\n');
   gitBin = join(root, 'gitbin');
   mkdirSync(gitBin);
   writeFileSync(
@@ -790,7 +851,7 @@ describe('worktree:clean', () => {
           exitCode: 2,
           stdout: '',
           stderr:
-            '[worktree-clean] unknown option: --force\nusage: bun run worktree:clean <name> [--yes] [--discard-ignored]\n',
+            '[worktree-clean] unknown option: --force\nusage: bun run worktree:clean <name> [--yes] [--discard-ignored]\n       bun run worktree:clean --stale-stacks [--yes]\n',
         });
         expectUntouched(wt, 'feat/flag', ['flag.md']);
       },
@@ -1394,6 +1455,24 @@ describe('worktree:clean', () => {
       'usage: bun run worktree:clean <name> [--yes] [--discard-ignored]\n',
     );
     expect(result.stdout).toContain('--discard-ignored');
+    expect(result.stdout).toContain(
+      '       bun run worktree:clean --stale-stacks [--yes]\n',
+    );
+    expect(result.stdout).toContain('supabase stack destroy');
+    expect(result.stdout).toContain('bun run db:reset');
+  });
+
+  test('--stale-stacks with a worktree name is a usage error', () => {
+    expect(clean(['--stale-stacks', 'feature'])).toEqual({
+      exitCode: 2,
+      stdout: '',
+      stderr: [
+        '[worktree-clean] --stale-stacks takes no worktree name and no --discard-ignored',
+        'usage: bun run worktree:clean <name> [--yes] [--discard-ignored]',
+        '       bun run worktree:clean --stale-stacks [--yes]',
+        '',
+      ].join('\n'),
+    });
   });
 
   describe('ignored files', () => {
@@ -2296,6 +2375,475 @@ describe('worktree:clean refuses when the link scan cannot finish', () => {
       });
       expectUntouched(wt, 'feat/many', ['many.md']);
       expect(readdirSync(cache)).toHaveLength(2001);
+    },
+    TIMEOUT_MS,
+  );
+});
+
+/** A path as the Supabase CLI prints it: with backslashes on Windows. */
+const native = (path: string) =>
+  process.platform === 'win32' ? path.replace(/\//g, '\\') : path;
+
+interface ListedStack {
+  id: string;
+  project_root: string;
+  branch_context?: string;
+  owner?: string;
+}
+
+/** FAKE_STACKS with these stacks and a fresh FAKE_STACK_LOG. */
+function fakeStacks(name: string, stacks: ListedStack[]) {
+  const file = join(root, `${name}-stacks.json`);
+  writeFileSync(file, JSON.stringify({ stacks }));
+  const log = join(root, `${name}-stacks.log`);
+  return { env: { FAKE_STACKS: file, FAKE_STACK_LOG: log }, file, log };
+}
+
+/** What the stub `supabase stack destroy` ran, or null when it never ran. */
+const destroyedStacks = (log: string) =>
+  existsSync(log) ? readFileSync(log, 'utf8') : null;
+
+/** The ids of the stacks left in FAKE_STACKS, sorted. */
+function stackIds(file: string) {
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const stacks: unknown =
+    typeof parsed === 'object' && parsed !== null
+      ? Reflect.get(parsed, 'stacks')
+      : null;
+  if (!Array.isArray(stacks)) throw new Error(`${file} has no stacks`);
+  return stacks
+    .map((stack: unknown) =>
+      typeof stack === 'object' && stack !== null
+        ? String(Reflect.get(stack, 'id'))
+        : '',
+    )
+    .toSorted();
+}
+
+/** Two stacks of the worktree, one of another worktree, one of another project. */
+function worktreeWithStacks(name: string) {
+  const wt = worktree(name, true);
+  const other = worktree(`${name}-other`, true);
+  const fake = fakeStacks(name, [
+    {
+      id: `${name}-a`,
+      project_root: native(wt),
+      branch_context: `refs/heads/feat/${name}`,
+      owner: 'unreachable',
+    },
+    {
+      id: `${name}-b`,
+      project_root: native(wt),
+      branch_context: 'refs/heads/feat/before',
+      owner: 'unreachable',
+    },
+    {
+      id: `${name}-c`,
+      project_root: native(other),
+      branch_context: `refs/heads/feat/${name}-other`,
+      owner: 'reachable',
+    },
+    {
+      id: `${name}-d`,
+      project_root: native(join(root, 'elsewhere')),
+      branch_context: 'refs/heads/main',
+      owner: 'unreachable',
+    },
+  ]);
+  return { wt, other, ...fake };
+}
+
+const destroySteps = (name: string, apply: boolean) => [
+  `[worktree-clean] warning: destroys 2 Supabase stacks of ${main}-worktrees/${name} with their local data, which bun run db:reset rebuilds`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack ${name}-a --yes (branch feat/${name}, running)`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack ${name}-b --yes (branch feat/before, stopped)`,
+];
+
+describe('worktree:clean destroys the Supabase stacks of the worktree', () => {
+  test(
+    'the plan lists the stacks of the worktree and touches none',
+    () => {
+      const { wt, env: stacks, file, log } = worktreeWithStacks('stk-plan');
+      expect(
+        clean(['stk-plan'], { ...stacks, FAKE_DOCKER_RUNNING: 'stk-plan-a' }),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...destroySteps('stk-plan', false),
+          ...removed(wt, 'stk-plan', false),
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(destroyedStacks(log)).toBeNull();
+      expect(stackIds(file)).toEqual([
+        'stk-plan-a',
+        'stk-plan-b',
+        'stk-plan-c',
+        'stk-plan-d',
+      ]);
+      expectUntouched(wt, 'feat/stk-plan', ['stk-plan.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    '--yes destroys exactly the stacks of the worktree before it moves the folder',
+    () => {
+      const {
+        wt,
+        other,
+        env: stacks,
+        file,
+        log,
+      } = worktreeWithStacks('stk-yes');
+      expect(
+        clean(['stk-yes', '--yes'], {
+          ...stacks,
+          FAKE_DOCKER_RUNNING: 'stk-yes-a',
+        }),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...destroySteps('stk-yes', true),
+          ...removed(wt, 'stk-yes'),
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(destroyedStacks(log)).toBe(
+        [
+          'stack destroy --stack stk-yes-a --yes (folder present)',
+          'stack destroy --stack stk-yes-b --yes (folder present)',
+          '',
+        ].join('\n'),
+      );
+      expect(stackIds(file)).toEqual(['stk-yes-c', 'stk-yes-d']);
+      expectRemoved(wt, 'stk-yes');
+      expectUntouched(other, 'feat/stk-yes-other', ['stk-yes-other.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'refuses and changes nothing when the Supabase CLI or Docker does not answer',
+    () => {
+      const { wt, env: stacks, file, log } = worktreeWithStacks('stk-down');
+      const refusal = (reason: string) => ({
+        exitCode: 1,
+        stdout: '',
+        stderr: `[worktree-clean] refused: could not check the Supabase stacks of ${wt}: ${reason}\n`,
+      });
+      const cli = 'supabase stack list failed: failed to read the stacks';
+      const docker =
+        'Docker did not answer, so the stacks cannot be destroyed: error during connect: the Docker daemon is not running: start Docker and run the command again';
+      for (const args of [['stk-down'], ['stk-down', '--yes']]) {
+        expect(clean(args, { ...stacks, FAKE_SUPABASE_FAILS: '1' })).toEqual(
+          refusal(cli),
+        );
+        expect(clean(args, { ...stacks, FAKE_DOCKER_FAILS: '1' })).toEqual(
+          refusal(docker),
+        );
+      }
+      expect(destroyedStacks(log)).toBeNull();
+      expect(stackIds(file)).toHaveLength(4);
+      expectUntouched(wt, 'feat/stk-down', ['stk-down.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'Docker is not needed when the worktree has no stack',
+    () => {
+      const wt = worktree('stk-none', true);
+      expect(clean(['stk-none', '--yes'], { FAKE_DOCKER_FAILS: '1' })).toEqual({
+        exitCode: 0,
+        stdout: [...removed(wt, 'stk-none'), '[worktree-clean] done', ''].join(
+          '\n',
+        ),
+        stderr: '',
+      });
+      expectRemoved(wt, 'stk-none');
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a stack that fails to go stops the run before the worktree is touched',
+    () => {
+      const { wt, env: stacks, file, log } = worktreeWithStacks('stk-fail');
+      expect(
+        clean(['stk-fail', '--yes'], {
+          ...stacks,
+          FAKE_DOCKER_RUNNING: 'stk-fail-a',
+          FAKE_DESTROY_FAILS: 'stk-fail-b',
+        }),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...destroySteps('stk-fail', true),
+          ...removed(wt, 'stk-fail'),
+          '',
+        ].join('\n'),
+        stderr:
+          '[worktree-clean] failed: supabase stack destroy --stack stk-fail-b --yes: failed to destroy stk-fail-b, so the worktree was not touched\n',
+      });
+      expect(destroyedStacks(log)).toBe(
+        [
+          'stack destroy --stack stk-fail-a --yes (folder present)',
+          'stack destroy --stack stk-fail-b --yes (folder present)',
+          '',
+        ].join('\n'),
+      );
+      expect(stackIds(file)).toEqual([
+        'stk-fail-b',
+        'stk-fail-c',
+        'stk-fail-d',
+      ]);
+      expectUntouched(wt, 'feat/stk-fail', ['stk-fail.md']);
+      expect(trashEntries()).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+});
+
+/**
+ * The stacks of the main checkout, of a live worktree, of a deleted
+ * worktree folder, of another project, and of a project nested in the
+ * main checkout.
+ */
+function repositoryStacks(name: string) {
+  const wt = worktree(name, false);
+  const gone = `${main}-worktrees/${name}-gone`;
+  const fake = fakeStacks(name, [
+    {
+      id: 'm1',
+      project_root: native(main),
+      branch_context: 'refs/heads/main',
+      owner: 'unreachable',
+    },
+    {
+      id: 'm2',
+      project_root: native(main),
+      branch_context: 'refs/heads/feat/old',
+      owner: 'unreachable',
+    },
+    {
+      id: 'w1',
+      project_root: native(wt),
+      branch_context: `refs/heads/feat/${name}`,
+      owner: 'unreachable',
+    },
+    {
+      id: 'w2',
+      project_root: native(wt),
+      branch_context: 'refs/heads/feat/before',
+      owner: 'reachable',
+    },
+    {
+      id: 'w3',
+      project_root: native(wt),
+      branch_context: 'refs/heads/feat/earlier',
+      owner: 'unreachable',
+    },
+    {
+      id: 'w4',
+      project_root: native(wt),
+      branch_context: 'refs/heads/feat/oldest',
+      owner: 'unreachable',
+    },
+    {
+      id: 'g1',
+      project_root: native(gone),
+      branch_context: `refs/heads/feat/${name}-gone`,
+      owner: 'unreachable',
+    },
+    {
+      id: 'o1',
+      project_root: native(join(root, 'elsewhere')),
+      branch_context: 'refs/heads/main',
+      owner: 'unreachable',
+    },
+    {
+      id: 'n1',
+      project_root: native(join(main, 'nested')),
+      branch_context: 'refs/heads/main',
+      owner: 'unreachable',
+    },
+  ]);
+  return { wt, gone, ...fake };
+}
+
+const keptStacks = (wt: string, name: string) => [
+  `[worktree-clean] keep stack m1 (branch main, ${main}): its branch is checked out there`,
+  `[worktree-clean] keep stack w1 (branch feat/${name}, ${wt}): its branch is checked out there`,
+  `[worktree-clean] keep stack w2 (branch feat/before, ${wt}): running: stop it with supabase stack stop --stack w2, then run this command again`,
+  `[worktree-clean] keep stack w3 (branch feat/earlier, ${wt}): running: stop it with supabase stack stop --stack w3, then run this command again`,
+];
+
+const staleSteps = (wt: string, gone: string, name: string, apply: boolean) => [
+  '[worktree-clean] warning: destroys 3 Supabase stacks of this repository with their local data, which bun run db:reset rebuilds',
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack m2 --yes (branch feat/old, ${main}: its branch is no longer checked out there)`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack w4 --yes (branch feat/oldest, ${wt}: its branch is no longer checked out there)`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack g1 --yes (branch feat/${name}-gone, ${gone}: its folder no longer exists)`,
+];
+
+const staleRefusal = (reason: string) => ({
+  exitCode: 1,
+  stdout: '',
+  stderr: `[worktree-clean] refused: could not check the Supabase stacks of this repository: ${reason}\n`,
+});
+
+describe('worktree:clean --stale-stacks', () => {
+  test(
+    'the plan keeps checked-out and running stacks with a reason and lists the stale ones of this repository',
+    () => {
+      const {
+        wt,
+        gone,
+        env: stacks,
+        file,
+        log,
+      } = repositoryStacks('stale-plan');
+      expect(
+        clean(['--stale-stacks'], { ...stacks, FAKE_DOCKER_RUNNING: 'w3' }),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...keptStacks(wt, 'stale-plan'),
+          ...staleSteps(wt, gone, 'stale-plan', false),
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(destroyedStacks(log)).toBeNull();
+      expect(stackIds(file)).toHaveLength(9);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    '--yes destroys only the stale stacks of this repository',
+    () => {
+      const {
+        wt,
+        gone,
+        env: stacks,
+        file,
+        log,
+      } = repositoryStacks('stale-yes');
+      expect(
+        clean(['--stale-stacks', '--yes'], {
+          ...stacks,
+          FAKE_DOCKER_RUNNING: 'w3',
+        }),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...keptStacks(wt, 'stale-yes'),
+          ...staleSteps(wt, gone, 'stale-yes', true),
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(destroyedStacks(log)).toBe(
+        [
+          'stack destroy --stack m2 --yes (folder present)',
+          'stack destroy --stack w4 --yes (folder present)',
+          'stack destroy --stack g1 --yes (folder gone)',
+          '',
+        ].join('\n'),
+      );
+      expect(stackIds(file)).toEqual(['m1', 'n1', 'o1', 'w1', 'w2', 'w3']);
+      expectUntouched(wt, 'feat/stale-yes', ['stale-yes.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'reports a stack that fails to go, destroys the others, and exits 1',
+    () => {
+      const { env: stacks, file, log } = repositoryStacks('stale-fail');
+      const result = clean(['--stale-stacks', '--yes'], {
+        ...stacks,
+        FAKE_DESTROY_FAILS: 'm2',
+      });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toBe(
+        '[worktree-clean] failed: supabase stack destroy --stack m2 --yes: failed to destroy m2\n',
+      );
+      expect(result.stdout).not.toContain('done');
+      expect(destroyedStacks(log)).toContain('--stack g1');
+      expect(stackIds(file)).toEqual(['m1', 'm2', 'n1', 'o1', 'w1', 'w2']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'nothing stale: says so and destroys nothing',
+    () => {
+      const { env: stacks, log } = fakeStacks('stale-none', [
+        {
+          id: 'm1',
+          project_root: native(main),
+          branch_context: 'refs/heads/main',
+          owner: 'unreachable',
+        },
+        {
+          id: 'o1',
+          project_root: native(join(root, 'elsewhere')),
+          branch_context: 'refs/heads/feat/old',
+          owner: 'unreachable',
+        },
+      ]);
+      expect(clean(['--stale-stacks', '--yes'], stacks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          `[worktree-clean] keep stack m1 (branch main, ${main}): its branch is checked out there`,
+          '[worktree-clean] no stale Supabase stacks of this repository',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(destroyedStacks(log)).toBeNull();
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'refuses and destroys nothing when the Supabase CLI or Docker does not answer',
+    () => {
+      const { env: stacks, file, log } = repositoryStacks('stale-down');
+      for (const args of [['--stale-stacks'], ['--stale-stacks', '--yes']]) {
+        expect(clean(args, { ...stacks, FAKE_SUPABASE_FAILS: '1' })).toEqual(
+          staleRefusal('supabase stack list failed: failed to read the stacks'),
+        );
+        expect(clean(args, { ...stacks, FAKE_DOCKER_FAILS: '1' })).toEqual(
+          staleRefusal(
+            'Docker did not answer, so the stacks cannot be destroyed: error during connect: the Docker daemon is not running: start Docker and run the command again',
+          ),
+        );
+      }
+      expect(destroyedStacks(log)).toBeNull();
+      expect(stackIds(file)).toHaveLength(9);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'runs only from the main checkout',
+    () => {
+      const { wt, env: stacks, log } = repositoryStacks('stale-inside');
+      expect(clean(['--stale-stacks', '--yes'], stacks, wt)).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: `[worktree-clean] refused: run it from the main checkout ${main}, not from ${wt}\n`,
+      });
+      expect(destroyedStacks(log)).toBeNull();
     },
     TIMEOUT_MS,
   );
