@@ -1,6 +1,6 @@
 # Go-live checklist
 
-What production needs before the pilot company uses the app. Whenever a change adds a secret, an account, an environment variable, or a Dashboard setting, add it here in the same commit. Tick an item only when it is done and checked.
+What production needs before the pilot company uses the app. The pilot company works on production: the production Supabase project, the `production` EAS profile, and a real WhatsApp and SMS provider. Staging is for the maintainer's own tests. v1 ships on Android only, through the Google Play internal testing track. The iOS items wait in [After v1: iOS](#after-v1-ios). Whenever a change adds a secret, an account, an environment variable, or a Dashboard setting, add it here in the same commit. Tick an item only when it is done and checked.
 
 ## Accounts and ownership
 
@@ -9,8 +9,8 @@ The maintainer creates these accounts. Agents never create or change them.
 - [ ] Supabase organization with the staging and production projects.
 - [x] Sentry projects for `apps/mobile` and `apps/admin`, with the alert rule "new issue, send an email". Organization `unu-zl`, alerts `Page: new or regressed issue` and `Page: high volume` (more than 100 events in an issue within an hour), both on all projects and environments, emailing the maintainer.
 - [x] Expo account and EAS project for `apps/mobile`: project `cotizador` in the organization `unu-mx` (Free plan), separate from the maintainer's personal account so its build quota is its own.
-- [ ] Apple Developer Program account.
-- [ ] Google Play Console account.
+- [ ] Google Play Console organization account, verified with the company's D-U-N-S number before the first upload. An organization account needs the D-U-N-S number, and Google's check can take days.
+- [ ] Twilio account for the sign-in codes, with billing alerts (Usage Triggers) that email the maintainer.
 - [x] GitHub repository ruleset on `main`: pull requests only, required checks, no force-push, no deletion.
 - [ ] Record who owns each account and where its billing goes.
 
@@ -33,6 +33,15 @@ Supabase:
 - [ ] Staging and production projects in the same region, each with its database password saved only in its GitHub environment.
 - [ ] Repository variable `STAGING_CONFIGURED` set to `true` once the `staging` environment holds its values. Until then `deploy-staging` passes with a notice instead of failing on every push to main.
 
+Phone sign-in. `supabase/config.jsonc` sets these only for the local stack. Set them on each remote project in the Dashboard (Authentication). The Twilio auth token stays in the Dashboard, never in the repository.
+
+- [ ] Twilio Verify service with the WhatsApp channel, and SMS as the fallback channel.
+- [ ] WhatsApp sender confirmed: Twilio Verify sends WhatsApp codes to Mexican numbers from the sender this account uses. If it needs a WhatsApp sender registered with Meta, register it before the pilot.
+- [ ] Phone provider on staging and production: Twilio Verify, with the account SID, the auth token, and the Verify service SID. Phone confirmations on, a 6-digit code, and a 300-second expiry, as in `auth.sms`.
+- [ ] Before User Created hook enabled on staging and production (Authentication, Hooks): Postgres function `private.before_user_created`. Without the hook, any phone number gets a code and an account. Then request a code for a number without an invitation, and check that Auth answers 403 with the hook's message.
+- [ ] Rate limit for SMS sent per hour set on each project (Authentication, Rate Limits). The local stack uses 10 (`auth.rate_limit.sms_sent`).
+- [ ] No test phone numbers on production. The only exception is one number for a review account that an owner invited on purpose, such as the Google Play review account. Staging keeps only the test numbers the maintainer uses.
+
 Sentry:
 
 - [x] Projects for the mobile app (React Native) and the admin (React): slugs `cotizador-mobile` and `cotizador-admin` in the organization `unu-zl`. These slugs are the values of `SENTRY_PROJECT` and `SENTRY_ORG`, not DSNs. Each project's DSN, a URL from its Client Keys (DSN) settings, goes in `EXPO_PUBLIC_SENTRY_DSN` or `VITE_SENTRY_DSN`.
@@ -42,12 +51,11 @@ Sentry:
 Expo and EAS:
 
 - [x] `bunx eas-cli init` run in `apps/mobile`, and the `extra.eas.projectId` and `owner` it writes to `app.json` committed through a pull request.
-- [ ] Final app identifier chosen before the first store upload, together with the Apple and Google accounts. `apps/mobile/app.json` holds the placeholder `mx.cotizador.app` for `ios.bundleIdentifier` and `android.package`; EAS builds work with it, but neither can change after the first store upload. It needs no domain: the reverse-domain form is a convention that the stores do not verify.
+- [ ] Final app identifier chosen before the first Google Play upload. `apps/mobile/app.json` holds the placeholder `mx.cotizador.app` for `ios.bundleIdentifier` and `android.package`; EAS builds work with it, but neither can change after the first upload to its store. It needs no domain: the reverse-domain form is a convention that the stores do not verify.
 - [x] GitHub repository connected in the Expo project settings with base directory `apps/mobile`, so the EAS workflows can run. Preview builds are manual for now (`build-preview-android.yml`); make them run on push to main once testers install them.
 - [x] EAS environment variables in `preview`: `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` of staging. In `preview` and `production`: `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, and `SENTRY_PROJECT` as plain text, and `SENTRY_AUTH_TOKEN` as sensitive. `EXPO_PUBLIC_APP_ENV` comes from `eas.json`. When the rename of the key variable (issue #51) merges, the maintainer renames it in the EAS `preview` environment.
 - [ ] `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the EAS `production` environment, once the production Supabase project exists.
 - [ ] Google Play: the app created, its first build uploaded by hand (Google requires it before uploads through the API), and a service account key added to the EAS credentials.
-- [ ] App Store Connect: the app created, and its credentials set with `bunx eas-cli credentials` so the release workflow can submit to TestFlight.
 
 Vercel:
 
@@ -71,8 +79,7 @@ Vercel:
 
 - [ ] Aviso de privacidad under the LFPDPPP, in Spanish, reachable from the mobile app, the admin, and the store listings.
 - [ ] Términos y condiciones accepted by each company.
-- [ ] App Store privacy details and Google Play data safety form filled from what the apps actually collect.
-- [ ] Account deletion checked against the App Store rule. It applies when the app lets users create accounts.
+- [ ] Google Play data safety form filled from what the apps actually collect.
 
 ## Observability
 
@@ -82,11 +89,22 @@ Vercel:
 
 ## Mobile distribution
 
-- [ ] First builds go to TestFlight and Google Play internal testing, not to the public stores.
+- [ ] First builds go to Google Play internal testing, not to the public store. The pilot company installs the app from that track.
 - [ ] The minimum supported app version is set, and a force update works on a real device.
 - [ ] OTA updates go through EAS Workflows only.
 
 ## Verification
 
-- [ ] The maintainer runs the main journeys once on staging, on a real iPhone and a real Android phone: the owner publishes a tariff, a seller quotes, a seller asks for approval below the floor, and the owner answers.
+- [ ] The maintainer runs the main journeys once on staging, on a real Android phone: the owner publishes a tariff, a seller quotes, a seller asks for approval below the floor, and the owner answers.
 - [ ] A user of another company sees no data of the pilot company.
+
+## After v1: iOS
+
+v1 ships on Android only. These items wait until the iOS release.
+
+- [ ] Apple Developer Program account.
+- [ ] App Store Connect: the app created, and its credentials set with `bunx eas-cli credentials` so the release workflow can submit to TestFlight.
+- [ ] First iOS builds go to TestFlight, not to the public App Store.
+- [ ] App Store privacy details filled from what the apps actually collect.
+- [ ] Account deletion checked against the App Store rule. It applies when the app lets users create accounts.
+- [ ] The maintainer runs the main journeys once on staging, on a real iPhone.

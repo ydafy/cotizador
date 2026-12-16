@@ -20,7 +20,7 @@ flowchart TB
     sentry["Sentry<br/>errors from both apps"]
     ci["GitHub Actions<br/>CI, migrations to staging and production"]
     vercel["Vercel<br/>hosts the admin (planned)"]
-    sms["SMS provider<br/>sign-in codes (planned)"]
+    twilio["Twilio Verify<br/>sign-in codes by WhatsApp, SMS as the fallback (planned)"]
   end
 
   seller -- "uses" --> mobile
@@ -36,7 +36,7 @@ flowchart TB
   eas -- "builds and submits" --> mobile
   vercel -. "builds and serves, HTTPS (planned)" .-> admin
   ci -- "applies migrations, Supabase CLI" --> db
-  db -. "sends sign-in codes (planned)" .-> sms
+  db -. "sends sign-in codes (planned)" .-> twilio
 ```
 
 Legend:
