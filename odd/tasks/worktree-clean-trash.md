@@ -1,6 +1,6 @@
 # worktree:clean trash and ignored files
 
-Status: active
+Status: closed
 
 Fix issues #41 and #40 on `bun run worktree:clean`. Instead of the leftover marker, the command moves a worktree into a trash folder before `git worktree remove`, so a locked folder is refused before anything is deleted. It also refuses to delete ignored files that exist only in the worktree, unless a flag accepts it.
 
@@ -18,12 +18,12 @@ Fix issues #41 and #40 on `bun run worktree:clean`. Instead of the leftover mark
 
 ## Tasks
 
-| ID  | Specs         | Route                                                                                        | Commit |
-| --- | ------------- | -------------------------------------------------------------------------------------------- | ------ |
-| T1  | S1, S3-S5, S8 | parent inline: `scripts/dev/worktree-clean.ts`, its tests, `docs/worktrees.md`; risk item 1  |        |
-| T2  | S2, S6-S8     | parent inline after T1: same files                                                           |        |
-| T4  | S9            | parent or worker after T2: same files; third commit, closes #84                              |        |
-| T3  | S3-S9         | `gentle-ai-verify` (risk item 1: the command deletes folders), then native review per commit |        |
+| ID  | Specs         | Route                                                                                        | Commit                                                         |
+| --- | ------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| T1  | S1, S3-S5, S8 | parent inline: `scripts/dev/worktree-clean.ts`, its tests, `docs/worktrees.md`; risk item 1  | d65e0eb, 1bd497d, 88d4d8c (PR #92)                             |
+| T2  | S2, S6-S8     | parent inline after T1: same files                                                           | 37ebae7, cd9206f (PR #92)                                      |
+| T4  | S9            | parent or worker after T2: same files; third commit, closes #84                              | 6cbbed3, 7ecbcf3 (PR #92)                                      |
+| T3  | S3-S9         | `gentle-ai-verify` (risk item 1: the command deletes folders), then native review per commit | no commit: independent verifies and native reviews, see L5-L14 |
 
 ## Log
 
@@ -74,3 +74,4 @@ Fix issues #41 and #40 on `bun run worktree:clean`. Instead of the leftover mark
   Worker results: 155 focused tests, `bun test scripts` 439 pass, `bun run check` exit 0.
 
 - L14 (2026-12-16): Rebased on 5f89ac2: `bun test scripts` 580 pass, `bun run check` exit 0. The maintainer chose one pull request with the seven commits, and a real plan-only run. `controls-guard` was already gone. Plan mode on this worktree, run from the main checkout, listed this session's ten processes (agent, node servers, bash) as `cannot close` and did not list Gentle Shell. Plan mode on `gate-tests` refused because of its open pull request #90. The T4 hardening's native review approved with no findings (lineage review-64552e8d9d3ffbca).
+- L15 (2026-12-16): PR #92 merged as 4b59903. Main CI and deploy-staging passed. Feature closed. Follow-up: #87. Pending manual check: the maintainer runs `bun run worktree:clean` (plan, then `--yes`) on this worktree after closing its session. That will be the command's first real `--yes` run.
