@@ -65,7 +65,7 @@ describe('parseEnv', () => {
     });
   });
 
-  test('rejects a Supabase URL that is not a URL and an empty anon key', () => {
+  test('rejects a Supabase URL that is not a URL and an empty publishable key', () => {
     expect(
       parseEnv({
         ...valid,
