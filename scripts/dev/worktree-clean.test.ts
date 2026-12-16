@@ -6,7 +6,9 @@ import { dirname, join, sep } from 'node:path';
 import {
   ancestryOf,
   classifyIgnored,
+  closeHoldersAndRetry,
   findLinks,
+  isLockError,
   parseArgs,
   parseLocksmith,
   parseProcesses,
@@ -18,7 +20,7 @@ import {
   trashDir,
   WALK_BUDGET,
 } from './worktree-clean';
-import type { CleanInput, ProcessInfo } from './worktree-clean';
+import type { CleanInput, LockTools, ProcessInfo } from './worktree-clean';
 
 const MAIN = 'C:/dev/cotizador';
 const TARGET = 'C:/dev/cotizador-worktrees/feature';
@@ -563,20 +565,21 @@ describe('planWorktreeClean: ignored files', () => {
     ]);
   });
 
-  test('when git could not list the ignored files and the scan from the top did not finish, the list is the worktree', () => {
+  test('when git could not list the ignored files and the scan from the top did not finish, it names git as the cause', () => {
     const error = 'fatal: not a git repository';
+    const refusal = [
+      `could not list the ignored files of ${TARGET}: fatal: not a git repository`,
+      `could not check every link in ${TARGET} within ${WALK_BUDGET} entries: a link git follows during the removal can delete files outside the worktree; fix the git error above and run the command again`,
+    ];
     expect(
       planWorktreeClean(
         input({ ignored: error, unscanned: [TARGET], discardIgnored: true }),
-      ).blockers,
-    ).toEqual([UNSCANNED(TARGET)]);
+      ),
+    ).toEqual({ blockers: refusal, warnings: [], steps: STEPS });
     expect(
       planWorktreeClean(input({ ignored: error, unscanned: [TARGET] }))
         .blockers,
-    ).toEqual([
-      `could not list the ignored files of ${TARGET}: fatal: not a git repository: add --discard-ignored to delete them unchecked`,
-      UNSCANNED(TARGET),
-    ]);
+    ).toEqual(refusal);
   });
 
   test('--discard-ignored without files at risk adds nothing', () => {
@@ -904,6 +907,15 @@ describe('parseLocksmith', () => {
     expect(parseLocksmith('{"processes":{}}')).toBeNull();
     expect(parseLocksmith('{"processes":[{"pid":"12"}]}')).toBeNull();
   });
+
+  test('a byte order mark or a processes field that is not a list is null', () => {
+    expect(parseLocksmith('\uFEFF{"processes":[{"pid":12}]}')).toBeNull();
+    expect(parseLocksmith('{"processes":"12"}')).toBeNull();
+    expect(parseLocksmith('{"processes":null}')).toBeNull();
+    expect(parseLocksmith('{"processes":12}')).toBeNull();
+    expect(parseLocksmith('[{"pid":12}]')).toBeNull();
+    expect(parseLocksmith('{}')).toBeNull();
+  });
 });
 
 describe('parseProcesses', () => {
@@ -1007,14 +1019,14 @@ describe('planKills', () => {
 
   test('a chain where the agent and its CodeGraph server both lock: the agent is the root', () => {
     expect(planKills([101, 100], processes, self)).toEqual({
-      trees: [{ root: info(100), inside: [info(101)] }],
+      trees: [{ root: info(100), descendants: [info(101), info(102)] }],
       refused: [],
     });
   });
 
   test('a parent that does not lock is never climbed', () => {
     expect(planKills([101], processes, self)).toEqual({
-      trees: [{ root: info(101), inside: [] }],
+      trees: [{ root: info(101), descendants: [info(102)] }],
       refused: [],
     });
   });
@@ -1022,7 +1034,7 @@ describe('planKills', () => {
   test('a locker under a root that a non-locking process links joins that root', () => {
     // 100 locks, 101 does not, 102 locks: taskkill /T on 100 closes 102 too.
     expect(planKills([102, 100], processes, self)).toEqual({
-      trees: [{ root: info(100), inside: [info(102)] }],
+      trees: [{ root: info(100), descendants: [info(101), info(102)] }],
       refused: [],
     });
   });
@@ -1033,7 +1045,7 @@ describe('planKills', () => {
       refused: [info(800)],
     });
     expect(planKills([900, 100], processes, self)).toEqual({
-      trees: [{ root: info(100), inside: [] }],
+      trees: [{ root: info(100), descendants: [info(101), info(102)] }],
       refused: [info(900)],
     });
     // Gentle Shell itself locking: its tree holds this command.
@@ -1053,8 +1065,8 @@ describe('planKills', () => {
   test('two independent trees', () => {
     expect(planKills([200, 301, 300], processes, self)).toEqual({
       trees: [
-        { root: info(200), inside: [] },
-        { root: info(300), inside: [info(301)] },
+        { root: info(200), descendants: [] },
+        { root: info(300), descendants: [info(301)] },
       ],
       refused: [],
     });
@@ -1063,14 +1075,14 @@ describe('planKills', () => {
   test('a parent missing from the snapshot ends the climb', () => {
     const gone = snapshot([10, 4242, 'orphan.exe'], [11, 10, 'child.exe']);
     expect(planKills([11, 10], gone, new Set([900]))).toEqual({
-      trees: [{ root: gone.get(10)!, inside: [gone.get(11)!] }],
+      trees: [{ root: gone.get(10)!, descendants: [gone.get(11)!] }],
       refused: [],
     });
   });
 
   test('a locker missing from the snapshot is skipped', () => {
     expect(planKills([4242, 200], processes, self)).toEqual({
-      trees: [{ root: info(200), inside: [] }],
+      trees: [{ root: info(200), descendants: [] }],
       refused: [],
     });
   });
@@ -1078,17 +1090,369 @@ describe('planKills', () => {
   test('PID cycles end, with one root per cycle', () => {
     const loop = snapshot([20, 21, 'a.exe'], [21, 20, 'b.exe']);
     expect(planKills([20, 21], loop, new Set([900]))).toEqual({
-      trees: [{ root: loop.get(20)!, inside: [loop.get(21)!] }],
-      refused: [],
-    });
-    const idle = snapshot([0, 0, 'System Idle Process']);
-    expect(planKills([0], idle, new Set([900]))).toEqual({
-      trees: [{ root: idle.get(0)!, inside: [] }],
+      trees: [{ root: loop.get(20)!, descendants: [loop.get(21)!] }],
       refused: [],
     });
   });
 
   test('no lockers: nothing to close', () => {
     expect(planKills([], processes, self)).toEqual({ trees: [], refused: [] });
+  });
+});
+
+describe('planKills: the verifier graph', () => {
+  // Gentle Shell (10) hosts a closed session, whose agent (100) has a
+  // CodeGraph server (101) that holds the folder and a child that does not
+  // (102), and our session: bash (20), this command (900) and its child (901).
+  const processes = snapshot(
+    [1, 0, 'explorer.exe'],
+    [10, 1, 'gentle-shell.exe'],
+    [100, 10, 'agent.exe'],
+    [101, 100, 'codegraph.exe'],
+    [102, 100, 'node.exe'],
+    [20, 10, 'bash.exe'],
+    [900, 20, 'bun.exe'],
+    [901, 900, 'powershell.exe'],
+  );
+  const self = ancestryOf(900, processes);
+  const info = (pid: number) => processes.get(pid)!;
+
+  test('one tree rooted at the agent lists its locking and non-locking descendants', () => {
+    expect(planKills([101, 100], processes, self)).toEqual({
+      trees: [{ root: info(100), descendants: [info(101), info(102)] }],
+      refused: [],
+    });
+  });
+
+  test('Gentle Shell holding the folder while it hosts us refuses the whole tree', () => {
+    expect(planKills([10, 100, 101], processes, self)).toEqual({
+      trees: [],
+      refused: [info(10), info(100), info(101)],
+    });
+  });
+
+  test('our child may be closed, our bash may not', () => {
+    expect(planKills([901], processes, self)).toEqual({
+      trees: [{ root: info(901), descendants: [] }],
+      refused: [],
+    });
+    expect(planKills([20], processes, self)).toEqual({
+      trees: [],
+      refused: [info(20)],
+    });
+  });
+
+  test('PIDs 0 and 4 are refused, and duplicates collapse', () => {
+    const system = snapshot(
+      [0, 0, 'System Idle Process'],
+      [4, 0, 'System'],
+      [300, 77, 'cmd.exe'],
+    );
+    expect(planKills([0], system, new Set([900]))).toEqual({
+      trees: [],
+      refused: [system.get(0)!],
+    });
+    expect(planKills([4, 4, 300, 300], system, new Set([900]))).toEqual({
+      trees: [{ root: system.get(300)!, descendants: [] }],
+      refused: [system.get(4)!],
+    });
+    expect(planKills([101, 101, 100, 100], processes, self)).toEqual({
+      trees: [{ root: info(100), descendants: [info(101), info(102)] }],
+      refused: [],
+    });
+  });
+});
+
+describe('isLockError', () => {
+  test('the errors of a folder that a process holds, in any case', () => {
+    for (const error of [
+      "fatal: failed to move 'a' to 'b': Permission denied",
+      'fatal: ACCESS IS DENIED.',
+      'error: Device or resource busy',
+      'The process cannot access the file because it is being used by another process.',
+      'Sharing violation',
+    ])
+      expect(isLockError(error)).toBe(true);
+  });
+
+  test('any other error', () => {
+    expect(isLockError("fatal: 'b' already exists")).toBe(false);
+    expect(isLockError('fatal: not a working tree')).toBe(false);
+    expect(isLockError('')).toBe(false);
+  });
+});
+
+/** The line the command prints before it closes the process. */
+const close = (p: ProcessInfo) =>
+  `run: close ${p.pid} ${p.name}: ${p.commandLine}`;
+
+describe('closeHoldersAndRetry', () => {
+  const DIR = 'C:/dev/cotizador-worktrees/feature';
+  const NOT_MOVED = `failed: could not move ${DIR}, so the worktree was not touched`;
+  const LOCKED = `fatal: failed to move '${DIR}': Permission denied`;
+  const HINT =
+    'close terminals, editors and agent sessions in that folder, then run this command again';
+  const processes = snapshot(
+    [1, 0, 'explorer.exe'],
+    [10, 1, 'gentle-shell.exe'],
+    [100, 10, 'agent.exe'],
+    [101, 100, 'codegraph.exe'],
+    [102, 100, 'node.exe'],
+    [20, 10, 'bash.exe'],
+    [900, 20, 'bun.exe'],
+    [200, 1, 'code.exe'],
+  );
+  const self = ancestryOf(900, processes);
+  const info = (pid: number) => processes.get(pid)!;
+
+  /**
+   * Tools on a fake clock: sleep advances it. A PID in `exitsAt` exits at
+   * that time once taskkill ran; every other one exits at once.
+   */
+  function fake(
+    options: {
+      lockers?: number[] | null;
+      later?: Map<number, ProcessInfo> | null;
+      exitsAt?: Record<number, number>;
+      killFails?: number[];
+    } = {},
+  ) {
+    let now = 0;
+    let snapshots = 0;
+    const calls = {
+      findLockers: 0,
+      killed: [] as number[],
+      sleeps: [] as number[],
+    };
+    const tools: LockTools = {
+      findLockers: () => {
+        calls.findLockers += 1;
+        return options.lockers === undefined ? [101, 100] : options.lockers;
+      },
+      missing: () => false,
+      snapshot: () => {
+        snapshots += 1;
+        const current =
+          snapshots > 1 && options.later !== undefined
+            ? options.later
+            : processes;
+        return current === null
+          ? null
+          : { processes: current, selfAncestry: self };
+      },
+      killTree: (pid) => {
+        calls.killed.push(pid);
+        return options.killFails?.includes(pid) ? 'ERROR: denied' : null;
+      },
+      isAlive: (pid) => (options.exitsAt?.[pid] ?? 0) > now,
+      now: () => now,
+      sleep: (ms) => {
+        calls.sleeps.push(ms);
+        now += ms;
+      },
+    };
+    return { tools, calls };
+  }
+
+  /** A move that fails `failures` times with `error`, then works. */
+  function mover(failures: number, error = LOCKED) {
+    const moves = { count: 0 };
+    const move = () => {
+      moves.count += 1;
+      return moves.count <= failures
+        ? { ok: false, err: error }
+        : { ok: true, err: '' };
+    };
+    return { move, moves };
+  }
+
+  function run(
+    tools: LockTools,
+    move: () => { ok: boolean; err: string },
+    error = LOCKED,
+  ) {
+    const said: string[] = [];
+    const result = closeHoldersAndRetry({
+      dir: DIR,
+      notMoved: NOT_MOVED,
+      error,
+      tools,
+      move,
+      say: (text) => said.push(text),
+    });
+    return { result, said };
+  }
+
+  test('closes the tree, prints every process in it, waits for them, and moves', () => {
+    const { tools, calls } = fake({ exitsAt: { 100: 300, 102: 1200 } });
+    const { move, moves } = mover(0);
+    expect(run(tools, move)).toEqual({
+      result: null,
+      said: [close(info(100)), close(info(101)), close(info(102))],
+    });
+    expect(calls.killed).toEqual([100]);
+    expect(moves.count).toBe(1);
+    // Polls until 102 exits at 1.2 seconds, then moves at once.
+    expect(calls.sleeps.reduce((a, b) => a + b, 0)).toBe(1200);
+  });
+
+  test('an error that is not a lock closes nothing and never asks File Locksmith', () => {
+    const { tools, calls } = fake();
+    const { move, moves } = mover(0);
+    const error = `fatal: '${DIR}-trash' already exists`;
+    expect(run(tools, move, error)).toEqual({
+      result: [`${NOT_MOVED}: ${error}`, HINT],
+      said: [],
+    });
+    expect(calls).toEqual({ findLockers: 0, killed: [], sleeps: [] });
+    expect(moves.count).toBe(0);
+  });
+
+  test('a refused locker closes nothing and retries nothing, even with a tree it could close', () => {
+    const { tools, calls } = fake({ lockers: [900, 100] });
+    const { move, moves } = mover(0);
+    expect(run(tools, move)).toEqual({
+      result: [
+        `${NOT_MOVED}: ${LOCKED}`,
+        'failed: cannot close 900 bun.exe: it runs this command or is one of its ancestors',
+        HINT,
+      ],
+      said: [],
+    });
+    expect(calls.killed).toEqual([]);
+    expect(moves.count).toBe(0);
+  });
+
+  test('a Windows system process is refused with its own reason', () => {
+    const { tools, calls } = fake({ lockers: [4] });
+    const system = snapshot([0, 0, 'System Idle Process'], [4, 0, 'System']);
+    tools.snapshot = () => ({ processes: system, selfAncestry: self });
+    const { move } = mover(0);
+    expect(run(tools, move).result).toEqual([
+      `${NOT_MOVED}: ${LOCKED}`,
+      'failed: cannot close 4 System: it is a Windows system process',
+      HINT,
+    ]);
+    expect(calls.killed).toEqual([]);
+  });
+
+  test('without File Locksmith it fails as before', () => {
+    const { tools, calls } = fake({ lockers: null });
+    const { move, moves } = mover(0);
+    expect(run(tools, move)).toEqual({
+      result: [`${NOT_MOVED}: ${LOCKED}`, HINT],
+      said: [],
+    });
+    expect(calls.killed).toEqual([]);
+    expect(moves.count).toBe(0);
+  });
+
+  test('a root whose name or command line changed since the plan, or that is gone, is skipped', () => {
+    const renamed = new Map(processes);
+    renamed.set(100, { ...info(100), commandLine: 'agent --session new' });
+    const gone = new Map(processes);
+    gone.delete(100);
+    const otherName = new Map(processes);
+    otherName.set(100, { ...info(100), name: 'other.exe' });
+    for (const later of [renamed, gone, otherName]) {
+      const { tools, calls } = fake({ later });
+      const { move, moves } = mover(0);
+      expect(run(tools, move)).toEqual({
+        result: [`${NOT_MOVED}: ${LOCKED}`, HINT],
+        said: [
+          'warning: 100 agent.exe is gone or changed since the plan, so it was not closed',
+        ],
+      });
+      expect(calls.killed).toEqual([]);
+      expect(moves.count).toBe(0);
+    }
+  });
+
+  test('a fresh snapshot that fails closes nothing', () => {
+    const { tools, calls } = fake({ later: null });
+    const { move } = mover(0);
+    expect(run(tools, move).said).toEqual([
+      'warning: could not list the processes again, so 100 agent.exe was not closed',
+    ]);
+    expect(calls.killed).toEqual([]);
+  });
+
+  test('a tree that now holds this command is not closed', () => {
+    const adopted = new Map(processes);
+    adopted.set(20, { ...info(20), parentPid: 100 });
+    const { tools, calls } = fake({ later: adopted });
+    const { move } = mover(0);
+    expect(run(tools, move).said).toEqual([
+      'warning: closing 100 agent.exe would close this command or one of its ancestors, so it was not closed',
+    ]);
+    expect(calls.killed).toEqual([]);
+  });
+
+  test('a process still running 5 seconds after taskkill is reported, and the tree does not count', () => {
+    const { tools, calls } = fake({ exitsAt: { 101: 60_000 } });
+    const { move, moves } = mover(0);
+    expect(run(tools, move)).toEqual({
+      result: [`${NOT_MOVED}: ${LOCKED}`, HINT],
+      said: [
+        close(info(100)),
+        close(info(101)),
+        close(info(102)),
+        'warning: 101 codegraph.exe is still running after taskkill',
+      ],
+    });
+    expect(calls.sleeps.reduce((a, b) => a + b, 0)).toBe(5000);
+    expect(moves.count).toBe(0);
+  });
+
+  test('each tree gets its own 5 seconds, and one closed tree is enough to retry', () => {
+    const { tools, calls } = fake({
+      lockers: [100, 200],
+      exitsAt: { 100: 60_000 },
+    });
+    const { move, moves } = mover(0);
+    const { result, said } = run(tools, move);
+    expect(result).toBeNull();
+    expect(said).toEqual([
+      close(info(100)),
+      close(info(101)),
+      close(info(102)),
+      'warning: 100 agent.exe is still running after taskkill',
+      close(info(200)),
+    ]);
+    expect(calls.killed).toEqual([100, 200]);
+    expect(moves.count).toBe(1);
+  });
+
+  test('retries the move up to 3 times, 500 ms apart', () => {
+    const { tools, calls } = fake();
+    const twice = mover(2);
+    expect(run(tools, twice.move).result).toBeNull();
+    expect(twice.moves.count).toBe(3);
+    expect(calls.sleeps).toEqual([500, 500]);
+
+    const always = fake();
+    const never = mover(9, 'fatal: still busy: Permission denied');
+    expect(run(always.tools, never.move).result).toEqual([
+      `${NOT_MOVED}: fatal: still busy: Permission denied`,
+      HINT,
+    ]);
+    expect(never.moves.count).toBe(3);
+    expect(always.calls.sleeps).toEqual([500, 500]);
+  });
+
+  test('a tree that taskkill cannot close is not waited for or retried', () => {
+    const { tools, calls } = fake({ killFails: [100] });
+    const { move, moves } = mover(0);
+    expect(run(tools, move)).toEqual({
+      result: [`${NOT_MOVED}: ${LOCKED}`, HINT],
+      said: [
+        close(info(100)),
+        close(info(101)),
+        close(info(102)),
+        'warning: could not close 100 agent.exe: ERROR: denied',
+      ],
+    });
+    expect(calls.sleeps).toEqual([]);
+    expect(moves.count).toBe(0);
   });
 });

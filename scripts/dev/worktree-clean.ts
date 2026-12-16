@@ -25,11 +25,14 @@
 // folder without a registration is refused. It also refuses when the link
 // scan cannot finish within WALK_BUDGET entries, even with --discard-ignored.
 //
-// When the move fails with --yes, it finds the processes that hold the folder
-// with PowerToys File Locksmith, climbs from each one only through parents
-// that also hold it, closes those trees with `taskkill /T /F`, never this
-// command or its ancestors, and tries the move once more. Without --yes the
-// plan lists them. Without File Locksmith it fails as before.
+// When the move fails with --yes because a process holds the folder, it finds
+// those processes with PowerToys File Locksmith, climbs from each one only
+// through parents that also hold it, and closes those trees with
+// `taskkill /T /F`, printing every process in them. It closes nothing when
+// one of them is this command, one of its ancestors, or a Windows system
+// process. It waits for them to exit, then tries the move up to 3 times.
+// Without --yes the plan lists them. Without File Locksmith it fails as
+// before.
 import { createHash } from 'node:crypto';
 import {
   appendFileSync,
@@ -71,11 +74,13 @@ files of their targets, and recreates them if it moves the worktree back.
 When it cannot check every link within 2000 entries, it refuses even with
 --discard-ignored: delete the folders it names by hand.
 
-With --yes, when a process holds the folder and the move fails, it closes the
-process trees that hold it, found with PowerToys File Locksmith, and tries
-the move once more. It climbs from each process only through parents that
-also hold the folder, and never closes itself or its ancestors. Without --yes
-the plan lists them. Without File Locksmith it fails as before.
+With --yes, when the move fails because a process holds the folder, it closes
+the process trees that hold it, found with PowerToys File Locksmith, prints
+every process in them, waits for them to exit, and tries the move again, up
+to 3 times. It climbs from each process only through parents that also hold
+the folder. It closes nothing when one of them is this command, one of its
+ancestors, or a Windows system process. Without --yes the plan lists them.
+Without File Locksmith it fails as before.
 See docs/worktrees.md.
 `;
 
@@ -478,8 +483,16 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
         .map((line) => line.slice(3))
         .join(', ')}`,
     );
+  // Git could not list the ignored files and the link scan from the top did
+  // not finish: only fixing git lets the command check every link.
+  const gitCut =
+    typeof input.ignored === 'string' && input.unscanned.length > 0;
   if (typeof input.ignored === 'string') {
-    if (input.discardIgnored)
+    if (gitCut)
+      blockers.push(
+        `could not list the ignored files of ${shown}: ${input.ignored}`,
+      );
+    else if (input.discardIgnored)
       warnings.push(
         `could not list the ignored files of ${shown}: ${input.ignored}: they are deleted unchecked`,
       );
@@ -502,7 +515,11 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
   // removes the worktree, and deletes the files of the link's target.
   if (input.unscanned.length > 0)
     blockers.push(
-      `could not check every link in ${shown} within ${WALK_BUDGET} entries: a link git follows during the removal can delete files outside the worktree; delete the ignored folders by hand (${listIgnored(input.unscanned)}) and run the command again`,
+      `could not check every link in ${shown} within ${WALK_BUDGET} entries: a link git follows during the removal can delete files outside the worktree; ${
+        gitCut
+          ? 'fix the git error above'
+          : `delete the ignored folders by hand (${listIgnored(input.unscanned)})`
+      } and run the command again`,
     );
   const { branch } = worktree;
   if (branch === null) {
@@ -639,16 +656,52 @@ function isAncestor(
   return ancestor !== pid && ancestryOf(pid, processes).has(ancestor);
 }
 
+/**
+ * Every descendant of the process in the snapshot, depth first with children
+ * in PID order: what `taskkill /T` closes with it. A cycle ends at a PID it
+ * already saw.
+ */
+export function descendantsOf(
+  pid: number,
+  processes: Map<number, ProcessInfo>,
+): ProcessInfo[] {
+  const children = new Map<number, ProcessInfo[]>();
+  for (const p of processes.values())
+    if (p.pid !== p.parentPid)
+      children.set(p.parentPid, [...(children.get(p.parentPid) ?? []), p]);
+  const seen = new Set([pid]);
+  const found: ProcessInfo[] = [];
+  const visit = (parent: number) => {
+    const below = (children.get(parent) ?? []).toSorted(
+      (a, b) => a.pid - b.pid,
+    );
+    for (const child of below) {
+      if (seen.has(child.pid)) continue;
+      seen.add(child.pid);
+      found.push(child);
+      visit(child.pid);
+    }
+  };
+  visit(pid);
+  return found;
+}
+
+/** The System Idle Process and System: never closed. */
+const SYSTEM_PIDS = new Set([0, 4]);
+
 export interface KillTree {
   /** The process `taskkill /T` closes with its descendants */
   root: ProcessInfo;
-  /** The other lockers that closing the root closes, in File Locksmith's order */
-  inside: ProcessInfo[];
+  /** Every descendant of the root in the snapshot, locking or not */
+  descendants: ProcessInfo[];
 }
 
 export interface KillPlan {
   trees: KillTree[];
-  /** Lockers never closed: this command, an ancestor, or in a tree that holds them */
+  /**
+   * Lockers never closed: this command, an ancestor, a Windows system
+   * process, or in a tree that holds one of them
+   */
   refused: ProcessInfo[];
 }
 
@@ -658,9 +711,9 @@ export interface KillPlan {
  * its ancestors. From each locker the climb goes up only while the parent
  * also holds the folder, so a host that does not hold it, such as Gentle
  * Shell, is never a root. A root under another root joins that root's tree,
- * because `taskkill /T` closes it too. A tree whose root, a locker in it, or
- * a descendant is in `selfAncestry` is refused. A locker missing from the
- * snapshot has exited and is skipped.
+ * because `taskkill /T` closes it too. A tree whose root or a descendant is
+ * in `selfAncestry`, or whose root is PID 0 or 4, is refused. A locker
+ * missing from the snapshot has exited and is skipped.
  */
 export function planKills(
   lockers: number[],
@@ -705,13 +758,18 @@ export function planKills(
   const notClosed: ProcessInfo[] = [];
   for (const root of roots) {
     const members = known.filter((pid) => rootOf(pid) === root);
-    const ours =
+    const descendants = descendantsOf(root, processes);
+    const kept =
+      SYSTEM_PIDS.has(root) ||
       selfAncestry.has(root) ||
       members.some((pid) => selfAncestry.has(pid)) ||
-      [...selfAncestry].some((pid) => isAncestor(root, pid, processes));
-    const inside = members.filter((pid) => pid !== root).map(info);
-    if (ours) notClosed.push(info(root), ...inside);
-    else trees.push({ root: info(root), inside });
+      descendants.some((p) => selfAncestry.has(p.pid));
+    if (kept)
+      notClosed.push(
+        info(root),
+        ...members.filter((pid) => pid !== root).map(info),
+      );
+    else trees.push({ root: info(root), descendants });
   }
   return { trees, refused: notClosed };
 }
@@ -769,8 +827,15 @@ export interface LockTools {
     processes: Map<number, ProcessInfo>;
     selfAncestry: Set<number>;
   } | null;
+  /** Windows without File Locksmith: the plan says it cannot list them */
+  missing(): boolean;
   /** Closes the process and its descendants; the error, or null */
   killTree(pid: number): string | null;
+  /** The process is still running */
+  isAlive(pid: number): boolean;
+  /** Milliseconds, for the waits below */
+  now(): number;
+  sleep(ms: number): void;
 }
 
 /** File Locksmith of a per-user PowerToys install, then a per-machine one. */
@@ -808,63 +873,88 @@ const windowsLockTools: LockTools = {
     if (processes === null) return null;
     return { processes, selfAncestry: ancestryOf(process.pid, processes) };
   },
+  missing: () => process.platform === 'win32' && locksmithPath() === null,
   killTree: (pid) => {
     // Bun.spawnSync passes the arguments straight to the process, with no
     // shell: no MSYS path conversion turns /T, /F or /PID into paths.
     const killed = run(['taskkill', '/T', '/F', '/PID', String(pid)]);
-    if (!killed.ok) return killed.err || killed.out || 'taskkill failed';
-    // Windows releases the folder once the process has exited.
-    for (let i = 0; i < 20; i++) {
-      try {
-        process.kill(pid, 0);
-      } catch {
-        return null;
-      }
-      Bun.sleepSync(100);
-    }
-    return null;
+    return killed.ok ? null : killed.err || killed.out || 'taskkill failed';
   },
+  isAlive: (pid) => {
+    // On Windows, Bun throws ESRCH for a process that has exited and EPERM
+    // for one that runs but cannot be signalled, such as System.
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return fieldOf(error, 'code') === 'EPERM';
+    }
+  },
+  now: () => Date.now(),
+  sleep: (ms) => Bun.sleepSync(ms),
 };
 
 /**
  * The tools to use. FAKE_LOCKS is for the tests, which never close real
- * processes: `unavailable` acts as a machine without File Locksmith, any
- * other value names a JSON file with the lockers, the process snapshot in the
- * shape PowerShell prints, our own ancestry and the PIDs whose closing
- * fails; each PID it would close is appended to the file named by
- * FAKE_KILL_LOG instead.
+ * processes: `unavailable` acts as a system without the tools, `missing` as
+ * Windows without File Locksmith, and any other value names a JSON file with
+ * the lockers, the process snapshot in the shape PowerShell prints
+ * (`processes`, and `laterProcesses` for every listing after the first), our
+ * own ancestry, the PIDs whose closing fails and the PIDs that survive it;
+ * each PID it would close is appended to the file named by FAKE_KILL_LOG
+ * instead. Its clock is fake: sleeping only moves it forward.
  */
 function lockTools(): LockTools {
   const fake = process.env.FAKE_LOCKS;
   if (fake === undefined || fake === '') return windowsLockTools;
-  if (fake === 'unavailable')
+  let clock = 0;
+  const time = {
+    now: () => clock,
+    sleep: (ms: number) => {
+      clock += ms;
+    },
+  };
+  if (fake === 'unavailable' || fake === 'missing')
     return {
       findLockers: () => null,
       snapshot: () => null,
+      missing: () => fake === 'missing',
       killTree: () => 'unavailable',
+      isAlive: () => false,
+      ...time,
     };
   const data: unknown = JSON.parse(readFileSync(fake, 'utf8'));
   const pids = (key: string) => {
     const value = fieldOf(data, key);
     return Array.isArray(value) ? value.filter(isPid) : [];
   };
+  let listings = 0;
   return {
     findLockers: () => pids('lockers'),
     snapshot: () => {
+      listings += 1;
+      const later = fieldOf(data, 'laterProcesses');
       // The processes come in the shape PowerShell prints.
       const processes = parseProcesses(
-        JSON.stringify(fieldOf(data, 'processes') ?? null),
+        JSON.stringify(
+          (listings > 1 && later !== undefined
+            ? later
+            : fieldOf(data, 'processes')) ?? null,
+        ),
       );
       return processes === null
         ? null
         : { processes, selfAncestry: new Set(pids('selfAncestry')) };
     },
+    missing: () => false,
     killTree: (pid) => {
       appendFileSync(process.env.FAKE_KILL_LOG ?? '', `${pid}\n`);
       return pids('killFails').includes(pid)
         ? 'ERROR: fake taskkill failure'
         : null;
     },
+    isAlive: (pid) => pids('survivors').includes(pid),
+    ...time,
   };
 }
 
@@ -878,14 +968,122 @@ function killPlanFor(dir: string, tools: LockTools): KillPlan | null {
   return planKills(lockers, snap.processes, snap.selfAncestry);
 }
 
-const described = (p: ProcessInfo) =>
-  `${p.pid} ${p.name}${p.commandLine ? `: ${p.commandLine}` : ''}`;
-const closeSteps = (plan: KillPlan) =>
-  plan.trees.flatMap((tree) =>
-    [tree.root, ...tree.inside].map((p) => `close ${described(p)}`),
+/** One line per process that closing the tree closes, root first. */
+const closeSteps = (members: ProcessInfo[]) =>
+  members.map(
+    (p) =>
+      `close ${p.pid} ${p.name}${p.commandLine ? `: ${p.commandLine}` : ''}`,
   );
 const refusedClose = (p: ProcessInfo) =>
-  `cannot close ${p.pid} ${p.name}: it runs this command or is one of its ancestors`;
+  SYSTEM_PIDS.has(p.pid)
+    ? `cannot close ${p.pid} ${p.name}: it is a Windows system process`
+    : `cannot close ${p.pid} ${p.name}: it runs this command or is one of its ancestors`;
+
+/** Git's error when `git worktree move` fails because a process holds a file. */
+const LOCK_ERROR =
+  /permission denied|access is denied|device or resource busy|being used by another process|sharing violation/i;
+export const isLockError = (error: string) => LOCK_ERROR.test(error);
+
+/** How long to wait for a closed tree to exit, polling every POLL_MS. */
+const EXIT_WAIT_MS = 5000;
+const POLL_MS = 100;
+/** Moves after closing, RETRY_MS apart. */
+const MOVE_ATTEMPTS = 3;
+const RETRY_MS = 500;
+
+/**
+ * Closes one tree of the plan, after checking in a fresh snapshot that its
+ * root is the same process and that the tree still leaves this command
+ * alone, then waits for every process in it to exit. True when they all did.
+ */
+function closeTree(
+  tree: KillTree,
+  tools: LockTools,
+  say: (text: string) => void,
+): boolean {
+  const { root } = tree;
+  const fresh = tools.snapshot();
+  if (fresh === null) {
+    say(
+      `warning: could not list the processes again, so ${root.pid} ${root.name} was not closed`,
+    );
+    return false;
+  }
+  const now = fresh.processes.get(root.pid);
+  if (
+    now === undefined ||
+    now.name !== root.name ||
+    now.commandLine !== root.commandLine
+  ) {
+    say(
+      `warning: ${root.pid} ${root.name} is gone or changed since the plan, so it was not closed`,
+    );
+    return false;
+  }
+  // What taskkill /T closes now, which can differ from the plan's snapshot.
+  const members = [now, ...descendantsOf(now.pid, fresh.processes)];
+  if (members.some((p) => fresh.selfAncestry.has(p.pid))) {
+    say(
+      `warning: closing ${root.pid} ${root.name} would close this command or one of its ancestors, so it was not closed`,
+    );
+    return false;
+  }
+  for (const step of closeSteps(members)) say(`run: ${step}`);
+  const error = tools.killTree(root.pid);
+  if (error !== null) {
+    say(`warning: could not close ${root.pid} ${root.name}: ${error}`);
+    return false;
+  }
+  // Windows releases the folder once the processes have exited.
+  const deadline = tools.now() + EXIT_WAIT_MS;
+  let alive = members.filter((p) => tools.isAlive(p.pid));
+  while (alive.length > 0 && tools.now() < deadline) {
+    tools.sleep(POLL_MS);
+    alive = alive.filter((p) => tools.isAlive(p.pid));
+  }
+  for (const p of alive)
+    say(`warning: ${p.pid} ${p.name} is still running after taskkill`);
+  return alive.length === 0;
+}
+
+/**
+ * After `git worktree move` failed with `error`: when the error is a lock,
+ * closes the process trees that hold `dir` and moves again, up to
+ * MOVE_ATTEMPTS times. Closes nothing when the plan refuses any locker,
+ * because the move could not work while it holds the folder. Returns the
+ * lines to report when the worktree is still not moved, or null.
+ */
+export function closeHoldersAndRetry(options: {
+  dir: string;
+  /** The start of the failure line */
+  notMoved: string;
+  error: string;
+  tools: LockTools;
+  move: () => { ok: boolean; err: string };
+  say: (text: string) => void;
+}): string[] | null {
+  const { dir, notMoved, error, tools, move, say } = options;
+  const failed = (err: string, kept: ProcessInfo[] = []) => [
+    `${notMoved}: ${err}`,
+    ...kept.map((p) => `failed: ${refusedClose(p)}`),
+    MOVE_HINT,
+  ];
+  if (!isLockError(error)) return failed(error);
+  const kills = killPlanFor(dir, tools);
+  if (kills === null) return failed(error);
+  if (kills.refused.length > 0) return failed(error, kills.refused);
+  let closed = 0;
+  for (const tree of kills.trees) if (closeTree(tree, tools, say)) closed += 1;
+  if (closed === 0) return failed(error);
+  let last = error;
+  for (let attempt = 0; attempt < MOVE_ATTEMPTS; attempt++) {
+    if (attempt > 0) tools.sleep(RETRY_MS);
+    const moved = move();
+    if (moved.ok) return null;
+    last = moved.err;
+  }
+  return failed(last);
+}
 
 const isMerged = (ref: string) =>
   run(['git', 'merge-base', '--is-ancestor', ref, 'origin/main']).ok;
@@ -1143,9 +1341,16 @@ function cleanWorktree(
     ) {
       const kills = killPlanFor(worktree.path, tools);
       if (kills !== null) {
-        for (const step of closeSteps(kills)) say(`would run: ${step}`);
+        // --yes closes nothing when it refuses any locker.
+        const trees = kills.refused.length > 0 ? [] : kills.trees;
+        for (const tree of trees)
+          for (const step of closeSteps([tree.root, ...tree.descendants]))
+            say(`would run: ${step}`);
         for (const p of kills.refused) say(`warning: ${refusedClose(p)}`);
-      }
+      } else if (tools.missing())
+        say(
+          'note: File Locksmith not found, so the plan cannot list the processes that hold the folder',
+        );
     }
     say('plan only: add --yes to run it');
     return 0;
@@ -1224,29 +1429,19 @@ function removeWorktree(
         return { ok: false, err: String(error) };
       }
     };
-    let moved = move();
+    const moved = move();
     if (!moved.ok) {
       // Every check has passed and nothing is deleted yet: close what holds
-      // the folder and try once more.
-      const kills = killPlanFor(worktree.path, tools);
-      let closed = 0;
-      for (const tree of kills?.trees ?? []) {
-        for (const step of closeSteps({ trees: [tree], refused: [] }))
-          say(`run: ${step}`);
-        const error = tools.killTree(tree.root.pid);
-        if (error === null) closed += 1;
-        else
-          say(
-            `warning: could not close ${tree.root.pid} ${tree.root.name}: ${error}`,
-          );
-      }
-      if (closed > 0) moved = move();
-      if (!moved.ok)
-        return [
-          `${notMoved}: ${moved.err}`,
-          ...(kills?.refused ?? []).map((p) => `failed: ${refusedClose(p)}`),
-          MOVE_HINT,
-        ];
+      // the folder and try again.
+      const failed = closeHoldersAndRetry({
+        dir: worktree.path,
+        notMoved,
+        error: moved.err,
+        tools,
+        move,
+        say,
+      });
+      if (failed !== null) return failed;
     }
   }
   const moveBack = () => {

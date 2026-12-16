@@ -28,7 +28,8 @@ import { trashDestination } from './worktree-clean';
 // file named by FAKE_GIT_LIST_FAILS_AFTER exists, `git worktree move` fails
 // when FAKE_GIT_MOVE_FAILS is set, a move into `.trash` fails once when
 // FAKE_GIT_MOVE_FAILS_ONCE names a file that does not exist yet (it creates
-// it), a move out of `.trash` fails when
+// it), a move into `.trash` fails with the error FAKE_GIT_MOVE_ERROR when it
+// is set, a move out of `.trash` fails when
 // FAKE_GIT_MOVE_BACK_FAILS is set, `git ls-files` fails when
 // FAKE_GIT_LSFILES_FAILS is set, a `git worktree move` into `.trash` that
 // succeeds then replaces the link named by FAKE_GIT_REPLACE_LINK (relative to
@@ -42,11 +43,13 @@ import { trashDestination } from './worktree-clean';
 // subfolder loses its write permission. The test unlocks it afterwards.
 // origin/main has a .gitignore with the patterns of IGNORE. Nothing outside
 // the temp folder is touched. FAKE_LOCKS is `unavailable` for every test, so
-// the command never runs File Locksmith, PowerShell or taskkill: a test that
-// closes processes points FAKE_LOCKS to a JSON file with the lockers, the
-// process snapshot in the shape PowerShell prints, our own ancestry and the
-// PIDs whose closing fails, and the command appends each PID it would close
-// to the file named by FAKE_KILL_LOG.
+// the command never runs File Locksmith, PowerShell or taskkill; `missing`
+// acts as Windows without File Locksmith. A test that closes processes points
+// FAKE_LOCKS to a JSON file with the lockers, the process snapshot in the
+// shape PowerShell prints, the snapshot every later listing returns, our own
+// ancestry, the PIDs whose closing fails and the PIDs that survive it, and
+// the command appends each PID it would close to the file named by
+// FAKE_KILL_LOG. Its clock is fake, so the command never waits.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 const LEFTOVER =
@@ -315,6 +318,10 @@ beforeAll(() => {
       '}',
       "if (process.env.FAKE_GIT_LSFILES_FAILS && args.includes('ls-files')) {",
       "  console.error('fatal: unable to list the ignored files');",
+      '  process.exit(128);',
+      '}',
+      "if (process.env.FAKE_GIT_MOVE_ERROR && worktree('move') && (args.at(-1) ?? '').replace(/\\\\/g, '/').includes('/.trash/')) {",
+      '  console.error(process.env.FAKE_GIT_MOVE_ERROR);',
       '  process.exit(128);',
       '}',
       'const once = process.env.FAKE_GIT_MOVE_FAILS_ONCE;',
@@ -1842,6 +1849,7 @@ describe('worktree:clean closes what holds the folder', () => {
     name: string,
     lockers: number[],
     killFails: number[] = [],
+    more: Record<string, unknown> = {},
   ) {
     const locks = join(root, `${name}-locks.json`);
     writeFileSync(
@@ -1851,6 +1859,7 @@ describe('worktree:clean closes what holds the folder', () => {
         processes: PROCESSES,
         selfAncestry: SELF,
         killFails,
+        ...more,
       }),
     );
     const log = join(root, `${name}-kills.log`);
@@ -2024,6 +2033,8 @@ describe('worktree:clean closes what holds the folder', () => {
         stdout: [
           ...removed(wt, 'lock-killfail'),
           `[worktree-clean] run: ${CLOSE_AGENT}`,
+          // Not a locker, but taskkill /T closes it with the agent.
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
           '[worktree-clean] warning: could not close 100 agent.exe: ERROR: fake taskkill failure',
           '',
         ].join('\n'),
@@ -2035,6 +2046,210 @@ describe('worktree:clean closes what holds the folder', () => {
       });
       expect(killed(log)).toBe('100\n');
       expectUntouched(wt, 'feat/lock-killfail', ['lock-killfail.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'prints every descendant that taskkill /T closes, locking or not, in the plan and with --yes',
+    () => {
+      const wt = worktree('lock-desc', true);
+      const child = {
+        ProcessId: 102,
+        ParentProcessId: 100,
+        Name: 'node.exe',
+        CommandLine: 'node mcp-server.js',
+      };
+      const { env: locks, log } = fakeLocks('lock-desc', [101, 100], [], {
+        processes: [...PROCESSES, child],
+      });
+      const closeChild = 'close 102 node.exe: node mcp-server.js';
+      expect(clean(['lock-desc'], locks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-desc', false),
+          `[worktree-clean] would run: ${CLOSE_AGENT}`,
+          `[worktree-clean] would run: ${CLOSE_CODEGRAPH}`,
+          `[worktree-clean] would run: ${closeChild}`,
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(killed(log)).toBeNull();
+      const marker = join(root, 'lock-desc-moved');
+      expect(
+        clean(
+          ['lock-desc', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-desc'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          `[worktree-clean] run: ${closeChild}`,
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(killed(log)).toBe('100\n');
+      expectRemoved(wt, 'lock-desc');
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a refused locker closes nothing, even the trees it could close',
+    () => {
+      const wt = worktree('lock-mixed', true);
+      const { env: locks, log } = fakeLocks('lock-mixed', [900, 100]);
+      // The plan lists nothing to close either, as --yes closes nothing.
+      expect(clean(['lock-mixed'], locks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-mixed', false),
+          `[worktree-clean] warning: ${OWN}`,
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      const marker = join(root, 'lock-mixed-moved');
+      expect(
+        clean(
+          ['lock-mixed', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [...removed(wt, 'lock-mixed'), ''].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-mixed'),
+          `[worktree-clean] failed: ${OWN}`,
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-mixed', ['lock-mixed.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a move error that is not a lock closes nothing',
+    () => {
+      const wt = worktree('lock-other', true);
+      const { env: locks, log } = fakeLocks('lock-other', [101, 100]);
+      const error = `fatal: '${trashed('lock-other')}' already exists`;
+      expect(
+        clean(
+          ['lock-other', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_ERROR: error }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [...removed(wt, 'lock-other'), ''].join('\n'),
+        stderr: [
+          `[worktree-clean] failed: could not move ${wt} to ${trashed('lock-other')}, so the worktree was not touched: ${error}`,
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-other', ['lock-other.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a root that changed since the plan is not closed',
+    () => {
+      const wt = worktree('lock-changed', true);
+      const { env: locks, log } = fakeLocks('lock-changed', [101, 100], [], {
+        laterProcesses: PROCESSES.map((p) =>
+          p.ProcessId === 100
+            ? { ...p, CommandLine: 'agent --session new' }
+            : p,
+        ),
+      });
+      const marker = join(root, 'lock-changed-moved');
+      expect(
+        clean(
+          ['lock-changed', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...removed(wt, 'lock-changed'),
+          '[worktree-clean] warning: 100 agent.exe is gone or changed since the plan, so it was not closed',
+          '',
+        ].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-changed'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-changed', ['lock-changed.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a process that survives taskkill is reported, and the move is not retried',
+    () => {
+      const wt = worktree('lock-survives', true);
+      const { env: locks, log } = fakeLocks('lock-survives', [101, 100], [], {
+        survivors: [101],
+      });
+      const marker = join(root, 'lock-survives-moved');
+      expect(
+        clean(
+          ['lock-survives', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...removed(wt, 'lock-survives'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          '[worktree-clean] warning: 101 codegraph.exe is still running after taskkill',
+          '',
+        ].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-survives'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBe('100\n');
+      expectUntouched(wt, 'feat/lock-survives', ['lock-survives.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'on Windows without File Locksmith the plan says it cannot list the processes',
+    () => {
+      const wt = worktree('lock-missing', true);
+      expect(clean(['lock-missing'], { FAKE_LOCKS: 'missing' })).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-missing', false),
+          '[worktree-clean] note: File Locksmith not found, so the plan cannot list the processes that hold the folder',
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expectUntouched(wt, 'feat/lock-missing', ['lock-missing.md']);
     },
     TIMEOUT_MS,
   );
@@ -2073,7 +2288,11 @@ describe('worktree:clean refuses when the link scan cannot finish', () => {
       ).toEqual({
         exitCode: 1,
         stdout: '',
-        stderr: `[worktree-clean] refused: ${note(wt)}\n`,
+        stderr: [
+          `[worktree-clean] refused: could not list the ignored files of ${wt}: fatal: unable to list the ignored files`,
+          `[worktree-clean] refused: could not check every link in ${wt} within 2000 entries: a link git follows during the removal can delete files outside the worktree; fix the git error above and run the command again`,
+          '',
+        ].join('\n'),
       });
       expectUntouched(wt, 'feat/many', ['many.md']);
       expect(readdirSync(cache)).toHaveLength(2001);

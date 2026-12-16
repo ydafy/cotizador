@@ -54,3 +54,21 @@ Fix issues #41 and #40 on `bun run worktree:clean`. Instead of the leftover mark
   - fakes through `FAKE_LOCKS` and `FAKE_KILL_LOG`.
 
   Worker results: 130 focused tests, `bun test scripts` 414 pass, `bun run check` exit 0. main moved to 5f89ac2 (PR #85, controls-guard required). This branch touches no control path, so it needs no `maintainer-approved` label.
+
+- L12 (2026-12-16): T4 committed as 424ddd0. Native review (all four lenses) approved, lineage review-14053cec9348c43f, with seven advisories, queued for one T4 hardening change because closing a process cannot be undone:
+  - do not close anything when the plan refuses a locker, because the retry cannot succeed (R1-001, R4-002);
+  - close only when git's move error is a lock (Permission denied, a busy resource, a file in use), and fail as today for other errors (R3-001);
+  - check again that each PID still has the same name and command line just before `taskkill` (R1-002);
+  - wait for every PID in each tree, root and lockers inside, report any survivor, and retry the move with a short backoff (R4-001, R2-001);
+  - extract the failed-move branch into a named helper (R2-002).
+- L13 (2026-12-16): Independent verify of T4 found one blocker: `taskkill /T` also closed descendants that do not hold the folder, and the command did not print them. The T4 hardening fixes it together with the L12 advisories:
+  - every descendant is listed and printed;
+  - nothing is closed when a locker is refused, and the plan then lists nothing to close;
+  - processes are closed only on a lock error;
+  - a fresh snapshot is taken before each `taskkill`;
+  - the command waits for the whole tree (Bun's `process.kill(pid, 0)` is reliable on Windows: ESRCH when gone, EPERM when protected) and retries the move up to 3 times;
+  - the failed-move branch is the `closeHoldersAndRetry` helper;
+  - the plan shows a note when File Locksmith is missing;
+  - the refusal for a link scan cut off after a git failure has new wording.
+
+  Worker results: 155 focused tests, `bun test scripts` 439 pass, `bun run check` exit 0.
