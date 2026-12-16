@@ -1,15 +1,22 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { spawn } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { folderIdentity } from './worktree-clean';
+
+import { trashDestination } from './worktree-clean';
 
 // Runs the real command against a throwaway repository: a bare origin, a main
 // clone named `repo`, and worktrees under `repo-worktrees`. A stub `gh` first
@@ -18,17 +25,52 @@ import { folderIdentity } from './worktree-clean';
 // FAKE_GH_WRITES names a file, it writes that file first, like an editor that
 // saves during the checks. Tests that put `gitbin` first on PATH get a stub
 // `git` that runs the real one, except `git worktree list` fails while the
-// file named by FAKE_GIT_LIST_FAILS_AFTER exists, and `git worktree remove`
-// stops halfway when FAKE_GIT_REMOVE_STOPS names a file: it writes there, as
-// JSON, the markers that exist under .git/worktree-clean and their text, drops
-// the registration and the `.git` file, keeps the rest and fails, like git on
-// Windows when a file is locked. Nothing outside the temp folder is touched.
+// file named by FAKE_GIT_LIST_FAILS_AFTER exists, `git worktree move` fails
+// when FAKE_GIT_MOVE_FAILS is set, a move into `.trash` fails once when
+// FAKE_GIT_MOVE_FAILS_ONCE names a file that does not exist yet (it creates
+// it), a move into `.trash` fails with the error FAKE_GIT_MOVE_ERROR when it
+// is set, a move out of `.trash` fails when
+// FAKE_GIT_MOVE_BACK_FAILS is set, `git ls-files` fails when
+// FAKE_GIT_LSFILES_FAILS is set, a `git worktree move` into `.trash` that
+// succeeds then replaces the link named by FAKE_GIT_REPLACE_LINK (relative to
+// the moved worktree) with a real folder holding precious.txt, so the command
+// cannot unlink it, and `git worktree remove` stops halfway
+// when FAKE_GIT_REMOVE_STOPS is `unlocked` or `locked`: it drops the
+// registration and the `.git` file, keeps the rest and fails, like git on
+// Windows when a file is locked. With `locked` it also keeps the folder from
+// being deleted: on Windows a process runs with the folder as its working
+// folder and its pid goes to the file named by FAKE_LOCK_PID; elsewhere a
+// subfolder loses its write permission. The test unlocks it afterwards.
+// origin/main has a .gitignore with the patterns of IGNORE. Nothing outside
+// the temp folder is touched. FAKE_LOCKS is `unavailable` for every test, so
+// the command never runs File Locksmith, PowerShell or taskkill; `missing`
+// acts as Windows without File Locksmith. A test that closes processes points
+// FAKE_LOCKS to a JSON file with the lockers, the process snapshot in the
+// shape PowerShell prints, the snapshot every later listing returns, our own
+// ancestry, the PIDs whose closing fails and the PIDs that survive it, and
+// the command appends each PID it would close to the file named by
+// FAKE_KILL_LOG. Its clock is fake, so the command never waits.
 
 const SCRIPT = join(import.meta.dir, 'worktree-clean.ts');
 const LEFTOVER =
-  'is left over from a removal that stopped halfway: its registration is gone, so git cannot check it for uncommitted work';
+  'is left over from a removal that stopped halfway, after git checked it for uncommitted work';
+const LOCKED_HINT =
+  'close terminals, editors and agent sessions in that folder, then run this command again: it finishes the removal';
+const MOVE_HINT =
+  'close terminals, editors and agent sessions in that folder, then run this command again';
 const ONLY_COPY =
   'is not a registered worktree and no earlier run of this command started removing it, so it may hold the only copy of its files: check them, then delete the folder by hand and run git worktree prune';
+const IGNORE = [
+  'node_modules/',
+  '.turbo/',
+  'dist/',
+  '*.log',
+  '.codegraph/',
+  '.env*',
+  'unknown-cache/',
+  'node_modules_backup/',
+  '',
+].join('\n');
 // Every test spawns git several times: slow on Windows.
 const TIMEOUT_MS = 30_000;
 
@@ -91,20 +133,78 @@ function worktree(name: string, merged: boolean) {
   return wt;
 }
 
-/** The file the command writes before `git worktree remove`. */
-const marker = (name: string) => join(main, '.git', 'worktree-clean', name);
+/** Where the command moves a worktree before `git worktree remove`. */
+const trash = () => `${main}-worktrees/.trash`;
+/** The trash entry of the worktree <main>-worktrees/<name>. */
+const trashed = (name: string) =>
+  trashDestination(main, `${main}-worktrees/${name}`);
+/** Any entry in the trash, such as a leftover folder. */
+const inTrash = (entry: string) => `${trash()}/${entry}`;
+const trashEntries = () =>
+  existsSync(trash()) ? readdirSync(trash()).toSorted() : [];
 
-/** The marker text: the folder path, then its identity. */
-const markerText = (wt: string) => `${wt}\n${folderIdentity(wt)}\n`;
+/** The environment that puts the stub `git` first on PATH. */
+const withStubGit = (extra: Record<string, string>) => ({
+  ...extra,
+  [pathKey]: `${gitBin}${delimiter}${env[pathKey] ?? ''}`,
+});
 
-/** What a run leaves when it stopped after git dropped the registration. */
-function stopHalfway(name: string, wt: string) {
-  mkdirSync(join(main, '.git', 'worktree-clean'), { recursive: true });
-  writeFileSync(marker(name), markerText(wt));
-  rmSync(join(main, '.git', 'worktrees', name), {
-    recursive: true,
-    force: true,
-  });
+/** Undo what the stub `git` did to keep a folder from being deleted. */
+function unlock(dir: string, pidFile: string) {
+  if (process.platform !== 'win32') {
+    if (existsSync(join(dir, 'locked'))) chmodSync(join(dir, 'locked'), 0o700);
+    return;
+  }
+  if (!existsSync(pidFile)) return;
+  const pid = Number(readFileSync(pidFile, 'utf8'));
+  try {
+    process.kill(pid);
+  } catch {
+    return; // already gone
+  }
+  // Windows releases the working folder once the process has exited.
+  for (let i = 0; i < 50; i++) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    Bun.sleepSync(100);
+  }
+}
+
+/**
+ * Keeps a folder from being deleted, like the stub `git` does: on Windows a
+ * process runs with the folder as its working folder, elsewhere a subfolder
+ * loses its write permission. Undo it with unlock().
+ */
+function lockFolder(dir: string, pidFile: string) {
+  if (process.platform !== 'win32') {
+    mkdirSync(join(dir, 'locked'), { recursive: true });
+    writeFileSync(join(dir, 'locked', 'file'), 'locked');
+    chmodSync(join(dir, 'locked'), 0o500);
+    return;
+  }
+  const child = spawn(
+    process.execPath,
+    ['-e', 'setTimeout(() => {}, 120000)'],
+    { cwd: dir, detached: true, stdio: 'ignore' },
+  );
+  writeFileSync(pidFile, String(child.pid));
+  child.unref();
+}
+
+/** Windows can keep a folder busy for a moment after the process that held it exits. */
+function removeEventually(dir: string) {
+  for (let i = 0; i < 20; i++) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch {
+      Bun.sleepSync(200);
+    }
+  }
+  rmSync(dir, { recursive: true, force: true });
 }
 
 function expectUntouched(wt: string, branch: string, files: string[]) {
@@ -113,6 +213,61 @@ function expectUntouched(wt: string, branch: string, files: string[]) {
   expect(branches()).toContain(branch);
   for (const file of files)
     expect(readFileSync(join(wt, file), 'utf8')).toBe(file);
+}
+
+const RISK = (wt: string, list: string) =>
+  `ignored files that exist only in ${wt} would be deleted: ${list}: move them out, or add --discard-ignored to delete them`;
+
+/** The steps that remove the merged worktree feat/<name> through the trash. */
+const removed = (wt: string, name: string, apply = true) => [
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: git worktree move ${wt} ${trashed(name)}`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: git worktree remove ${trashed(name)}`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: git worktree prune`,
+  `[worktree-clean] ${apply ? 'run' : 'would run'}: git branch -D feat/${name} (merged into origin/main)`,
+];
+
+function expectRemoved(wt: string, name: string) {
+  expect(existsSync(wt)).toBe(false);
+  expect(worktreeList()).not.toContain(wt);
+  expect(branches()).not.toContain(`feat/${name}`);
+  expect(trashEntries()).toEqual([]);
+}
+
+const mainEnv = () => join(main, '.env.local');
+
+/** A folder outside every worktree, holding keep.txt. */
+function outsideFolder(name: string) {
+  const dir = join(root, name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'keep.txt'), 'keep.txt');
+  return dir;
+}
+
+/** A junction on Windows, a folder symlink elsewhere: git follows either one. */
+function linkFolder(target: string, path: string) {
+  mkdirSync(join(path, '..'), { recursive: true });
+  symlinkSync(target, path, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+const keeps = (dir: string) =>
+  expect(readFileSync(join(dir, 'keep.txt'), 'utf8')).toBe('keep.txt');
+
+/** Steps with unlink lines after the move, for the merged worktree feat/<name>. */
+function removedWithUnlinks(
+  wt: string,
+  name: string,
+  links: string[],
+  apply = true,
+) {
+  const [move, ...rest] = removed(wt, name, apply);
+  return [
+    move,
+    ...links.map(
+      (link) =>
+        `[worktree-clean] ${apply ? 'run' : 'would run'}: unlink ${trashed(name)}/${link} (its target outside the worktree is kept)`,
+    ),
+    ...rest,
+  ];
 }
 
 beforeAll(() => {
@@ -147,23 +302,66 @@ beforeAll(() => {
   writeFileSync(
     join(gitBin, 'git.ts'),
     [
-      "import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';",
+      "import { spawn } from 'node:child_process';",
+      "import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';",
       'const args = Bun.argv.slice(2);',
+      "const worktree = (sub: string) => args.includes('worktree') && args.includes(sub);",
       'const marker = process.env.FAKE_GIT_LIST_FAILS_AFTER;',
-      "if (marker && existsSync(marker) && args.includes('worktree') && args.includes('list')) {",
+      "if (marker && existsSync(marker) && worktree('list')) {",
       "  console.error('fatal: unable to read the worktree list');",
       '  process.exit(128);',
       '}',
-      "if (process.env.FAKE_GIT_REMOVE_STOPS && args.includes('worktree') && args.includes('remove')) {",
-      '  const target = args.at(-1);',
+      "if (process.env.FAKE_GIT_MOVE_BACK_FAILS && worktree('move') && (args.at(-2) ?? '').replace(/\\\\/g, '/').includes('/.trash/')) {",
+      '  const [src, dst] = args.slice(-2);',
+      "  console.error(`fatal: failed to move '${src}' to '${dst}': Permission denied`);",
+      '  process.exit(128);',
+      '}',
+      "if (process.env.FAKE_GIT_LSFILES_FAILS && args.includes('ls-files')) {",
+      "  console.error('fatal: unable to list the ignored files');",
+      '  process.exit(128);',
+      '}',
+      "if (process.env.FAKE_GIT_MOVE_ERROR && worktree('move') && (args.at(-1) ?? '').replace(/\\\\/g, '/').includes('/.trash/')) {",
+      '  console.error(process.env.FAKE_GIT_MOVE_ERROR);',
+      '  process.exit(128);',
+      '}',
+      'const once = process.env.FAKE_GIT_MOVE_FAILS_ONCE;',
+      "if (once && !existsSync(once) && worktree('move') && (args.at(-1) ?? '').replace(/\\\\/g, '/').includes('/.trash/')) {",
+      "  writeFileSync(once, 'failed');",
+      '  const [src, dst] = args.slice(-2);',
+      "  console.error(`fatal: failed to move '${src}' to '${dst}': Permission denied`);",
+      '  process.exit(128);',
+      '}',
+      "if (process.env.FAKE_GIT_MOVE_FAILS && worktree('move')) {",
+      '  const [src, dst] = args.slice(-2);',
+      "  console.error(`fatal: failed to move '${src}' to '${dst}': Permission denied`);",
+      '  process.exit(128);',
+      '}',
+      "if (process.env.FAKE_GIT_REPLACE_LINK && worktree('move') && (args.at(-1) ?? '').replace(/\\\\/g, '/').includes('/.trash/')) {",
+      "  const moved = Bun.spawnSync([process.env.FAKE_REAL_GIT ?? 'git', ...args], { stdio: ['inherit', 'inherit', 'inherit'] });",
+      '  if (moved.exitCode === 0) {',
+      '    const link = `${args.at(-1)}/${process.env.FAKE_GIT_REPLACE_LINK}`;',
+      '    unlinkSync(link);',
+      '    mkdirSync(link);',
+      "    writeFileSync(`${link}/precious.txt`, 'precious.txt');",
+      '  }',
+      '  process.exit(moved.exitCode ?? 1);',
+      '}',
+      'const stops = process.env.FAKE_GIT_REMOVE_STOPS;',
+      "if (stops && worktree('remove')) {",
+      "  const target = args.at(-1) ?? '';",
       '  const gitFile = `${target}/.git`;',
       "  const admin = /^gitdir:\\s*(.+?)\\s*$/m.exec(readFileSync(gitFile, 'utf8'))?.[1] ?? '';",
-      '  // The markers that exist when git starts the removal.',
-      '  const markers = `${admin}/../../worktree-clean`;',
-      '  const found = existsSync(markers) ? readdirSync(markers) : [];',
-      "  writeFileSync(process.env.FAKE_GIT_REMOVE_STOPS, JSON.stringify(Object.fromEntries(found.map((name) => [name, readFileSync(`${markers}/${name}`, 'utf8')]))));",
       '  rmSync(admin, { recursive: true, force: true });',
       '  rmSync(gitFile);',
+      "  if (stops === 'locked' && process.platform === 'win32') {",
+      "    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { cwd: target, detached: true, stdio: 'ignore' });",
+      "    writeFileSync(process.env.FAKE_LOCK_PID ?? '', String(child.pid));",
+      '    child.unref();',
+      "  } else if (stops === 'locked') {",
+      '    mkdirSync(`${target}/locked`);',
+      "    writeFileSync(`${target}/locked/file`, 'locked');",
+      '    chmodSync(`${target}/locked`, 0o500);',
+      '  }',
       "  console.error(`error: failed to delete '${target}': Permission denied`);",
       '  process.exit(255);',
       '}',
@@ -192,10 +390,14 @@ beforeAll(() => {
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: gitConfig,
     FAKE_REAL_GIT: Bun.which('git') ?? 'git',
+    FAKE_LOCKS: 'unavailable',
   };
   sh(['git', 'init', '-q', '--bare', '-b', 'main', 'origin.git'], root);
   sh(['git', 'clone', '-q', 'origin.git', 'repo'], root);
   commit(join(root, 'repo'), 'readme.md');
+  writeFileSync(join(root, 'repo', '.gitignore'), IGNORE);
+  sh(['git', 'add', '.gitignore'], join(root, 'repo'));
+  sh(['git', 'commit', '-q', '-m', 'gitignore'], join(root, 'repo'));
   sh(['git', 'push', '-q', 'origin', 'HEAD:main'], join(root, 'repo'));
   // git prints its own spelling of the path; the command prints that one.
   main = sh(['git', 'rev-parse', '--show-toplevel'], join(root, 'repo'));
@@ -211,7 +413,8 @@ describe('worktree:clean', () => {
       expect(clean(['plan'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] would run: git worktree remove ${wt}`,
+          `[worktree-clean] would run: git worktree move ${wt} ${trashed('plan')}`,
+          `[worktree-clean] would run: git worktree remove ${trashed('plan')}`,
           '[worktree-clean] would run: git worktree prune',
           '[worktree-clean] would run: git branch -D feat/plan (merged into origin/main)',
           '[worktree-clean] plan only: add --yes to run it',
@@ -233,7 +436,8 @@ describe('worktree:clean', () => {
       expect(clean(['merged', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] run: git worktree remove ${wt}`,
+          `[worktree-clean] run: git worktree move ${wt} ${trashed('merged')}`,
+          `[worktree-clean] run: git worktree remove ${trashed('merged')}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] run: git branch -D feat/merged (merged into origin/main)',
           '[worktree-clean] done',
@@ -244,7 +448,7 @@ describe('worktree:clean', () => {
       expect(existsSync(wt)).toBe(false);
       expect(worktreeList()).not.toContain(wt);
       expect(branches()).not.toContain('feat/merged');
-      expect(existsSync(marker('merged'))).toBe(false);
+      expect(trashEntries()).toEqual([]);
     },
     TIMEOUT_MS,
   );
@@ -274,7 +478,8 @@ describe('worktree:clean', () => {
         exitCode: 0,
         stdout: [
           '[worktree-clean] warning: branch feat/unmerged is not merged into origin/main: it is kept',
-          `[worktree-clean] run: git worktree remove ${wt}`,
+          `[worktree-clean] run: git worktree move ${wt} ${trashed('unmerged')}`,
+          `[worktree-clean] run: git worktree remove ${trashed('unmerged')}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
@@ -296,7 +501,8 @@ describe('worktree:clean', () => {
       expect(clean(['detached', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] run: git worktree remove ${wt}`,
+          `[worktree-clean] run: git worktree move ${wt} ${trashed('detached')}`,
+          `[worktree-clean] run: git worktree remove ${trashed('detached')}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
@@ -355,7 +561,7 @@ describe('worktree:clean', () => {
     );
 
     test(
-      'a change made after the status check, when git refuses the removal',
+      'a change made after the status check: git refuses the removal and the worktree moves back',
       () => {
         const wt = worktree('late', true);
         const late = join(wt, 'late-edit.md');
@@ -363,47 +569,103 @@ describe('worktree:clean', () => {
         expect(result).toEqual({
           exitCode: 1,
           stdout: [
-            `[worktree-clean] run: git worktree remove ${wt}`,
+            `[worktree-clean] run: git worktree move ${wt} ${trashed('late')}`,
+            `[worktree-clean] run: git worktree remove ${trashed('late')}`,
             '[worktree-clean] run: git worktree prune',
             '[worktree-clean] run: git branch -D feat/late (merged into origin/main)',
             '',
           ].join('\n'),
-          stderr: `[worktree-clean] failed: git worktree remove: fatal: '${wt}' contains modified or untracked files, use --force to delete it\n`,
+          stderr: `[worktree-clean] failed: git worktree remove: fatal: '${trashed('late')}' contains modified or untracked files, use --force to delete it\n`,
         });
         expect(readFileSync(late, 'utf8')).toBe('late edit');
         expectUntouched(wt, 'feat/late', ['late.md']);
-        expect(existsSync(marker('late'))).toBe(false);
+        expect(trashEntries()).toEqual([]);
       },
       TIMEOUT_MS,
     );
 
     test(
-      'a late change, when git refuses the removal and the registration query fails',
+      'a late change moves back without querying the registration',
       () => {
         const wt = worktree('late-query', true);
         const late = join(wt, 'late-edit.md');
-        const result = clean(['late-query', '--yes'], {
-          FAKE_GH_WRITES: late,
-          FAKE_GIT_LIST_FAILS_AFTER: late,
-          [pathKey]: `${gitBin}${delimiter}${env[pathKey] ?? ''}`,
-        });
+        const result = clean(
+          ['late-query', '--yes'],
+          withStubGit({
+            FAKE_GH_WRITES: late,
+            FAKE_GIT_LIST_FAILS_AFTER: late,
+          }),
+        );
         expect(result).toEqual({
           exitCode: 1,
           stdout: [
-            `[worktree-clean] run: git worktree remove ${wt}`,
+            `[worktree-clean] run: git worktree move ${wt} ${trashed('late-query')}`,
+            `[worktree-clean] run: git worktree remove ${trashed('late-query')}`,
             '[worktree-clean] run: git worktree prune',
             '[worktree-clean] run: git branch -D feat/late-query (merged into origin/main)',
             '',
           ].join('\n'),
-          stderr: [
-            `[worktree-clean] failed: git worktree remove: fatal: '${wt}' contains modified or untracked files, use --force to delete it`,
-            '[worktree-clean] failed: git worktree list: fatal: unable to read the worktree list',
-            '',
-          ].join('\n'),
+          stderr: `[worktree-clean] failed: git worktree remove: fatal: '${trashed('late-query')}' contains modified or untracked files, use --force to delete it\n`,
         });
         expect(readFileSync(late, 'utf8')).toBe('late edit');
         expectUntouched(wt, 'feat/late-query', ['late-query.md']);
-        expect(existsSync(marker('late-query'))).toBe(false);
+        expect(trashEntries()).toEqual([]);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'a folder that git cannot move to the trash',
+      () => {
+        const wt = worktree('unmovable', true);
+        const dest = trashed('unmovable');
+        expect(
+          clean(
+            ['unmovable', '--yes'],
+            withStubGit({ FAKE_GIT_MOVE_FAILS: '1' }),
+          ),
+        ).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+            `[worktree-clean] run: git worktree remove ${dest}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/unmovable (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: [
+            `[worktree-clean] failed: could not move ${wt} to ${dest}, so the worktree was not touched: fatal: failed to move '${wt}' to '${dest}': Permission denied`,
+            `[worktree-clean] ${MOVE_HINT}`,
+            '',
+          ].join('\n'),
+        });
+        expectUntouched(wt, 'feat/unmovable', ['unmovable.md']);
+        expect(trashEntries()).toEqual([]);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'a leftover in the trash that holds a registered worktree',
+      () => {
+        const wt = worktree('beside', true);
+        const inner = `${inTrash('holder')}/inner`;
+        sh(
+          ['git', 'worktree', 'add', '-q', '--detach', inner, 'origin/main'],
+          main,
+        );
+        try {
+          expect(clean(['beside', '--yes'])).toEqual({
+            exitCode: 1,
+            stdout: '',
+            stderr: `[worktree-clean] refused: ${inTrash('holder')} contains the worktree ${inner}\n`,
+          });
+          expectUntouched(wt, 'feat/beside', ['beside.md']);
+          expect(existsSync(inner)).toBe(true);
+        } finally {
+          sh(['git', 'worktree', 'remove', '--force', inner], main);
+          rmSync(inTrash('holder'), { recursive: true, force: true });
+        }
       },
       TIMEOUT_MS,
     );
@@ -434,7 +696,11 @@ describe('worktree:clean', () => {
         expect(clean(['untracked', '--yes'])).toEqual({
           exitCode: 1,
           stdout: '',
-          stderr: `[worktree-clean] refused: uncommitted changes in ${wt}: .gitignore, new.txt\n`,
+          stderr: [
+            `[worktree-clean] refused: uncommitted changes in ${wt}: .gitignore, new.txt`,
+            `[worktree-clean] refused: ignored files that exist only in ${wt} would be deleted: ignored.txt: move them out, or add --discard-ignored to delete them`,
+            '',
+          ].join('\n'),
         });
         expectUntouched(wt, 'feat/untracked', ['new.txt', 'ignored.txt']);
       },
@@ -524,7 +790,7 @@ describe('worktree:clean', () => {
           exitCode: 2,
           stdout: '',
           stderr:
-            '[worktree-clean] unknown option: --force\nusage: bun run worktree:clean <name> [--yes]\n',
+            '[worktree-clean] unknown option: --force\nusage: bun run worktree:clean <name> [--yes] [--discard-ignored]\n',
         });
         expectUntouched(wt, 'feat/flag', ['flag.md']);
       },
@@ -574,53 +840,23 @@ describe('worktree:clean', () => {
       },
       TIMEOUT_MS,
     );
-
-    test.each([
-      ['without a .git file', false],
-      ['with the .git file of the removed worktree', true],
-    ])(
-      'a new folder at the path of a leftover whose marker survived, %s',
-      (_, keepGitFile) => {
-        const name = keepGitFile ? 'replaced-git' : 'replaced';
-        const wt = worktree(name, true);
-        const gitFile = readFileSync(join(wt, '.git'), 'utf8');
-        // A run stopped after git deleted the folder, before the marker went.
-        stopHalfway(name, wt);
-        rmSync(wt, { recursive: true, force: true });
-        mkdirSync(wt);
-        writeFileSync(join(wt, 'new-work.md'), 'new-work.md');
-        if (keepGitFile) writeFileSync(join(wt, '.git'), gitFile);
-        expect(clean([name, '--yes'])).toEqual({
-          exitCode: 1,
-          stdout: '',
-          stderr: `[worktree-clean] refused: ${wt} ${ONLY_COPY}\n`,
-        });
-        expect(readFileSync(join(wt, 'new-work.md'), 'utf8')).toBe(
-          'new-work.md',
-        );
-        if (keepGitFile)
-          expect(readFileSync(join(wt, '.git'), 'utf8')).toBe(gitFile);
-        expect(existsSync(marker(name))).toBe(true);
-      },
-      TIMEOUT_MS,
-    );
   });
 
   test(
     'finishes deleting the folder when git drops the registration and fails',
     () => {
       const wt = worktree('stops', true);
-      const text = markerText(wt);
-      const stopped = join(root, 'stopped');
+      const dest = trashed('stops');
       expect(
-        clean(['stops', '--yes'], {
-          FAKE_GIT_REMOVE_STOPS: stopped,
-          [pathKey]: `${gitBin}${delimiter}${env[pathKey] ?? ''}`,
-        }),
+        clean(
+          ['stops', '--yes'],
+          withStubGit({ FAKE_GIT_REMOVE_STOPS: 'unlocked' }),
+        ),
       ).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] run: git worktree remove ${wt}`,
+          `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+          `[worktree-clean] run: git worktree remove ${dest}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] run: git branch -D feat/stops (merged into origin/main)',
           '[worktree-clean] done',
@@ -628,99 +864,524 @@ describe('worktree:clean', () => {
         ].join('\n'),
         stderr: '',
       });
-      // The marker held the folder's identity when git started the removal.
-      expect(JSON.parse(readFileSync(stopped, 'utf8')).stops).toBe(text);
       expect(existsSync(wt)).toBe(false);
       expect(worktreeList()).not.toContain(wt);
       expect(branches()).not.toContain('feat/stops');
-      expect(existsSync(marker('stops'))).toBe(false);
+      expect(trashEntries()).toEqual([]);
     },
     TIMEOUT_MS,
   );
 
   test(
-    'deletes a leftover folder that lost its .git file, by its marker',
+    'deletes the branch when the folder stays locked, and the next run deletes the leftover',
     () => {
-      const wt = worktree('no-git-file', true);
-      stopHalfway('no-git-file', wt);
-      rmSync(join(wt, '.git'));
-      expect(clean(['no-git-file', '--yes'])).toEqual({
-        exitCode: 0,
-        stdout: [
-          `[worktree-clean] warning: ${wt} ${LEFTOVER}`,
-          `[worktree-clean] run: delete the leftover folder ${wt}`,
-          '[worktree-clean] run: git worktree prune',
-          '[worktree-clean] done',
-          '',
-        ].join('\n'),
-        stderr: '',
-      });
-      expect(existsSync(wt)).toBe(false);
-      expect(existsSync(marker('no-git-file'))).toBe(false);
-    },
-    TIMEOUT_MS,
-  );
-
-  test(
-    'deletes a leftover folder whose registration is gone, with a warning',
-    () => {
-      const wt = worktree('leftover', true);
-      // What Windows leaves when git dropped the registration but a locked
-      // file kept the folder.
-      stopHalfway('leftover', wt);
-      const warning = `[worktree-clean] warning: ${wt} ${LEFTOVER}`;
-      expect(clean(['leftover'])).toEqual({
+      const wt = worktree('locked', true);
+      const dest = trashed('locked');
+      const pidFile = join(root, 'lock-pid');
+      try {
+        expect(
+          clean(
+            ['locked', '--yes'],
+            withStubGit({
+              FAKE_GIT_REMOVE_STOPS: 'locked',
+              FAKE_LOCK_PID: pidFile,
+            }),
+          ),
+        ).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+            `[worktree-clean] run: git worktree remove ${dest}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/locked (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: [
+            `[worktree-clean] failed: git worktree remove: error: failed to delete '${dest}': Permission denied`,
+            `[worktree-clean] ${LOCKED_HINT}`,
+            '',
+          ].join('\n'),
+        });
+        expect(existsSync(wt)).toBe(false);
+        expect(existsSync(dest)).toBe(true);
+        expect(worktreeList()).not.toContain(wt);
+        expect(worktreeList()).not.toContain(dest);
+        expect(branches()).not.toContain('feat/locked');
+      } finally {
+        unlock(dest, pidFile);
+      }
+      const warning = `[worktree-clean] warning: ${dest} ${LEFTOVER}`;
+      expect(clean(['locked'])).toEqual({
         exitCode: 0,
         stdout: [
           warning,
-          `[worktree-clean] would run: delete the leftover folder ${wt}`,
+          `[worktree-clean] would run: delete the leftover folder ${dest}`,
           '[worktree-clean] would run: git worktree prune',
           '[worktree-clean] plan only: add --yes to run it',
           '',
         ].join('\n'),
         stderr: '',
       });
-      expect(existsSync(wt)).toBe(true);
-      expect(existsSync(marker('leftover'))).toBe(true);
-      expect(clean(['leftover', '--yes'])).toEqual({
+      expect(existsSync(dest)).toBe(true);
+      expect(clean(['locked', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
           warning,
-          `[worktree-clean] run: delete the leftover folder ${wt}`,
+          `[worktree-clean] run: delete the leftover folder ${dest}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
         ].join('\n'),
         stderr: '',
       });
-      expect(existsSync(wt)).toBe(false);
-      expect(existsSync(marker('leftover'))).toBe(false);
+      expect(trashEntries()).toEqual([]);
     },
     TIMEOUT_MS,
   );
 
   test(
-    'deletes a leftover folder whose .git file holds a relative gitdir',
+    'deletes a leftover in the trash when the target is gone',
     () => {
-      const wt = worktree('relative', true);
-      stopHalfway('relative', wt);
-      // What `git worktree add` writes with worktree.useRelativePaths.
-      writeFileSync(
-        join(wt, '.git'),
-        'gitdir: ../../repo/.git/worktrees/relative\n',
-      );
-      expect(clean(['relative', '--yes'])).toEqual({
+      const leftover = inTrash('orphan');
+      mkdirSync(join(leftover, 'sub'), { recursive: true });
+      writeFileSync(join(leftover, 'sub', 'file.txt'), 'file.txt');
+      expect(clean(['gone', '--yes'])).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] warning: ${wt} ${LEFTOVER}`,
-          `[worktree-clean] run: delete the leftover folder ${wt}`,
+          `[worktree-clean] warning: ${leftover} ${LEFTOVER}`,
+          `[worktree-clean] run: delete the leftover folder ${leftover}`,
           '[worktree-clean] run: git worktree prune',
           '[worktree-clean] done',
           '',
         ].join('\n'),
         stderr: '',
       });
+      expect(trashEntries()).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'refuses a gone target that is not a worktree when the trash is empty',
+    () => {
+      expect(clean(['never-existed', '--yes'])).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: `[worktree-clean] refused: ${main}-worktrees/never-existed is not a worktree of this repository\n`,
+      });
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a locked leftover warns and the named worktree is still removed',
+    () => {
+      const wt = worktree('past-lock', true);
+      const leftover = inTrash('stuck');
+      const pidFile = join(root, 'stuck-pid');
+      mkdirSync(leftover, { recursive: true });
+      try {
+        lockFolder(leftover, pidFile);
+        expect(clean(['past-lock', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            `[worktree-clean] warning: ${leftover} ${LEFTOVER}`,
+            `[worktree-clean] run: delete the leftover folder ${leftover}`,
+            `[worktree-clean] run: git worktree move ${wt} ${trashed('past-lock')}`,
+            `[worktree-clean] run: git worktree remove ${trashed('past-lock')}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/past-lock (merged into origin/main)',
+            `[worktree-clean] warning: could not delete the leftover ${leftover}: ${LOCKED_HINT}`,
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expect(existsSync(wt)).toBe(false);
+        expect(worktreeList()).not.toContain(wt);
+        expect(branches()).not.toContain('feat/past-lock');
+        expect(trashEntries()).toEqual(['stuck']);
+      } finally {
+        unlock(leftover, pidFile);
+        removeEventually(leftover);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'fails and keeps a named leftover in the trash that stays locked',
+    () => {
+      const leftover = inTrash('named-lock');
+      const pidFile = join(root, 'named-lock-pid');
+      mkdirSync(leftover, { recursive: true });
+      try {
+        lockFolder(leftover, pidFile);
+        expect(clean([leftover, '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] warning: ${leftover} ${LEFTOVER}`,
+            `[worktree-clean] run: delete the leftover folder ${leftover}`,
+            '[worktree-clean] run: git worktree prune',
+            `[worktree-clean] warning: could not delete the leftover ${leftover}: ${LOCKED_HINT}`,
+            '',
+          ].join('\n'),
+          stderr: `[worktree-clean] failed: could not delete ${leftover}\n`,
+        });
+        expect(existsSync(leftover)).toBe(true);
+        expect(trashEntries()).toEqual(['named-lock']);
+      } finally {
+        unlock(leftover, pidFile);
+        removeEventually(leftover);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'never adopts a nested worktree in the trash that shares the basename of the gone target',
+    () => {
+      const nested = (parent: string) => {
+        const wt = `${main}-worktrees/${parent}/same`;
+        sh(
+          ['git', 'worktree', 'add', '-q', '-b', `feat/${parent}`, wt, 'main'],
+          main,
+        );
+        commit(wt, `${parent}.md`);
+        return wt;
+      };
+      const a = nested('nest-a');
+      const b = nested('nest-b');
+      const aTrashed = trashed('nest-a/same');
+      mkdirSync(trash(), { recursive: true });
+      sh(['git', 'worktree', 'move', a, aTrashed], main);
+      sh(['git', 'worktree', 'remove', b], main);
+      try {
+        expect(clean([b, '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: ${b} is not a worktree of this repository\n`,
+        });
+        expectUntouched(aTrashed, 'feat/nest-a', ['nest-a.md']);
+      } finally {
+        if (worktreeList().includes(aTrashed))
+          sh(['git', 'worktree', 'remove', '--force', aTrashed], main);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'refuses to move a worktree onto a destination that still exists',
+    () => {
+      const wt = worktree('taken', true);
+      const dest = trashed('taken');
+      const pidFile = join(root, 'taken-pid');
+      mkdirSync(dest, { recursive: true });
+      try {
+        lockFolder(dest, pidFile);
+        expect(clean(['taken', '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] warning: ${dest} ${LEFTOVER}`,
+            `[worktree-clean] run: delete the leftover folder ${dest}`,
+            `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+            `[worktree-clean] run: git worktree remove ${dest}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/taken (merged into origin/main)',
+            `[worktree-clean] warning: could not delete the leftover ${dest}: ${LOCKED_HINT}`,
+            '',
+          ].join('\n'),
+          stderr: `[worktree-clean] failed: could not move ${wt} to ${dest}, so the worktree was not touched: ${dest} already exists\n`,
+        });
+        expectUntouched(wt, 'feat/taken', ['taken.md']);
+        expect(worktreeList()).not.toContain(dest);
+      } finally {
+        unlock(dest, pidFile);
+        removeEventually(dest);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'keeps a leftover that git registers through a junctioned trash',
+    () => {
+      expect(trashEntries()).toEqual([]);
+      rmSync(trash(), { recursive: true, force: true });
+      const realTrash = join(root, 'real-trash');
+      mkdirSync(realTrash);
+      symlinkSync(realTrash, trash(), 'junction');
+      const wt = worktree('junctioned', true);
+      const moved = inTrash('gg');
+      try {
+        sh(['git', 'worktree', 'move', wt, moved], main);
+        writeFileSync(join(moved, 'dirty.txt'), 'dirty.txt');
+        expect(clean(['gone-junction', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            `[worktree-clean] warning: ${moved} ${LEFTOVER}`,
+            `[worktree-clean] run: delete the leftover folder ${moved}`,
+            '[worktree-clean] run: git worktree prune',
+            `[worktree-clean] warning: ${moved} is now a registered worktree or contains one, so it was kept`,
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expect(readFileSync(join(moved, 'dirty.txt'), 'utf8')).toBe(
+          'dirty.txt',
+        );
+        expect(branches()).toContain('feat/junctioned');
+      } finally {
+        sh(['git', 'worktree', 'remove', '--force', moved], main);
+        rmSync(trash(), { recursive: true, force: true });
+        rmSync(realTrash, { recursive: true, force: true });
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'keeps the leftovers when git cannot list the worktrees just before deleting them',
+    () => {
+      const wt = worktree('relist', true);
+      const leftover = inTrash('relist-old');
+      const marker = join(root, 'relist-marker');
+      mkdirSync(leftover, { recursive: true });
+      try {
+        expect(
+          clean(
+            ['relist', '--yes'],
+            withStubGit({
+              FAKE_GH_WRITES: marker,
+              FAKE_GIT_LIST_FAILS_AFTER: marker,
+            }),
+          ),
+        ).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] warning: ${leftover} ${LEFTOVER}`,
+            `[worktree-clean] run: delete the leftover folder ${leftover}`,
+            `[worktree-clean] run: git worktree move ${wt} ${trashed('relist')}`,
+            `[worktree-clean] run: git worktree remove ${trashed('relist')}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/relist (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: `[worktree-clean] failed: could not list the worktrees before deleting the leftover ${leftover}, so it was kept: fatal: unable to read the worktree list\n`,
+        });
+        expect(existsSync(leftover)).toBe(true);
+        expectUntouched(wt, 'feat/relist', ['relist.md']);
+      } finally {
+        rmSync(leftover, { recursive: true, force: true });
+        rmSync(marker, { force: true });
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'keeps the leftovers when git cannot list the worktrees at the start',
+    () => {
+      const leftover = inTrash('kept-on-list');
+      mkdirSync(leftover, { recursive: true });
+      const marker = join(leftover, 'file.txt');
+      writeFileSync(marker, 'file.txt');
+      try {
+        expect(
+          clean(
+            ['gone-list', '--yes'],
+            withStubGit({ FAKE_GIT_LIST_FAILS_AFTER: marker }),
+          ),
+        ).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: '[worktree-clean] refused: run it inside this repository\n',
+        });
+        expect(readFileSync(marker, 'utf8')).toBe('file.txt');
+      } finally {
+        rmSync(leftover, { recursive: true, force: true });
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'deletes a link in the trash without following it',
+    () => {
+      const target = join(root, 'link-target');
+      mkdirSync(target);
+      writeFileSync(join(target, 'keep.txt'), 'keep.txt');
+      mkdirSync(trash(), { recursive: true });
+      const link = inTrash('link');
+      symlinkSync(target, link, 'junction');
+      expect(clean(['gone-link', '--yes'])).toEqual({
+        exitCode: 0,
+        stdout: [
+          `[worktree-clean] warning: ${link} ${LEFTOVER}`,
+          `[worktree-clean] run: delete the leftover folder ${link}`,
+          '[worktree-clean] run: git worktree prune',
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(trashEntries()).toEqual([]);
+      expect(readFileSync(join(target, 'keep.txt'), 'utf8')).toBe('keep.txt');
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'continues a removal that stopped after the move when the worktree is named',
+    () => {
+      const wt = worktree('resume', true);
+      const dest = trashed('resume');
+      sh(['git', 'worktree', 'move', wt, dest], main);
+      expect(clean(['resume', '--yes'])).toEqual({
+        exitCode: 0,
+        stdout: [
+          `[worktree-clean] warning: ${wt} is gone: continuing a removal that stopped after moving it to ${dest}`,
+          `[worktree-clean] run: git worktree remove ${dest}`,
+          '[worktree-clean] run: git worktree prune',
+          '[worktree-clean] run: git branch -D feat/resume (merged into origin/main)',
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(worktreeList()).not.toContain(dest);
+      expect(branches()).not.toContain('feat/resume');
+      expect(trashEntries()).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'keeps the worktree in the trash when the move back fails',
+    () => {
+      const wt = worktree('back-fails', true);
+      const dest = trashed('back-fails');
+      try {
+        expect(
+          clean(
+            ['back-fails', '--yes'],
+            withStubGit({
+              FAKE_GH_WRITES: join(wt, 'late-edit.md'),
+              FAKE_GIT_MOVE_BACK_FAILS: '1',
+            }),
+          ),
+        ).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+            `[worktree-clean] run: git worktree remove ${dest}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/back-fails (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: [
+            `[worktree-clean] failed: git worktree remove: fatal: '${dest}' contains modified or untracked files, use --force to delete it`,
+            `[worktree-clean] failed: could not move it back from ${dest}: fatal: failed to move '${dest}' to '${wt}': Permission denied`,
+            `[worktree-clean] the worktree is now at ${dest}`,
+            '',
+          ].join('\n'),
+        });
+        expectUntouched(dest, 'feat/back-fails', ['back-fails.md']);
+        expect(readFileSync(join(dest, 'late-edit.md'), 'utf8')).toBe(
+          'late edit',
+        );
+      } finally {
+        sh(['git', 'worktree', 'remove', '--force', dest], main);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'deletes nothing when git cannot list the worktrees after a failed move back',
+    () => {
+      const wt = worktree('back-list', true);
+      const dest = trashed('back-list');
+      try {
+        expect(
+          clean(
+            ['back-list', '--yes'],
+            withStubGit({
+              FAKE_GH_WRITES: join(wt, 'late-edit.md'),
+              FAKE_GIT_MOVE_BACK_FAILS: '1',
+              FAKE_GIT_LIST_FAILS_AFTER: join(dest, 'late-edit.md'),
+            }),
+          ),
+        ).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree move ${wt} ${dest}`,
+            `[worktree-clean] run: git worktree remove ${dest}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/back-list (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: [
+            `[worktree-clean] failed: git worktree remove: fatal: '${dest}' contains modified or untracked files, use --force to delete it`,
+            '[worktree-clean] failed: git worktree list: fatal: unable to read the worktree list',
+            `[worktree-clean] the worktree is now at ${dest}`,
+            '',
+          ].join('\n'),
+        });
+        expectUntouched(dest, 'feat/back-list', ['back-list.md']);
+        expect(readFileSync(join(dest, 'late-edit.md'), 'utf8')).toBe(
+          'late edit',
+        );
+      } finally {
+        sh(['git', 'worktree', 'remove', '--force', dest], main);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'keeps a registered worktree in the trash, named by path, when a change comes late',
+    () => {
+      const wt = worktree('in-trash', true);
+      const dest = trashed('in-trash');
+      sh(['git', 'worktree', 'move', wt, dest], main);
+      try {
+        expect(
+          clean([dest, '--yes'], {
+            FAKE_GH_WRITES: join(dest, 'late-edit.md'),
+          }),
+        ).toEqual({
+          exitCode: 1,
+          stdout: [
+            `[worktree-clean] run: git worktree remove ${dest}`,
+            '[worktree-clean] run: git worktree prune',
+            '[worktree-clean] run: git branch -D feat/in-trash (merged into origin/main)',
+            '',
+          ].join('\n'),
+          stderr: `[worktree-clean] failed: git worktree remove: fatal: '${dest}' contains modified or untracked files, use --force to delete it\n`,
+        });
+        expectUntouched(dest, 'feat/in-trash', ['in-trash.md']);
+        expect(readFileSync(join(dest, 'late-edit.md'), 'utf8')).toBe(
+          'late edit',
+        );
+      } finally {
+        sh(['git', 'worktree', 'remove', '--force', dest], main);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test.skipIf(process.platform !== 'win32')(
+    'a name in another case removes the worktree on Windows',
+    () => {
+      const wt = worktree('casey', true);
+      expect(clean(['CASEY', '--yes']).exitCode).toBe(0);
       expect(existsSync(wt)).toBe(false);
+      expect(worktreeList()).not.toContain(wt);
+      expect(branches()).not.toContain('feat/casey');
+      expect(trashEntries()).toEqual([]);
     },
     TIMEOUT_MS,
   );
@@ -730,7 +1391,912 @@ describe('worktree:clean', () => {
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe('');
     expect(result.stdout).toStartWith(
-      'usage: bun run worktree:clean <name> [--yes]\n',
+      'usage: bun run worktree:clean <name> [--yes] [--discard-ignored]\n',
+    );
+    expect(result.stdout).toContain('--discard-ignored');
+  });
+
+  describe('ignored files', () => {
+    test(
+      'refuses an .env.local edited only in the worktree, in the plan too, and keeps it',
+      () => {
+        const wt = worktree('env-edited', true);
+        writeFileSync(mainEnv(), 'DUMMY=main\n');
+        writeFileSync(join(wt, '.env.local'), 'DUMMY=edited\n');
+        try {
+          const refusal = {
+            exitCode: 1,
+            stdout: '',
+            stderr: `[worktree-clean] refused: ${RISK(wt, '.env.local')}\n`,
+          };
+          expect(clean(['env-edited'])).toEqual(refusal);
+          expect(clean(['env-edited', '--yes'])).toEqual(refusal);
+          expect(readFileSync(join(wt, '.env.local'), 'utf8')).toBe(
+            'DUMMY=edited\n',
+          );
+          expectUntouched(wt, 'feat/env-edited', ['env-edited.md']);
+          expect(trashEntries()).toEqual([]);
+        } finally {
+          rmSync(mainEnv(), { force: true });
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'removes a worktree whose .env.local is identical to the main checkout',
+      () => {
+        const wt = worktree('env-same', true);
+        writeFileSync(mainEnv(), 'DUMMY=same\n');
+        writeFileSync(join(wt, '.env.local'), 'DUMMY=same\n');
+        try {
+          expect(clean(['env-same', '--yes'])).toEqual({
+            exitCode: 0,
+            stdout: [
+              ...removed(wt, 'env-same'),
+              '[worktree-clean] done',
+              '',
+            ].join('\n'),
+            stderr: '',
+          });
+          expectRemoved(wt, 'env-same');
+          expect(readFileSync(mainEnv(), 'utf8')).toBe('DUMMY=same\n');
+        } finally {
+          rmSync(mainEnv(), { force: true });
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'removes a worktree whose ignored files are all regenerable',
+      () => {
+        const wt = worktree('regenerable', true);
+        for (const file of [
+          'node_modules/x/index.js',
+          '.turbo/cache.txt',
+          'dist/out.js',
+          'foo.log',
+          '.codegraph/codegraph.db',
+        ]) {
+          mkdirSync(join(wt, file, '..'), { recursive: true });
+          writeFileSync(join(wt, file), file);
+        }
+        expect(clean(['regenerable', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            ...removed(wt, 'regenerable'),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'regenerable');
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'refuses the files of an unknown ignored folder one by one',
+      () => {
+        const wt = worktree('unknown-dir', true);
+        mkdirSync(join(wt, 'unknown-cache', 'deep'), { recursive: true });
+        writeFileSync(join(wt, 'unknown-cache', 'deep', 'a.txt'), 'a.txt');
+        writeFileSync(join(wt, 'unknown-cache', 'b.txt'), 'b.txt');
+        expect(clean(['unknown-dir', '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: ${RISK(wt, 'unknown-cache/b.txt, unknown-cache/deep/a.txt')}\n`,
+        });
+        expect(
+          readFileSync(join(wt, 'unknown-cache', 'deep', 'a.txt'), 'utf8'),
+        ).toBe('a.txt');
+        expectUntouched(wt, 'feat/unknown-dir', ['unknown-dir.md']);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      '--discard-ignored warns and deletes the ignored files at risk',
+      () => {
+        const wt = worktree('discard', true);
+        writeFileSync(join(wt, '.env.local'), 'DUMMY=only-here\n');
+        const warning = `[worktree-clean] warning: deletes ignored files that exist only in ${wt}: .env.local`;
+        expect(clean(['discard', '--discard-ignored'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            warning,
+            ...removed(wt, 'discard', false),
+            '[worktree-clean] plan only: add --yes to run it',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expect(readFileSync(join(wt, '.env.local'), 'utf8')).toBe(
+          'DUMMY=only-here\n',
+        );
+        expect(clean(['discard', '--yes', '--discard-ignored'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            warning,
+            ...removed(wt, 'discard'),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'discard');
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'refuses when git cannot list the ignored files, and warns with --discard-ignored',
+      () => {
+        const wt = worktree('lsfiles', true);
+        const outside = outsideFolder('lsfiles-outside');
+        linkFolder(outside, join(wt, '.env-link'));
+        const failing = withStubGit({ FAKE_GIT_LSFILES_FAILS: '1' });
+        expect(clean(['lsfiles', '--yes'], failing)).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: could not list the ignored files of ${wt}: fatal: unable to list the ignored files: add --discard-ignored to delete them unchecked\n`,
+        });
+        expectUntouched(wt, 'feat/lsfiles', ['lsfiles.md']);
+        expect(
+          clean(['lsfiles', '--yes', '--discard-ignored'], failing),
+        ).toEqual({
+          exitCode: 0,
+          stdout: [
+            `[worktree-clean] warning: could not list the ignored files of ${wt}: fatal: unable to list the ignored files: they are deleted unchecked`,
+            ...removedWithUnlinks(wt, 'lsfiles', ['.env-link']),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'lsfiles');
+        keeps(outside);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'unlinks an ignored link before the removal and keeps its target',
+      () => {
+        const wt = worktree('ignored-link', true);
+        const outside = join(root, 'link-outside');
+        mkdirSync(outside, { recursive: true });
+        writeFileSync(join(outside, 'keep.txt'), 'keep.txt');
+        // A junction on Windows, a folder symlink elsewhere: git deletes the
+        // files of the target of either one.
+        symlinkSync(outside, join(wt, '.env-link'), 'junction');
+        const unlink = `unlink ${trashed('ignored-link')}/.env-link (its target outside the worktree is kept)`;
+        const [move, ...rest] = removed(wt, 'ignored-link', false);
+        expect(clean(['ignored-link'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            move,
+            `[worktree-clean] would run: ${unlink}`,
+            ...rest,
+            '[worktree-clean] plan only: add --yes to run it',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        const [moveRun, ...restRun] = removed(wt, 'ignored-link');
+        expect(clean(['ignored-link', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            moveRun,
+            `[worktree-clean] run: ${unlink}`,
+            ...restRun,
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'ignored-link');
+        expect(readFileSync(join(outside, 'keep.txt'), 'utf8')).toBe(
+          'keep.txt',
+        );
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'refuses the files of a lookalike of a regenerable folder',
+      () => {
+        const wt = worktree('lookalike', true);
+        mkdirSync(join(wt, 'node_modules_backup'), { recursive: true });
+        writeFileSync(join(wt, 'node_modules_backup', 'a.txt'), 'a.txt');
+        expect(clean(['lookalike', '--yes'])).toEqual({
+          exitCode: 1,
+          stdout: '',
+          stderr: `[worktree-clean] refused: ${RISK(wt, 'node_modules_backup/a.txt')}\n`,
+        });
+        expectUntouched(wt, 'feat/lookalike', ['lookalike.md']);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'unlinks a link with a regenerable name and keeps its target',
+      () => {
+        const wt = worktree('regen-link', true);
+        const outside = outsideFolder('regen-link-outside');
+        linkFolder(outside, join(wt, 'debug.log'));
+        expect(clean(['regen-link', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            ...removedWithUnlinks(wt, 'regen-link', ['debug.log']),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'regen-link');
+        keeps(outside);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'checks the ignored files of a worktree left registered in the trash',
+      () => {
+        const wt = worktree('trash-env', true);
+        const dest = trashDestination(main, wt);
+        sh(['git', 'worktree', 'move', wt, dest], main);
+        writeFileSync(join(dest, '.env.local'), 'DUMMY=only-in-trash\n');
+        try {
+          expect(clean(['trash-env', '--yes'])).toEqual({
+            exitCode: 1,
+            stdout: '',
+            stderr: `[worktree-clean] refused: ${RISK(dest, '.env.local')}\n`,
+          });
+          expect(readFileSync(join(dest, '.env.local'), 'utf8')).toBe(
+            'DUMMY=only-in-trash\n',
+          );
+          expect(worktreeList()).toContain(dest);
+        } finally {
+          sh(['git', 'worktree', 'remove', '--force', dest], main);
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'removes a worktree whose untracked folder holds only node_modules',
+      () => {
+        const wt = worktree('only-modules', true);
+        mkdirSync(join(wt, 'packages', 'x', 'node_modules', 'y'), {
+          recursive: true,
+        });
+        writeFileSync(
+          join(wt, 'packages', 'x', 'node_modules', 'y', 'index.js'),
+          'index.js',
+        );
+        expect(clean(['only-modules', '--yes'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            ...removed(wt, 'only-modules'),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'only-modules');
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'unlinks a link inside an ignored folder accepted with --discard-ignored and keeps its target',
+      () => {
+        const wt = worktree('nested-link', true);
+        const outside = outsideFolder('nested-link-outside');
+        mkdirSync(join(wt, 'unknown-cache'), { recursive: true });
+        writeFileSync(join(wt, 'unknown-cache', 'a.txt'), 'a.txt');
+        linkFolder(outside, join(wt, 'unknown-cache', 'j'));
+        expect(clean(['nested-link', '--yes', '--discard-ignored'])).toEqual({
+          exitCode: 0,
+          stdout: [
+            `[worktree-clean] warning: deletes ignored files that exist only in ${wt}: unknown-cache/a.txt`,
+            ...removedWithUnlinks(wt, 'nested-link', ['unknown-cache/j']),
+            '[worktree-clean] done',
+            '',
+          ].join('\n'),
+          stderr: '',
+        });
+        expectRemoved(wt, 'nested-link');
+        keeps(outside);
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'moves the worktree back when a link cannot be unlinked',
+      () => {
+        const wt = worktree('unlink-fails', true);
+        const dest = trashed('unlink-fails');
+        const outside = outsideFolder('unlink-fails-outside');
+        linkFolder(outside, join(wt, '.env-link'));
+        try {
+          const result = clean(
+            ['unlink-fails', '--yes'],
+            withStubGit({ FAKE_GIT_REPLACE_LINK: '.env-link' }),
+          );
+          expect(result.exitCode).toBe(1);
+          expect(result.stderr).toStartWith(
+            `[worktree-clean] failed: could not unlink ${dest}/.env-link, so git worktree remove did not run: `,
+          );
+          expect(
+            readFileSync(join(wt, '.env-link', 'precious.txt'), 'utf8'),
+          ).toBe('precious.txt');
+          expectUntouched(wt, 'feat/unlink-fails', ['unlink-fails.md']);
+          expect(existsSync(dest)).toBe(false);
+          keeps(outside);
+        } finally {
+          sh(['git', 'worktree', 'remove', '--force', wt], main);
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    test(
+      'restores the unlinked links when a late edit moves the worktree back',
+      () => {
+        const wt = worktree('relink', true);
+        const dest = trashed('relink');
+        const outside = outsideFolder('relink-outside');
+        const link = join(wt, '.env-link');
+        linkFolder(outside, link);
+        const target = readlinkSync(link);
+        try {
+          expect(
+            clean(['relink', '--yes'], {
+              FAKE_GH_WRITES: join(wt, 'late-edit.md'),
+            }),
+          ).toEqual({
+            exitCode: 1,
+            stdout: [
+              ...removedWithUnlinks(wt, 'relink', ['.env-link']),
+              '',
+            ].join('\n'),
+            stderr: [
+              `[worktree-clean] failed: git worktree remove: fatal: '${dest}' contains modified or untracked files, use --force to delete it`,
+              `[worktree-clean] unlinked before the removal: .env-link (to ${target})`,
+              `[worktree-clean] restored them in ${wt}`,
+              '',
+            ].join('\n'),
+          });
+          expectUntouched(wt, 'feat/relink', ['relink.md']);
+          expect(readlinkSync(link)).toBe(target);
+          keeps(link);
+          keeps(outside);
+        } finally {
+          // Missing when the command did not restore it.
+          try {
+            unlinkSync(link);
+          } catch {}
+          sh(['git', 'worktree', 'remove', '--force', wt], main);
+        }
+      },
+      TIMEOUT_MS,
     );
   });
+});
+
+/** What the command would have closed, from FAKE_KILL_LOG. */
+const killed = (log: string) =>
+  existsSync(log) ? readFileSync(log, 'utf8') : null;
+
+const moveFailed = (wt: string, name: string) => [
+  `[worktree-clean] failed: could not move ${wt} to ${trashed(name)}, so the worktree was not touched: fatal: failed to move '${wt}' to '${trashed(name)}': Permission denied`,
+];
+
+describe('worktree:clean closes what holds the folder', () => {
+  // Gentle Shell (50) hosts a closed session, whose agent (100) and CodeGraph
+  // server (101) still hold the folder, and the session that runs this
+  // command (800, 900). In the shape PowerShell prints.
+  const PROCESSES = [
+    {
+      ProcessId: 1,
+      ParentProcessId: 0,
+      Name: 'explorer.exe',
+      CommandLine: 'explorer.exe',
+    },
+    {
+      ProcessId: 50,
+      ParentProcessId: 1,
+      Name: 'gentle-shell.exe',
+      CommandLine: 'gentle-shell.exe',
+    },
+    {
+      ProcessId: 100,
+      ParentProcessId: 50,
+      Name: 'agent.exe',
+      CommandLine: 'agent --session closed',
+    },
+    {
+      ProcessId: 101,
+      ParentProcessId: 100,
+      Name: 'codegraph.exe',
+      CommandLine: 'codegraph serve --mcp --path .',
+    },
+    {
+      ProcessId: 800,
+      ParentProcessId: 50,
+      Name: 'agent.exe',
+      CommandLine: 'agent --session open',
+    },
+    {
+      ProcessId: 900,
+      ParentProcessId: 800,
+      Name: 'bun.exe',
+      CommandLine: 'bun worktree-clean.ts',
+    },
+  ];
+  const SELF = [900, 800, 50, 1];
+  const CLOSE_AGENT = 'close 100 agent.exe: agent --session closed';
+  const CLOSE_CODEGRAPH =
+    'close 101 codegraph.exe: codegraph serve --mcp --path .';
+  const OWN =
+    'cannot close 900 bun.exe: it runs this command or is one of its ancestors';
+
+  /** FAKE_LOCKS and FAKE_KILL_LOG for these lockers, in fresh files. */
+  function fakeLocks(
+    name: string,
+    lockers: number[],
+    killFails: number[] = [],
+    more: Record<string, unknown> = {},
+  ) {
+    const locks = join(root, `${name}-locks.json`);
+    writeFileSync(
+      locks,
+      JSON.stringify({
+        lockers,
+        processes: PROCESSES,
+        selfAncestry: SELF,
+        killFails,
+        ...more,
+      }),
+    );
+    const log = join(root, `${name}-kills.log`);
+    return { env: { FAKE_LOCKS: locks, FAKE_KILL_LOG: log }, log };
+  }
+
+  test(
+    'the plan lists the trees it would close if the move fails, and closes nothing',
+    () => {
+      const wt = worktree('lock-plan', true);
+      const { env: locks, log } = fakeLocks('lock-plan', [101, 100]);
+      expect(clean(['lock-plan'], locks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-plan', false),
+          `[worktree-clean] would run: ${CLOSE_AGENT}`,
+          `[worktree-clean] would run: ${CLOSE_CODEGRAPH}`,
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-plan', ['lock-plan.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    '--yes closes the highest locking ancestor when the move fails, then removes the worktree',
+    () => {
+      const wt = worktree('lock-kill', true);
+      const { env: locks, log } = fakeLocks('lock-kill', [101, 100]);
+      const marker = join(root, 'lock-kill-moved');
+      expect(
+        clean(
+          ['lock-kill', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-kill'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(killed(log)).toBe('100\n');
+      expectRemoved(wt, 'lock-kill');
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'without File Locksmith the failed move is reported as before',
+    () => {
+      const wt = worktree('lock-notools', true);
+      const marker = join(root, 'lock-notools-moved');
+      expect(
+        clean(
+          ['lock-notools', '--yes'],
+          withStubGit({ FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [...removed(wt, 'lock-notools'), ''].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-notools'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(clean(['lock-notools'])).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-notools', false),
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expectUntouched(wt, 'feat/lock-notools', ['lock-notools.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a folder still locked after closing fails as before',
+    () => {
+      const wt = worktree('lock-still', true);
+      const { env: locks, log } = fakeLocks('lock-still', [101, 100]);
+      expect(
+        clean(
+          ['lock-still', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS: '1' }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...removed(wt, 'lock-still'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          '',
+        ].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-still'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBe('100\n');
+      expectUntouched(wt, 'feat/lock-still', ['lock-still.md']);
+      expect(trashEntries()).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'never closes the process that runs the command or its ancestors',
+    () => {
+      const wt = worktree('lock-own', true);
+      const { env: locks, log } = fakeLocks('lock-own', [900]);
+      expect(clean(['lock-own'], locks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-own', false),
+          `[worktree-clean] warning: ${OWN}`,
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      const marker = join(root, 'lock-own-moved');
+      expect(
+        clean(
+          ['lock-own', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [...removed(wt, 'lock-own'), ''].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-own'),
+          `[worktree-clean] failed: ${OWN}`,
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-own', ['lock-own.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a tree that taskkill cannot close is not retried',
+    () => {
+      const wt = worktree('lock-killfail', true);
+      const { env: locks, log } = fakeLocks('lock-killfail', [100], [100]);
+      const marker = join(root, 'lock-killfail-moved');
+      expect(
+        clean(
+          ['lock-killfail', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...removed(wt, 'lock-killfail'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          // Not a locker, but taskkill /T closes it with the agent.
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          '[worktree-clean] warning: could not close 100 agent.exe: ERROR: fake taskkill failure',
+          '',
+        ].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-killfail'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBe('100\n');
+      expectUntouched(wt, 'feat/lock-killfail', ['lock-killfail.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'prints every descendant that taskkill /T closes, locking or not, in the plan and with --yes',
+    () => {
+      const wt = worktree('lock-desc', true);
+      const child = {
+        ProcessId: 102,
+        ParentProcessId: 100,
+        Name: 'node.exe',
+        CommandLine: 'node mcp-server.js',
+      };
+      const { env: locks, log } = fakeLocks('lock-desc', [101, 100], [], {
+        processes: [...PROCESSES, child],
+      });
+      const closeChild = 'close 102 node.exe: node mcp-server.js';
+      expect(clean(['lock-desc'], locks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-desc', false),
+          `[worktree-clean] would run: ${CLOSE_AGENT}`,
+          `[worktree-clean] would run: ${CLOSE_CODEGRAPH}`,
+          `[worktree-clean] would run: ${closeChild}`,
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(killed(log)).toBeNull();
+      const marker = join(root, 'lock-desc-moved');
+      expect(
+        clean(
+          ['lock-desc', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-desc'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          `[worktree-clean] run: ${closeChild}`,
+          '[worktree-clean] done',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expect(killed(log)).toBe('100\n');
+      expectRemoved(wt, 'lock-desc');
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a refused locker closes nothing, even the trees it could close',
+    () => {
+      const wt = worktree('lock-mixed', true);
+      const { env: locks, log } = fakeLocks('lock-mixed', [900, 100]);
+      // The plan lists nothing to close either, as --yes closes nothing.
+      expect(clean(['lock-mixed'], locks)).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-mixed', false),
+          `[worktree-clean] warning: ${OWN}`,
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      const marker = join(root, 'lock-mixed-moved');
+      expect(
+        clean(
+          ['lock-mixed', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [...removed(wt, 'lock-mixed'), ''].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-mixed'),
+          `[worktree-clean] failed: ${OWN}`,
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-mixed', ['lock-mixed.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a move error that is not a lock closes nothing',
+    () => {
+      const wt = worktree('lock-other', true);
+      const { env: locks, log } = fakeLocks('lock-other', [101, 100]);
+      const error = `fatal: '${trashed('lock-other')}' already exists`;
+      expect(
+        clean(
+          ['lock-other', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_ERROR: error }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [...removed(wt, 'lock-other'), ''].join('\n'),
+        stderr: [
+          `[worktree-clean] failed: could not move ${wt} to ${trashed('lock-other')}, so the worktree was not touched: ${error}`,
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-other', ['lock-other.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a root that changed since the plan is not closed',
+    () => {
+      const wt = worktree('lock-changed', true);
+      const { env: locks, log } = fakeLocks('lock-changed', [101, 100], [], {
+        laterProcesses: PROCESSES.map((p) =>
+          p.ProcessId === 100
+            ? { ...p, CommandLine: 'agent --session new' }
+            : p,
+        ),
+      });
+      const marker = join(root, 'lock-changed-moved');
+      expect(
+        clean(
+          ['lock-changed', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...removed(wt, 'lock-changed'),
+          '[worktree-clean] warning: 100 agent.exe is gone or changed since the plan, so it was not closed',
+          '',
+        ].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-changed'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBeNull();
+      expectUntouched(wt, 'feat/lock-changed', ['lock-changed.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'a process that survives taskkill is reported, and the move is not retried',
+    () => {
+      const wt = worktree('lock-survives', true);
+      const { env: locks, log } = fakeLocks('lock-survives', [101, 100], [], {
+        survivors: [101],
+      });
+      const marker = join(root, 'lock-survives-moved');
+      expect(
+        clean(
+          ['lock-survives', '--yes'],
+          withStubGit({ ...locks, FAKE_GIT_MOVE_FAILS_ONCE: marker }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: [
+          ...removed(wt, 'lock-survives'),
+          `[worktree-clean] run: ${CLOSE_AGENT}`,
+          `[worktree-clean] run: ${CLOSE_CODEGRAPH}`,
+          '[worktree-clean] warning: 101 codegraph.exe is still running after taskkill',
+          '',
+        ].join('\n'),
+        stderr: [
+          ...moveFailed(wt, 'lock-survives'),
+          `[worktree-clean] ${MOVE_HINT}`,
+          '',
+        ].join('\n'),
+      });
+      expect(killed(log)).toBe('100\n');
+      expectUntouched(wt, 'feat/lock-survives', ['lock-survives.md']);
+    },
+    TIMEOUT_MS,
+  );
+
+  test(
+    'on Windows without File Locksmith the plan says it cannot list the processes',
+    () => {
+      const wt = worktree('lock-missing', true);
+      expect(clean(['lock-missing'], { FAKE_LOCKS: 'missing' })).toEqual({
+        exitCode: 0,
+        stdout: [
+          ...removed(wt, 'lock-missing', false),
+          '[worktree-clean] note: File Locksmith not found, so the plan cannot list the processes that hold the folder',
+          '[worktree-clean] plan only: add --yes to run it',
+          '',
+        ].join('\n'),
+        stderr: '',
+      });
+      expectUntouched(wt, 'feat/lock-missing', ['lock-missing.md']);
+    },
+    TIMEOUT_MS,
+  );
+});
+
+describe('worktree:clean refuses when the link scan cannot finish', () => {
+  test(
+    'an ignored folder past the walk budget, even with --discard-ignored',
+    () => {
+      const wt = worktree('many', true);
+      const cache = join(wt, 'unknown-cache');
+      mkdirSync(cache, { recursive: true });
+      for (let i = 0; i <= 2000; i++)
+        writeFileSync(join(cache, `${i}.txt`), '');
+      const note = (list: string) =>
+        `could not check every link in ${wt} within 2000 entries: a link git follows during the removal can delete files outside the worktree; delete the ignored folders by hand (${list}) and run the command again`;
+      expect(clean(['many', '--yes', '--discard-ignored'])).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: `[worktree-clean] refused: ${note('unknown-cache/')}\n`,
+      });
+      expect(clean(['many', '--yes'])).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: [
+          `[worktree-clean] refused: ${RISK(wt, 'unknown-cache/')}`,
+          `[worktree-clean] refused: ${note('unknown-cache/')}`,
+          '',
+        ].join('\n'),
+      });
+      expect(
+        clean(
+          ['many', '--yes', '--discard-ignored'],
+          withStubGit({ FAKE_GIT_LSFILES_FAILS: '1' }),
+        ),
+      ).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: [
+          `[worktree-clean] refused: could not list the ignored files of ${wt}: fatal: unable to list the ignored files`,
+          `[worktree-clean] refused: could not check every link in ${wt} within 2000 entries: a link git follows during the removal can delete files outside the worktree; fix the git error above and run the command again`,
+          '',
+        ].join('\n'),
+      });
+      expectUntouched(wt, 'feat/many', ['many.md']);
+      expect(readdirSync(cache)).toHaveLength(2001);
+    },
+    TIMEOUT_MS,
+  );
 });
