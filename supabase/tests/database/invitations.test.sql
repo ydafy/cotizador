@@ -5,7 +5,7 @@
 -- and is never deleted. The hook lets a phone with a pending, unexpired invitation
 -- create its account and refuses everything else with one message.
 begin;
-select plan(59);
+select plan(60);
 
 -- Fixtures. The ids are fixed so each role switch can name its user in
 -- `request.jwt.claims` without a query: `ca…`/`cb…` are companies A and B, `0a…` users
@@ -500,6 +500,12 @@ select is_empty(
   'an owner cannot revoke an owner invitation'
 );
 reset role;
+select results_eq(
+  $$ select status::text from public.invitations
+     where phone_e164 in ('+5215550200041', '+5215550200051') order by phone_e164 $$,
+  array['pending', 'pending'],
+  'both invitations the owner tried to revoke are still pending'
+);
 
 select * from finish();
 rollback;
