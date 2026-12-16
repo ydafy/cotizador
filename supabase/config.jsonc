@@ -64,6 +64,9 @@
     "jwt_expiry": 3600,
     "enable_refresh_token_rotation": true,
     "refresh_token_reuse_interval": 10,
+    // Stays true: the Before User Created hook below is the gate. With signup off, Auth would
+    // refuse every first sign-in, an invited seller's included. The hook lets in only a phone
+    // with a pending, unexpired invitation and refuses the rest before the account exists.
     "enable_signup": true,
     "enable_anonymous_sign_ins": false,
     "enable_manual_linking": false,
@@ -77,8 +80,44 @@
       "otp_length": 6,
       "otp_expiry": 3600,
     },
+    // Phone sign-in with a one-time code. The real provider (Twilio Verify, WhatsApp with SMS
+    // as the fallback) is set in each remote project's Auth settings, never here, and its
+    // secrets never enter the repository: docs/go-live.md. Locally no provider is set, so
+    // only the test numbers below can sign in.
     "sms": {
-      "enabled": false,
+      "enabled": true,
+      // A user signs in only after entering the code.
+      "enable_confirmations": true,
+      "otp_length": 6,
+      "otp_expiry": 300,
+      // Minimum time before Auth sends another code to the same number.
+      "max_frequency": "60s",
+      // Fixed codes for local use and automated checks (scripts/verify/). Auth sends nothing
+      // to these numbers. Each one still needs a pending invitation to create an account,
+      // because the hook below refuses it otherwise. Keys are E.164 without the plus. The
+      // numbers are Mexico City (+52 55) numbers whose local part starts with 0, which no
+      // Mexican line can have.
+      "test_otp": {
+        "525500000001": "111111",
+        "525500000002": "222222",
+        "525500000003": "333333",
+      },
+    },
+
+    // Fewer codes per hour than the hosted default (30), across the whole project, so a
+    // flood of sign-in requests cannot run up the provider bill.
+    "rate_limit": {
+      "sms_sent": 10,
+    },
+
+    "hook": {
+      // private.before_user_created (supabase/schemas/10_companies.sql) refuses every new
+      // account without a pending, unexpired invitation, so Auth sends no code to an
+      // unknown number. Enable it on each remote project too: docs/go-live.md.
+      "before_user_created": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/private/before_user_created",
+      },
     },
   },
 
