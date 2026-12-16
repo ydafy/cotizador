@@ -25,7 +25,7 @@ The ports are assigned on a stack's first start and stay the same for that workt
 
 The CLI pins the image of every local service in `supabase/supabase.lock`, which is committed so every worktree and CI run the same versions. If a newer CLI cannot read a stack it saved before, destroy that stack with `supabase stack destroy --yes` from the worktree and start it again. This deletes the stack's local data, which `bun run db:reset` would rebuild anyway. If stack mode itself fails, run `export SUPABASE_EXPERIMENTAL_STACK=0` in the terminal before any `db:` command: the classic stack then runs on the CLI's default ports (543xx), one worktree at a time. Keep it for every command of that session, because a command without it goes back to stack mode, and the two keep separate data. `bun run db:env` works only in stack mode; with the classic stack, `supabase status` prints the URL and keys. Run `unset SUPABASE_EXPERIMENTAL_STACK` to return to stack mode.
 
-When you remove a worktree, its stack stays in Docker. `supabase stack prune` destroys the stacks whose folder no longer exists, for every project on the machine, not only this one. Run it with `--dry-run` first to see the list. It keeps the stack of a deleted branch whose worktree still exists; `supabase stack list` shows it, and `supabase stack destroy --stack <id> --yes` removes it.
+`bun run worktree:clean` destroys the stacks of a worktree when it removes the worktree ([below](#remove-a-worktree)). A worktree that stays keeps a stack for every branch it had checked out, and `bun run worktree:clean --stale-stacks` destroys those ([below](#destroy-stale-stacks)). Do not run `supabase stack prune`, because it destroys the stacks whose folder no longer exists for every project on the machine, not only this one.
 
 ## Remove a worktree
 
@@ -38,11 +38,14 @@ bun run worktree:clean <name> --yes  # runs it
 
 `<name>` is the folder name under `cotizador-worktrees/`, or a path to it. The command fetches `origin`, removes the worktree folder, prunes its registration, and deletes the local branch with `git branch -D` only after checking that the branch is merged into `origin/main`. It does not use `git branch -d`, which also compares with the branch's upstream, and the upstream can lag behind a merged branch. An unmerged branch is kept with a warning, so its commits stay reachable.
 
+Before it moves the worktree, the command destroys every Supabase stack whose project root is the worktree, one for each branch used there, with `supabase stack destroy --stack <id> --yes`. It finds them with `supabase stack list --output-format json`, and asks `docker ps` which ones run. The plan lists each stack with its branch and whether it runs, and warns that their local data is lost. `bun run db:reset` rebuilds that data in a new stack. If a stack fails to go, the command stops before it moves the worktree and reports the error. The stacks it destroyed before stay destroyed.
+
 It refuses, and changes nothing, when:
 
 - the worktree has uncommitted changes or untracked files that are not ignored;
 - the worktree has ignored files that exist only there, or git cannot list its ignored files, and you did not add `--discard-ignored` (see below);
 - the scan for links does not finish within its bound, even with `--discard-ignored` (see below);
+- `supabase stack list` fails, or the worktree has a stack and `docker ps` fails;
 - the branch has an open pull request (`gh pr list`), or `gh` cannot tell;
 - the worktree is on a detached `HEAD` that is not in `origin/main`;
 - the target is the main checkout, a folder outside `cotizador-worktrees/`, or a folder that is not a worktree of this repository;
@@ -65,6 +68,8 @@ The command closes processes only when git's error says a process holds the fold
 
 When the move fails that way, the command finds the processes that hold the folder with PowerToys File Locksmith (`FileLocksmithCLI.exe --json`). It looks for it under `%LOCALAPPDATA%/PowerToys` (a per-user install), then under `C:/Program Files/PowerToys` (a per-machine install). It reads the parent of every process with `Get-CimInstance Win32_Process` in PowerShell. Closing an agent session's tab does not always stop it: its agent process and its CodeGraph server (`codegraph serve --mcp --path .`) can keep running with the worktree as their working folder, and an empty folder stays locked while they do.
 
+The worktree's CodeGraph daemon, the process that `daemon.pid` in `.codegraph/` names, keeps `.codegraph/codegraph.db` open until about 5 minutes after its last client leaves. File Locksmith reports it as a process that holds the folder, so the command closes it with the other processes, and no separate step stops it.
+
 From each process that holds the folder, the command climbs to the parent only while the parent also holds the folder, and stops at the highest one. It closes that process and its descendants with `taskkill /T /F /PID <pid>`. `taskkill /T` also closes the descendants that do not hold the folder, so the command prints every process in the tree, root first, as `close <pid> <name>: <command line>`. Gentle Shell hosts every session but has its working folder elsewhere, so the climb never reaches it, and the sessions you still use stay open.
 
 The command never closes itself, one of its ancestors, a process whose tree contains them, or the Windows system processes with PID 0 and 4. When File Locksmith reports any such process, for example Gentle Shell holding the folder while it runs this command, the command closes nothing at all, because the move could not work while that process holds the folder. It fails at once and names each such process.
@@ -86,3 +91,20 @@ Every folder in `.trash` that is not a registered worktree counts as a leftover,
 A folder at its own path under `cotizador-worktrees/` can also lose its registration: the main checkout was cloned again, someone deleted `.git/worktrees` by hand, or `git worktree prune` ran while the folder was moved. Then its uncommitted files may be the only copy, so the command refuses the folder. Check its files, copy what you need, then delete the folder by hand and run `git worktree prune`.
 
 Run `bun run worktree:clean --help` for the usage.
+
+## Destroy stale stacks
+
+A worktree that stays keeps a stack for every branch it had checked out, and a worktree folder deleted by hand leaves its stacks behind. From the main checkout:
+
+```bash
+bun run worktree:clean --stale-stacks        # prints the plan, changes nothing
+bun run worktree:clean --stale-stacks --yes  # runs it
+```
+
+The command reads `supabase stack list` and considers only the stacks of this repository: their project root is the main checkout or a folder under `cotizador-worktrees/`. It never lists or touches the stacks of another project, and it never runs `supabase stack prune`. For each stack it applies the first rule that matches:
+
+1. If the stack's branch is checked out in its folder, by the main checkout or by a worktree whose folder exists, the command keeps the stack.
+2. If the stack runs, the command keeps it. A stack runs when the CLI reports its owner as `reachable`, or when `docker ps` lists a container with its `com.supabase.stack` label. To destroy it, stop it with `supabase stack stop --stack <id>` and run the command again.
+3. Otherwise the stack is stale: its folder no longer exists, or its branch is no longer checked out there.
+
+The command prints every kept stack with its reason. With `--yes`, it runs `supabase stack destroy --stack <id> --yes` for each stale stack, which deletes the stack's local data. `bun run db:reset` rebuilds that data in a new stack. When a stack fails to go, the command names it, goes on with the others, and exits with code 1. It refuses, and destroys nothing, when it does not run from the main checkout, when `supabase stack list` fails, or when a stack of this repository exists and `docker ps` fails. If Docker is not running, start it and run the command again.

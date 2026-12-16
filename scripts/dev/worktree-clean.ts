@@ -6,6 +6,15 @@
 //   bun run worktree:clean <name>          plan only
 //   bun run worktree:clean <name> --yes    do it
 //   add --discard-ignored                  also delete ignored files at risk
+//   bun run worktree:clean --stale-stacks [--yes]   only the stale stacks
+//
+// Before it moves the worktree, it destroys every Supabase stack whose
+// project root is the worktree (`supabase stack destroy`, which deletes the
+// stack's local data). --stale-stacks destroys the stacks of this repository
+// (the main checkout or a folder under <main checkout>-worktrees) that are
+// not running and whose branch is not checked out in their folder. It never
+// runs `supabase stack prune`, which spans every project on the machine.
+// When the Supabase CLI or Docker does not answer, it refuses.
 //
 // It refuses uncommitted or untracked work, the branch of an open pull
 // request, a detached HEAD outside origin/main, the main checkout, and a
@@ -50,8 +59,10 @@ import {
 } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
-export const USAGE =
-  'usage: bun run worktree:clean <name> [--yes] [--discard-ignored]';
+export const USAGE = [
+  'usage: bun run worktree:clean <name> [--yes] [--discard-ignored]',
+  '       bun run worktree:clean --stale-stacks [--yes]',
+].join('\n');
 
 const HELP = `${USAGE}
 
@@ -73,6 +84,17 @@ It unlinks ignored links before the removal, because git would delete the
 files of their targets, and recreates them if it moves the worktree back.
 When it cannot check every link within 2000 entries, it refuses even with
 --discard-ignored: delete the folders it names by hand.
+
+Before the move, it destroys every Supabase stack whose project root is the
+worktree, one per branch used there, with supabase stack destroy --stack <id>
+--yes. Their local data is lost: bun run db:reset rebuilds it. When the
+Supabase CLI or Docker does not answer, it refuses and changes nothing.
+
+--stale-stacks lists the Supabase stacks of this repository, whose project
+root is the main checkout or a folder under <main checkout>-worktrees. It
+keeps the stack of each branch checked out in its folder and every running
+stack, and prints why. With --yes it destroys the others. It never runs
+supabase stack prune, which destroys stacks of every project on the machine.
 
 With --yes, when the move fails because a process holds the folder, it closes
 the process trees that hold it, found with PowerToys File Locksmith, prints
@@ -131,6 +153,21 @@ export interface CleanInput {
    * a link there that the command never found, so the removal is refused.
    */
   unscanned: string[];
+  /**
+   * The Supabase stacks whose project root is the worktree, destroyed before
+   * the move; why they could not be read when the CLI or Docker failed
+   */
+  stacks: Stack[] | string;
+}
+
+/** A stack as `supabase stack list --output-format json` reports it. */
+export interface Stack {
+  id: string;
+  /** As the CLI prints it: with backslashes on Windows */
+  projectRoot: string;
+  branch: string | null;
+  /** The CLI reached its owner, or Docker runs one of its containers */
+  running: boolean;
 }
 
 export interface CleanPlan {
@@ -141,21 +178,32 @@ export interface CleanPlan {
 
 export type ParsedArgs =
   | { kind: 'run'; target: string; apply: boolean; discardIgnored: boolean }
+  | { kind: 'stale-stacks'; apply: boolean }
   | { kind: 'help' }
   | { kind: 'error'; message: string };
 
 export function parseArgs(args: string[]): ParsedArgs {
   let apply = false;
   let discardIgnored = false;
+  let staleStacks = false;
   const targets: string[] = [];
   for (const arg of args) {
     if (arg === '--help' || arg === '-h') return { kind: 'help' };
     if (arg === '--yes') apply = true;
     else if (arg === '--discard-ignored') discardIgnored = true;
+    else if (arg === '--stale-stacks') staleStacks = true;
     else if (arg.startsWith('-'))
       return { kind: 'error', message: `unknown option: ${arg}` };
     else targets.push(arg);
   }
+  if (staleStacks)
+    return targets.length > 0 || discardIgnored
+      ? {
+          kind: 'error',
+          message:
+            '--stale-stacks takes no worktree name and no --discard-ignored',
+        }
+      : { kind: 'stale-stacks', apply };
   const [target] = targets;
   if (targets.length !== 1 || target === undefined)
     return { kind: 'error', message: 'name one worktree' };
@@ -521,6 +569,10 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
           : `delete the ignored folders by hand (${listIgnored(input.unscanned)})`
       } and run the command again`,
     );
+  const { stacks } = input;
+  if (typeof stacks === 'string')
+    blockers.push(`could not check the Supabase stacks of ${shown}: ${stacks}`);
+  else if (stacks.length > 0) warnings.push(destroysData(stacks, shown));
   const { branch } = worktree;
   if (branch === null) {
     if (!input.headMerged)
@@ -556,8 +608,17 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
         ...unlinks,
         `git worktree remove ${removedFrom}`,
       ];
+  // Before the move: the stack's containers can hold files of the folder.
+  const stackSteps =
+    typeof stacks === 'string'
+      ? []
+      : stacks.map(
+          (stack) =>
+            `${destroyCommand(stack)} (${branchOf(stack)}, ${stack.running ? 'running' : 'stopped'})`,
+        );
   const steps = [
     ...leftoverSteps,
+    ...stackSteps,
     ...removal,
     'git worktree prune',
     ...(branch && input.branchMerged
@@ -565,6 +626,119 @@ export function planWorktreeClean(input: CleanInput): CleanPlan {
       : []),
   ];
   return { blockers, warnings, steps };
+}
+
+const destroyCommand = (stack: Stack) =>
+  `supabase stack destroy --stack ${stack.id} --yes`;
+const branchOf = (stack: Stack) =>
+  stack.branch === null ? 'no branch' : `branch ${stack.branch}`;
+
+/** The warning that destroying the stacks deletes their local data. */
+function destroysData(stacks: unknown[], owner: string) {
+  const one = stacks.length === 1;
+  return `destroys ${stacks.length} Supabase ${one ? 'stack' : 'stacks'} of ${owner} with ${one ? 'its' : 'their'} local data, which bun run db:reset rebuilds`;
+}
+
+/**
+ * The stacks in the output of `supabase stack list --output-format json`,
+ * which is `{"stacks":[{"id","project_root","branch_context","owner"}]}`, or
+ * null when the output has another shape. A stack is running when the CLI
+ * reached its owner.
+ */
+export function parseStackList(output: string): Stack[] | null {
+  try {
+    const listed = fieldOf(JSON.parse(output), 'stacks');
+    if (listed === null) return [];
+    if (!Array.isArray(listed)) return null;
+    const stacks: Stack[] = [];
+    for (const entry of listed as unknown[]) {
+      const id = fieldOf(entry, 'id');
+      const projectRoot = fieldOf(entry, 'project_root');
+      if (typeof id !== 'string' || id === '') return null;
+      if (typeof projectRoot !== 'string' || projectRoot === '') return null;
+      const context = fieldOf(entry, 'branch_context');
+      stacks.push({
+        id,
+        projectRoot,
+        branch:
+          typeof context === 'string' && context !== ''
+            ? context.replace(/^refs\/heads\//, '')
+            : null,
+        running: fieldOf(entry, 'owner') === 'reachable',
+      });
+    }
+    return stacks;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Marks running the stacks whose id `docker ps --format
+ * '{{.Label "com.supabase.stack"}}'` printed: one stack id per container,
+ * an empty line for a container of no stack.
+ */
+export function markRunning(stacks: Stack[], dockerPs: string): Stack[] {
+  const ids = new Set(dockerPs.split(/\r?\n/).map((line) => line.trim()));
+  return stacks.map((stack) => ({
+    ...stack,
+    running: stack.running || ids.has(stack.id),
+  }));
+}
+
+/**
+ * The project root is the main checkout or a folder under
+ * <main checkout>-worktrees. A project nested in the main checkout, or
+ * anywhere else, may belong to someone else and is never touched.
+ */
+export const inRepositoryScope = (projectRoot: string, mainRoot: string) =>
+  samePath(projectRoot, mainRoot) ||
+  isStrictlyInside(projectRoot, `${mainRoot}-worktrees`);
+
+export interface StackDecision {
+  stack: Stack;
+  reason: string;
+}
+
+/**
+ * Sorts the stacks of this repository, in their order, and leaves out every
+ * other stack. A stack is kept when its branch is checked out in its folder,
+ * by the main checkout or a worktree whose folder exists, or when it runs.
+ * Every other stack of this repository is stale.
+ */
+export function planStaleStacks(input: {
+  mainRoot: string;
+  worktrees: Worktree[];
+  stacks: Stack[];
+  folderExists: (path: string) => boolean;
+}): { kept: StackDecision[]; stale: StackDecision[] } {
+  const kept: StackDecision[] = [];
+  const stale: StackDecision[] = [];
+  for (const stack of input.stacks) {
+    if (!inRepositoryScope(stack.projectRoot, input.mainRoot)) continue;
+    const current = input.worktrees.some(
+      (wt) =>
+        wt.branch === stack.branch &&
+        samePath(wt.path, stack.projectRoot) &&
+        // git lists a deleted worktree folder until it is pruned
+        input.folderExists(wt.path),
+    );
+    if (current)
+      kept.push({ stack, reason: 'its branch is checked out there' });
+    else if (stack.running)
+      kept.push({
+        stack,
+        reason: `running: stop it with supabase stack stop --stack ${stack.id}, then run this command again`,
+      });
+    else if (!input.folderExists(stack.projectRoot))
+      stale.push({ stack, reason: 'its folder no longer exists' });
+    else
+      stale.push({
+        stack,
+        reason: 'its branch is no longer checked out there',
+      });
+  }
+  return { kept, stale };
 }
 
 export interface ProcessInfo {
@@ -1253,6 +1427,112 @@ function ignoredOf(
 const say = (text: string) => console.log(`[worktree-clean] ${text}`);
 const fail = (text: string) => console.error(`[worktree-clean] ${text}`);
 
+/**
+ * The listed Supabase stacks that `select` picks, marked running, or why
+ * they could not be read. Docker answers only when there is a stack to
+ * destroy: `supabase stack destroy` needs it, so a Docker that does not
+ * answer refuses the run before anything changes.
+ */
+function readStacks(select: (stack: Stack) => boolean): Stack[] | string {
+  // json: the default text table is meant for people
+  const listed = run(['supabase', 'stack', 'list', '--output-format', 'json']);
+  if (!listed.ok)
+    return `supabase stack list failed: ${listed.err || listed.out || 'no output'}`;
+  const parsed = parseStackList(listed.out);
+  if (parsed === null)
+    return `supabase stack list printed an unexpected answer: ${listed.out.slice(0, 200)}`;
+  const picked = parsed.filter(select);
+  if (picked.length === 0) return [];
+  // A Go raw string instead of "...": Bun on Windows refuses a double quote
+  // in the arguments of a .cmd shim such as the one the tests use.
+  const docker = run([
+    'docker',
+    'ps',
+    '--format',
+    '{{.Label `com.supabase.stack`}}',
+  ]);
+  if (!docker.ok)
+    return `Docker did not answer, so the stacks cannot be destroyed: ${docker.err || docker.out || 'docker ps failed'}: start Docker and run the command again`;
+  return markRunning(picked, docker.out);
+}
+
+/** Destroys the stack with its local data; the error, or null. */
+function destroyStack(stack: Stack) {
+  const destroyed = run([
+    'supabase',
+    'stack',
+    'destroy',
+    '--stack',
+    stack.id,
+    '--yes',
+  ]);
+  return destroyed.ok
+    ? null
+    : destroyed.err || destroyed.out || 'supabase stack destroy failed';
+}
+
+const describeStack = (stack: Stack) =>
+  `${branchOf(stack)}, ${slashes(stack.projectRoot)}`;
+
+/** Lists and destroys the stale stacks of this repository. */
+function cleanStaleStacks(apply: boolean): number {
+  const worktrees = parseWorktrees(
+    run(['git', 'worktree', 'list', '--porcelain']).out,
+  );
+  const mainRoot = worktrees[0]?.path;
+  if (!mainRoot) {
+    fail('refused: run it inside this repository');
+    return 1;
+  }
+  const currentRoot = run(['git', 'rev-parse', '--show-toplevel']).out;
+  if (!samePath(currentRoot, mainRoot)) {
+    fail(
+      `refused: run it from the main checkout ${mainRoot}, not from ${currentRoot}`,
+    );
+    return 1;
+  }
+  const stacks = readStacks((stack) =>
+    inRepositoryScope(stack.projectRoot, mainRoot),
+  );
+  if (typeof stacks === 'string') {
+    fail(
+      `refused: could not check the Supabase stacks of this repository: ${stacks}`,
+    );
+    return 1;
+  }
+  const { kept, stale } = planStaleStacks({
+    mainRoot,
+    worktrees,
+    stacks,
+    folderExists: existsSync,
+  });
+  for (const { stack, reason } of kept)
+    say(`keep stack ${stack.id} (${describeStack(stack)}): ${reason}`);
+  if (stale.length === 0) {
+    say('no stale Supabase stacks of this repository');
+    return 0;
+  }
+  say(`warning: ${destroysData(stale, 'this repository')}`);
+  for (const { stack, reason } of stale)
+    say(
+      `${apply ? 'run' : 'would run'}: ${destroyCommand(stack)} (${describeStack(stack)}: ${reason})`,
+    );
+  if (!apply) {
+    say('plan only: add --yes to run it');
+    return 0;
+  }
+  let failed = false;
+  for (const { stack } of stale) {
+    const error = destroyStack(stack);
+    if (error === null) continue;
+    failed = true;
+    fail(`failed: ${destroyCommand(stack)}: ${error}`);
+  }
+  if (failed) return 1;
+  say('done');
+  return 0;
+}
+
 function cleanWorktree(
   arg: string,
   apply: boolean,
@@ -1291,6 +1571,7 @@ function cleanWorktree(
     discardIgnored,
     links: [] as string[],
     unscanned: [] as string[],
+    stacks: [] as Stack[] | string,
   };
   const found = worktreeToRemove(base);
   const worktree = found?.worktree;
@@ -1298,6 +1579,7 @@ function cleanWorktree(
   // Only a registered worktree reaches the network and the status checks.
   let plan = planWorktreeClean(base);
   let links: string[] = [];
+  let stacks: Stack[] = [];
   if (worktree && plan.blockers.length === 0) {
     const fetched = run(['git', 'fetch', '-q', 'origin']);
     if (!fetched.ok)
@@ -1312,9 +1594,16 @@ function cleanWorktree(
       ? ignoredOf(dir, mainRoot)
       : { ignored: [], links: [], unscanned: [] };
     links = ignored.links;
+    // The stacks use the path the worktree had before any move to the trash.
+    const roots = [target, worktree.path];
+    const own = readStacks((stack) =>
+      roots.some((root) => samePath(stack.projectRoot, root)),
+    );
+    if (typeof own !== 'string') stacks = own;
     plan = planWorktreeClean({
       ...base,
       ...ignored,
+      stacks: own,
       status: status.ok ? lines(status.out) : null,
       headMerged: isMerged(worktree.head),
       branchMerged: worktree.branch
@@ -1384,6 +1673,15 @@ function cleanWorktree(
     return 0;
   }
 
+  for (const stack of stacks) {
+    const error = destroyStack(stack);
+    if (error !== null) {
+      fail(
+        `failed: ${destroyCommand(stack)}: ${error}, so the worktree was not touched`,
+      );
+      return 1;
+    }
+  }
   if (present) {
     const failed = removeWorktree(worktree, mainRoot, links, tools);
     if (failed !== null) {
@@ -1590,6 +1888,8 @@ if (import.meta.main) {
     console.error(`[worktree-clean] ${parsed.message}\n${USAGE}`);
     process.exit(2);
   }
+  if (parsed.kind === 'stale-stacks')
+    process.exit(cleanStaleStacks(parsed.apply));
   process.exit(
     cleanWorktree(
       parsed.target,

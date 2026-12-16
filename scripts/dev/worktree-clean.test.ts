@@ -8,19 +8,28 @@ import {
   classifyIgnored,
   closeHoldersAndRetry,
   findLinks,
+  inRepositoryScope,
   isLockError,
+  markRunning,
   parseArgs,
   parseLocksmith,
   parseProcesses,
+  parseStackList,
   parseWorktrees,
   planKills,
+  planStaleStacks,
   planWorktreeClean,
   resolveTarget,
   trashDestination,
   trashDir,
   WALK_BUDGET,
 } from './worktree-clean';
-import type { CleanInput, LockTools, ProcessInfo } from './worktree-clean';
+import type {
+  CleanInput,
+  LockTools,
+  ProcessInfo,
+  Stack,
+} from './worktree-clean';
 
 const MAIN = 'C:/dev/cotizador';
 const TARGET = 'C:/dev/cotizador-worktrees/feature';
@@ -63,6 +72,26 @@ describe('parseArgs', () => {
   test('--help and -h ask for the usage', () => {
     expect(parseArgs(['--help'])).toEqual({ kind: 'help' });
     expect(parseArgs(['-h'])).toEqual({ kind: 'help' });
+  });
+
+  test('--stale-stacks plans the stale stacks, --yes destroys them', () => {
+    expect(parseArgs(['--stale-stacks'])).toEqual({
+      kind: 'stale-stacks',
+      apply: false,
+    });
+    expect(parseArgs(['--yes', '--stale-stacks'])).toEqual({
+      kind: 'stale-stacks',
+      apply: true,
+    });
+  });
+
+  test('--stale-stacks takes no worktree name and no --discard-ignored', () => {
+    const error = {
+      kind: 'error' as const,
+      message: '--stale-stacks takes no worktree name and no --discard-ignored',
+    };
+    expect(parseArgs(['--stale-stacks', 'feature'])).toEqual(error);
+    expect(parseArgs(['--stale-stacks', '--discard-ignored'])).toEqual(error);
   });
 
   test('an unknown flag, no target or two targets are errors', () => {
@@ -470,6 +499,7 @@ function input(overrides: Partial<CleanInput> = {}): CleanInput {
     discardIgnored: false,
     links: [],
     unscanned: [],
+    stacks: [],
     ...overrides,
   };
 }
@@ -1454,5 +1484,204 @@ describe('closeHoldersAndRetry', () => {
     });
     expect(calls.sleeps).toEqual([]);
     expect(moves.count).toBe(0);
+  });
+});
+
+const stack = (
+  id: string,
+  projectRoot: string,
+  branch: string | null,
+  running = false,
+): Stack => ({ id, projectRoot, branch, running });
+
+describe('parseStackList', () => {
+  test('reads the stacks that `supabase stack list --output-format json` prints', () => {
+    const json = JSON.stringify({
+      stacks: [
+        {
+          id: 'a1',
+          project_root: 'C:\\dev\\cotizador',
+          branch_context: 'refs/heads/main',
+          owner: 'reachable',
+        },
+        { id: 'b2', project_root: 'C:\\dev\\other', owner: 'unreachable' },
+      ],
+    });
+    expect(parseStackList(json)).toEqual([
+      stack('a1', 'C:\\dev\\cotizador', 'main', true),
+      stack('b2', 'C:\\dev\\other', null),
+    ]);
+  });
+
+  test('no stacks, as an empty list or null', () => {
+    expect(parseStackList('{"stacks":[]}')).toEqual([]);
+    expect(parseStackList('{"stacks":null}')).toEqual([]);
+  });
+
+  test('any other shape is null', () => {
+    expect(parseStackList('not json')).toBeNull();
+    expect(parseStackList('{}')).toBeNull();
+    expect(parseStackList('{"stacks":[{"project_root":"C:/x"}]}')).toBeNull();
+    expect(parseStackList('{"stacks":[{"id":"a1"}]}')).toBeNull();
+  });
+});
+
+test('markRunning marks the stacks whose id docker ps lists', () => {
+  expect(
+    markRunning(
+      [
+        stack('a1', MAIN, 'main'),
+        stack('b2', MAIN, 'feat/b', true),
+        stack('c3', MAIN, 'feat/c'),
+      ],
+      '\nc3\nc3\nunrelated\n',
+    ),
+  ).toEqual([
+    stack('a1', MAIN, 'main'),
+    stack('b2', MAIN, 'feat/b', true),
+    stack('c3', MAIN, 'feat/c', true),
+  ]);
+});
+
+test('inRepositoryScope: the main checkout and the folders under <main>-worktrees only', () => {
+  expect(inRepositoryScope('C:\\DEV\\cotizador\\', MAIN)).toBe(true);
+  expect(inRepositoryScope(TARGET, MAIN)).toBe(true);
+  expect(inRepositoryScope(`${TRASH}/old-12345678`, MAIN)).toBe(true);
+  expect(inRepositoryScope(`${MAIN}-worktrees`, MAIN)).toBe(false);
+  expect(inRepositoryScope(`${MAIN}/nested`, MAIN)).toBe(false);
+  expect(inRepositoryScope(`${MAIN}-worktrees2/x`, MAIN)).toBe(false);
+  expect(inRepositoryScope('C:/dev/other', MAIN)).toBe(false);
+});
+
+describe('planStaleStacks', () => {
+  const GONE = 'C:/dev/cotizador-worktrees/gone';
+  const DETACHED = 'C:/dev/cotizador-worktrees/detached';
+  const worktrees = [
+    { path: MAIN, head: 'aaa', branch: 'main' },
+    { path: TARGET, head: 'bbb', branch: 'feat/x' },
+    { path: DETACHED, head: 'ccc', branch: null },
+    // git lists a deleted folder until it is pruned
+    { path: GONE, head: 'ddd', branch: 'feat/gone' },
+  ];
+  const folderExists = (path: string) =>
+    [MAIN, TARGET, DETACHED].some(
+      (dir) => dir.toLowerCase() === path.replace(/\\/g, '/').toLowerCase(),
+    );
+
+  test('keeps checked-out and running stacks with a reason, and marks the rest of this repository stale', () => {
+    const m1 = stack('m1', MAIN, 'main');
+    const m2 = stack('m2', MAIN, 'feat/old');
+    const w1 = stack('w1', 'C:\\DEV\\cotizador-worktrees\\feature', 'feat/x');
+    const w2 = stack('w2', TARGET, 'feat/y', true);
+    const w3 = stack('w3', TARGET, 'feat/z');
+    const d1 = stack('d1', DETACHED, null);
+    const g1 = stack('g1', GONE, 'feat/gone');
+    const g2 = stack('g2', `${TRASH}/old-12345678`, 'feat/old');
+    const stacks = [
+      m1,
+      m2,
+      w1,
+      w2,
+      w3,
+      d1,
+      g1,
+      g2,
+      stack('o1', 'C:/dev/other', 'main'),
+      stack('n1', `${MAIN}/nested`, 'main'),
+    ];
+    expect(
+      planStaleStacks({ mainRoot: MAIN, worktrees, stacks, folderExists }),
+    ).toEqual({
+      kept: [
+        { stack: m1, reason: 'its branch is checked out there' },
+        { stack: w1, reason: 'its branch is checked out there' },
+        {
+          stack: w2,
+          reason:
+            'running: stop it with supabase stack stop --stack w2, then run this command again',
+        },
+        { stack: d1, reason: 'its branch is checked out there' },
+      ],
+      stale: [
+        {
+          stack: m2,
+          reason: 'its branch is no longer checked out there',
+        },
+        {
+          stack: w3,
+          reason: 'its branch is no longer checked out there',
+        },
+        { stack: g1, reason: 'its folder no longer exists' },
+        { stack: g2, reason: 'its folder no longer exists' },
+      ],
+    });
+  });
+
+  test('a running stack whose folder is gone is kept', () => {
+    const running = stack('g1', GONE, 'feat/gone', true);
+    expect(
+      planStaleStacks({
+        mainRoot: MAIN,
+        worktrees,
+        stacks: [running],
+        folderExists,
+      }),
+    ).toEqual({
+      kept: [
+        {
+          stack: running,
+          reason:
+            'running: stop it with supabase stack stop --stack g1, then run this command again',
+        },
+      ],
+      stale: [],
+    });
+  });
+});
+
+describe('planWorktreeClean: Supabase stacks', () => {
+  const DATA = `destroys 2 Supabase stacks of ${TARGET} with their local data, which bun run db:reset rebuilds`;
+  const stacks = [
+    stack('a1', TARGET, 'feat/x', true),
+    stack('b2', TARGET, null),
+  ];
+
+  test('destroys the stacks of the worktree before it moves the worktree', () => {
+    expect(planWorktreeClean(input({ stacks }))).toEqual({
+      blockers: [],
+      warnings: [DATA],
+      steps: [
+        'supabase stack destroy --stack a1 --yes (branch feat/x, running)',
+        'supabase stack destroy --stack b2 --yes (no branch, stopped)',
+        ...STEPS,
+      ],
+    });
+  });
+
+  test('one stack is named in the singular', () => {
+    expect(
+      planWorktreeClean(input({ stacks: [stack('a1', TARGET, 'feat/x')] }))
+        .warnings,
+    ).toEqual([
+      `destroys 1 Supabase stack of ${TARGET} with its local data, which bun run db:reset rebuilds`,
+    ]);
+  });
+
+  test('a registered worktree that is gone still loses its stacks', () => {
+    expect(planWorktreeClean(input({ present: false, stacks })).steps).toEqual([
+      'supabase stack destroy --stack a1 --yes (branch feat/x, running)',
+      'supabase stack destroy --stack b2 --yes (no branch, stopped)',
+      'git worktree prune',
+      'git branch -D feat/x (merged into origin/main)',
+    ]);
+  });
+
+  test('stacks that could not be read block', () => {
+    expect(
+      planWorktreeClean(input({ stacks: 'supabase stack list failed: boom' }))
+        .blockers,
+    ).toEqual([
+      `could not check the Supabase stacks of ${TARGET}: supabase stack list failed: boom`,
+    ]);
   });
 });
