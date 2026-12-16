@@ -37,17 +37,19 @@ Never ask the maintainer to repeat by hand what these checks prove. Ask for a ma
 
 ## Where truth lives
 
-| Question                                         | Source                                                                                                  |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| How does the product behave today?               | The code and its tests                                                                                  |
-| What was decided before, and why?                | [`docs/adr/`](docs/adr/README.md). Engram keeps how a decision was reached                              |
-| What does a feature ask?                         | `odd/tasks/<feature>.md`, `## Specs` and `## Log`                                                       |
-| Which tables, columns, and enums exist?          | The generated Supabase types. Never invent a name                                                       |
-| Which pricing formulas, floors, and rates apply? | The partners. Never invent one ([ADR 0007](docs/adr/0007-negotiate-above-a-margin-floor-per-volume.md)) |
-| What does production need?                       | [`docs/go-live.md`](docs/go-live.md)                                                                    |
-| Which conventions apply to new code?             | [`docs/conventions.md`](docs/conventions.md)                                                            |
-| What does the weekly routine check?              | [`docs/maintenance.md`](docs/maintenance.md)                                                            |
-| How do I create or remove a parallel worktree?   | [`docs/worktrees.md`](docs/worktrees.md)                                                                |
+| Question                                                     | Source                                                                                                  |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| How does the product behave today?                           | The code and its tests                                                                                  |
+| What was decided before, and why?                            | [`docs/adr/`](docs/adr/README.md). Engram keeps how a decision was reached                              |
+| What does a feature ask?                                     | `odd/tasks/<feature>.md`, `## Specs` and `## Log`                                                       |
+| Which tables, columns, and enums exist?                      | The generated Supabase types. Never invent a name                                                       |
+| What does a domain term mean, and what is it called in code? | [`docs/glossary.md`](docs/glossary.md). Read it before you name a table or column                       |
+| Which pricing formulas, floors, and rates apply?             | The partners. Never invent one ([ADR 0007](docs/adr/0007-negotiate-above-a-margin-floor-per-volume.md)) |
+| What does production need?                                   | [`docs/go-live.md`](docs/go-live.md)                                                                    |
+| Which conventions apply to new code?                         | [`docs/conventions.md`](docs/conventions.md)                                                            |
+| What does the weekly routine check?                          | [`docs/maintenance.md`](docs/maintenance.md)                                                            |
+| How do I create or remove a parallel worktree?               | [`docs/worktrees.md`](docs/worktrees.md)                                                                |
+| Which doc answers my question?                               | [`docs/README.md`](docs/README.md)                                                                      |
 
 ## Boundaries
 
