@@ -5,7 +5,7 @@ import { deployEnvError, parseEnv } from './env';
 const valid = {
   VITE_APP_ENV: 'local',
   VITE_SUPABASE_URL: 'http://127.0.0.1:55321',
-  VITE_SUPABASE_ANON_KEY: 'local-anon-key',
+  VITE_SUPABASE_PUBLISHABLE_KEY: 'local-publishable-key',
   VITE_SENTRY_DSN: undefined,
 };
 
@@ -16,7 +16,7 @@ describe('parseEnv', () => {
       env: {
         appEnv: 'local',
         supabaseUrl: 'http://127.0.0.1:55321',
-        supabaseAnonKey: 'local-anon-key',
+        supabasePublishableKey: 'local-publishable-key',
         sentryDsn: undefined,
       },
     });
@@ -35,7 +35,7 @@ describe('parseEnv', () => {
         env: {
           appEnv,
           supabaseUrl: 'https://abc.supabase.co',
-          supabaseAnonKey: 'local-anon-key',
+          supabasePublishableKey: 'local-publishable-key',
           sentryDsn: 'https://key@o1.ingest.us.sentry.io/2',
         },
       });
@@ -53,15 +53,15 @@ describe('parseEnv', () => {
       invalidVariables: [
         'VITE_APP_ENV',
         'VITE_SUPABASE_URL',
-        'VITE_SUPABASE_ANON_KEY',
+        'VITE_SUPABASE_PUBLISHABLE_KEY',
       ],
     });
   });
 
   test('rejects an empty required variable', () => {
-    expect(parseEnv({ ...valid, VITE_SUPABASE_ANON_KEY: '' })).toEqual({
+    expect(parseEnv({ ...valid, VITE_SUPABASE_PUBLISHABLE_KEY: '' })).toEqual({
       ok: false,
-      invalidVariables: ['VITE_SUPABASE_ANON_KEY'],
+      invalidVariables: ['VITE_SUPABASE_PUBLISHABLE_KEY'],
     });
   });
 
@@ -108,7 +108,7 @@ describe('deployEnvError', () => {
       ),
     ).toBe(
       'The deploy stops: these VITE_* variables are missing or invalid: ' +
-        'VITE_APP_ENV, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY. ' +
+        'VITE_APP_ENV, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY. ' +
         'Set them in the Vercel project for this environment (docs/go-live.md).',
     );
   });

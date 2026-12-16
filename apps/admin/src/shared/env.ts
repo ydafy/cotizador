@@ -19,7 +19,7 @@ const optional = (schema: z.ZodType<string>) =>
 const schema = z.object({
   VITE_APP_ENV: z.enum(APP_ENVS),
   VITE_SUPABASE_URL: z.url({ protocol: /^https?$/ }),
-  VITE_SUPABASE_ANON_KEY: z.string().min(1),
+  VITE_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   VITE_SENTRY_DSN: optional(z.url({ protocol: /^https$/ })),
 });
 
@@ -29,14 +29,14 @@ export type EnvVariable = keyof z.input<typeof schema>;
 const ENV_VARIABLES: readonly EnvVariable[] = [
   'VITE_APP_ENV',
   'VITE_SUPABASE_URL',
-  'VITE_SUPABASE_ANON_KEY',
+  'VITE_SUPABASE_PUBLISHABLE_KEY',
   'VITE_SENTRY_DSN',
 ];
 
 export interface Env {
   appEnv: AppEnv;
   supabaseUrl: string;
-  supabaseAnonKey: string;
+  supabasePublishableKey: string;
   sentryDsn: string | undefined;
 }
 
@@ -61,7 +61,7 @@ export const parseEnv = (
     env: {
       appEnv: data.VITE_APP_ENV,
       supabaseUrl: data.VITE_SUPABASE_URL,
-      supabaseAnonKey: data.VITE_SUPABASE_ANON_KEY,
+      supabasePublishableKey: data.VITE_SUPABASE_PUBLISHABLE_KEY,
       sentryDsn: data.VITE_SENTRY_DSN,
     },
   };
@@ -97,7 +97,8 @@ export const envResult: EnvResult = parseEnv(
     : {
         VITE_APP_ENV: import.meta.env.VITE_APP_ENV,
         VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-        VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env
+          .VITE_SUPABASE_PUBLISHABLE_KEY,
         VITE_SENTRY_DSN: import.meta.env.VITE_SENTRY_DSN,
       },
 );

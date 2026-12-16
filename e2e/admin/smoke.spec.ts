@@ -51,7 +51,9 @@ test('stops at the configuration error screen when a required variable is missin
     alert.getByRole('heading', { name: 'Falta configurar el panel' }),
   ).toBeVisible();
   await expect(
-    alert.getByText('Por revisar: VITE_SUPABASE_ANON_KEY', { exact: true }),
+    alert.getByText('Por revisar: VITE_SUPABASE_PUBLISHABLE_KEY', {
+      exact: true,
+    }),
   ).toBeVisible();
   // The panel itself never renders, and no value is shown.
   await expect(page.getByText('Local', { exact: true })).toHaveCount(0);

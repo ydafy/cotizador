@@ -27,11 +27,11 @@ const EXPECTED_STDOUT = `# Local Supabase stack of this worktree. Paste each blo
 
 # apps/admin
 VITE_SUPABASE_URL=http://127.0.0.1:24321
-VITE_SUPABASE_ANON_KEY=${PUBLISHABLE}
+VITE_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE}
 
 # apps/mobile (on a physical phone, replace 127.0.0.1 with this computer's LAN address)
 EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:24321
-EXPO_PUBLIC_SUPABASE_ANON_KEY=${PUBLISHABLE}
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE}
 `;
 
 describe('printing the env blocks', () => {

@@ -4,9 +4,8 @@
 // keys (supabase/config.jsonc), so the values cannot be hardcoded. It prints instead
 // of writing because agents may not write env files.
 // Only the publishable key is printed, never the secret key or the legacy anon
-// and service_role JWT keys that `supabase status` also reports. Until the apps
-// rename their variable (issue #51), the publishable key goes in `*_ANON_KEY`;
-// supabase-js accepts either.
+// and service_role JWT keys that `supabase status` also reports. The apps read it
+// as `*_SUPABASE_PUBLISHABLE_KEY` (issue #51).
 import { join } from 'node:path';
 
 // Stack mode only: the classic stack (SUPABASE_EXPERIMENTAL_STACK=0) rejects
@@ -107,11 +106,11 @@ export function runDatabaseEnv(status: () => StatusRun): Outcome {
 
 # apps/admin
 VITE_SUPABASE_URL=${url}
-VITE_SUPABASE_ANON_KEY=${key}
+VITE_SUPABASE_PUBLISHABLE_KEY=${key}
 
 # apps/mobile (on a physical phone, replace 127.0.0.1 with this computer's LAN address)
 EXPO_PUBLIC_SUPABASE_URL=${url}
-EXPO_PUBLIC_SUPABASE_ANON_KEY=${key}
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${key}
 `,
     stderr: '',
   };
