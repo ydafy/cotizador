@@ -15,7 +15,7 @@ export const ADMIN_MISSING_ENV_URL = 'http://127.0.0.1:4175';
 const adminEnv = {
   VITE_APP_ENV: 'local',
   VITE_SUPABASE_URL: 'https://supabase-e2e.invalid',
-  VITE_SUPABASE_ANON_KEY: 'e2e-public-placeholder-not-a-credential',
+  VITE_SUPABASE_PUBLISHABLE_KEY: 'e2e-public-placeholder-not-a-credential',
   VITE_SENTRY_DSN: '',
   SENTRY_AUTH_TOKEN: '',
 };
@@ -65,7 +65,7 @@ export default defineConfig({
     adminServer('valid', ADMIN_URL, adminEnv),
     adminServer('missing-env', ADMIN_MISSING_ENV_URL, {
       ...adminEnv,
-      VITE_SUPABASE_ANON_KEY: '',
+      VITE_SUPABASE_PUBLISHABLE_KEY: '',
     }),
   ],
 });

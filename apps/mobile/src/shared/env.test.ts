@@ -5,7 +5,7 @@ import { parseEnv } from './env';
 const valid = {
   EXPO_PUBLIC_APP_ENV: 'local',
   EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321',
-  EXPO_PUBLIC_SUPABASE_ANON_KEY: 'local-anon-key',
+  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'local-publishable-key',
   EXPO_PUBLIC_SENTRY_DSN: undefined,
 };
 
@@ -16,7 +16,7 @@ describe('parseEnv', () => {
       env: {
         appEnv: 'local',
         supabaseUrl: 'http://127.0.0.1:55321',
-        supabaseAnonKey: 'local-anon-key',
+        supabasePublishableKey: 'local-publishable-key',
         sentryDsn: undefined,
       },
     });
@@ -35,7 +35,7 @@ describe('parseEnv', () => {
         env: {
           appEnv,
           supabaseUrl: 'https://abc.supabase.co',
-          supabaseAnonKey: 'local-anon-key',
+          supabasePublishableKey: 'local-publishable-key',
           sentryDsn: 'https://key@o1.ingest.us.sentry.io/2',
         },
       });
@@ -53,7 +53,7 @@ describe('parseEnv', () => {
       invalidVariables: [
         'EXPO_PUBLIC_APP_ENV',
         'EXPO_PUBLIC_SUPABASE_URL',
-        'EXPO_PUBLIC_SUPABASE_ANON_KEY',
+        'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
       ],
     });
   });
@@ -65,18 +65,18 @@ describe('parseEnv', () => {
     });
   });
 
-  test('rejects a Supabase URL that is not a URL and an empty anon key', () => {
+  test('rejects a Supabase URL that is not a URL and an empty publishable key', () => {
     expect(
       parseEnv({
         ...valid,
         EXPO_PUBLIC_SUPABASE_URL: '127.0.0.1:55321',
-        EXPO_PUBLIC_SUPABASE_ANON_KEY: '',
+        EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '',
       }),
     ).toEqual({
       ok: false,
       invalidVariables: [
         'EXPO_PUBLIC_SUPABASE_URL',
-        'EXPO_PUBLIC_SUPABASE_ANON_KEY',
+        'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
       ],
     });
   });

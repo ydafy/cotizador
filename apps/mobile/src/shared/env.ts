@@ -19,7 +19,7 @@ const optional = (schema: z.ZodType<string>) =>
 const schema = z.object({
   EXPO_PUBLIC_APP_ENV: z.enum(APP_ENVS),
   EXPO_PUBLIC_SUPABASE_URL: z.url({ protocol: /^https?$/ }),
-  EXPO_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   EXPO_PUBLIC_SENTRY_DSN: optional(z.url({ protocol: /^https$/ })),
 });
 
@@ -29,14 +29,14 @@ export type EnvVariable = keyof z.input<typeof schema>;
 const ENV_VARIABLES: readonly EnvVariable[] = [
   'EXPO_PUBLIC_APP_ENV',
   'EXPO_PUBLIC_SUPABASE_URL',
-  'EXPO_PUBLIC_SUPABASE_ANON_KEY',
+  'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
   'EXPO_PUBLIC_SENTRY_DSN',
 ];
 
 export interface Env {
   appEnv: AppEnv;
   supabaseUrl: string;
-  supabaseAnonKey: string;
+  supabasePublishableKey: string;
   sentryDsn: string | undefined;
 }
 
@@ -61,7 +61,7 @@ export const parseEnv = (
     env: {
       appEnv: data.EXPO_PUBLIC_APP_ENV,
       supabaseUrl: data.EXPO_PUBLIC_SUPABASE_URL,
-      supabaseAnonKey: data.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+      supabasePublishableKey: data.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
       sentryDsn: data.EXPO_PUBLIC_SENTRY_DSN,
     },
   };
@@ -71,6 +71,7 @@ export const parseEnv = (
 export const envResult: EnvResult = parseEnv({
   EXPO_PUBLIC_APP_ENV: process.env.EXPO_PUBLIC_APP_ENV,
   EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
-  EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   EXPO_PUBLIC_SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN,
 });
