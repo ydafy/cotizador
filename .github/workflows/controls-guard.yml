@@ -21,8 +21,9 @@
 # is judged by the copy it would replace. The job runs the base branch's copy of
 # the script for the same reason. The token can write, so the job must never
 # check out or run the pull request's head; scripts/ci/controls-guard.test.ts
-# fails if it does. A pull request can still add another workflow with a job
-# named controls-guard (docs/reviews.md); that test fails on such a job.
+# fails if it does. GitHub blocks `pull_request_target` in public repositories
+# unless an Actions policy allows it: the repository has one that allows it for
+# this file only (docs/reviews.md). Without it this job never starts.
 # Every third-party action is pinned to a commit with its tag in a comment;
 # scripts/ci/workflow-actions.test.ts fails otherwise.
 name: controls-guard

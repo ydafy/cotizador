@@ -74,7 +74,18 @@ gh pr edit <number> --add-label maintainer-approved
 
 A new push revokes the approval. When a pull request opens, gets a push, reopens, or gets a new base branch, the workflow removes the label, and a pull request opened with the label loses it too. The check also accepts the label only when the maintainer added it after GitHub first saw the head commit, measured by the earliest check suite of that commit, and after the latest change of the base branch. That covers a removal run that GitHub dropped from the queue. GitHub may have seen a commit earlier on another branch, so after a force-push back to an earlier head only the removal step revokes the approval. If the check says the label predates the head commit or the base change, remove the label and add it again. A label added while a removal run is still going can be removed by that run; the check then fails, so add the label again.
 
-The workflow runs on `pull_request_target`, so GitHub reads `.github/workflows/controls-guard.yml` from the default branch and a pull request that edits it cannot change its own check. A change to that file takes effect only after it merges. A pull request can still add another workflow with a job named `controls-guard` that passes, and the required check then sees a passing run. Pinning the check to the GitHub Actions app does not help, because every workflow runs as that app. A test in `scripts/ci/controls-guard.test.ts` fails when another workflow has a job with that name, which catches a copied job; it does not stop someone who means to bypass the check. A check that only another GitHub App can post, or the separate identity for agents below, would close that gap.
+The workflow runs on `pull_request_target`, so GitHub reads `.github/workflows/controls-guard.yml` from the default branch and a pull request that edits it cannot change its own check. A change to that file takes effect only after it merges. A pull request that adds another workflow with a passing job named `controls-guard` does not pass either: when runs of different workflows report that name, GitHub requires all of them to pass, and the guard's run still fails.
+
+GitHub blocks `pull_request_target` in public repositories unless an Actions policy allows it. The repository has a policy that allows it for `controls-guard.yml` only, so other workflows stay blocked. Without that policy the guard never starts and no pull request can merge, and a workflow with a job named `controls-guard` would then pass alone. To check it, or to create it again under Settings, Actions, Policies or with the API:
+
+```bash
+gh api repos/ydafy/cotizador/actions/policies
+gh api -X POST repos/ydafy/cotizador/actions/policies --input - <<'EOF'
+{"name":"controls-guard on pull_request_target","enforcement":"active",
+ "conditions":{"workflow_path":{"include":[".github/workflows/controls-guard.yml"],"exclude":[]}},
+ "rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}
+EOF
+```
 
 The check leaves out these paths on purpose:
 

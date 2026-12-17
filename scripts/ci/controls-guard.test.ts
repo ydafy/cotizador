@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -788,9 +782,8 @@ describe('runLive', () => {
 });
 
 describe('the controls-guard workflow', () => {
-  const workflowsDir = join(REPO_ROOT, '.github', 'workflows');
   const workflow = readFileSync(
-    join(workflowsDir, 'controls-guard.yml'),
+    join(REPO_ROOT, '.github', 'workflows', 'controls-guard.yml'),
     'utf8',
   );
 
@@ -810,17 +803,5 @@ describe('the controls-guard workflow', () => {
 
   it("pins Bun to the version in the base branch's package.json", () => {
     expect(workflow).toMatch(/^\s+bun-version-file: package\.json$/m);
-  });
-
-  it('is the only workflow with a job named controls-guard', () => {
-    const others = readdirSync(workflowsDir).filter(
-      (file) => /\.ya?ml$/.test(file) && file !== 'controls-guard.yml',
-    );
-    const named = others.filter((file) =>
-      /^\s*(controls-guard:|name:\s*['"]?controls-guard['"]?)\s*$/m.test(
-        readFileSync(join(workflowsDir, file), 'utf8'),
-      ),
-    );
-    expect(named).toEqual([]);
   });
 });
