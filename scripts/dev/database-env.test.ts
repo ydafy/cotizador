@@ -131,6 +131,39 @@ describe('refusals', () => {
     );
   });
 
+  test('the classic stack is selected, before running the CLI', () => {
+    let called = false;
+    const outcome = runDatabaseEnv(
+      () => {
+        called = true;
+        return { exitCode: 0, stdout: STATUS_JSON, stderr: '' };
+      },
+      { SUPABASE_EXPERIMENTAL_STACK: '0' },
+    );
+    expect(outcome).toEqual(
+      fails(
+        'bun run db:env and bun run worktree:env need stack mode, and SUPABASE_EXPERIMENTAL_STACK=0 selects the classic stack. Run unset SUPABASE_EXPERIMENTAL_STACK first, or run supabase status to see the classic stack values.\n',
+      ),
+    );
+    expect(called).toBe(false);
+  });
+
+  test('any other SUPABASE_EXPERIMENTAL_STACK value keeps stack mode', () => {
+    expect(
+      runDatabaseEnv(() => ({ exitCode: 0, stdout: STATUS_JSON, stderr: '' }), {
+        SUPABASE_EXPERIMENTAL_STACK: '1',
+      }).stdout,
+    ).toBe(EXPECTED_STDOUT);
+  });
+
+  test('supabase status does not answer in time', () => {
+    expect(run({ exitCode: 1, timedOut: true, stderr: 'partial' })).toEqual(
+      fails(
+        'supabase status did not answer within 60 seconds. Is Docker running? Start it and run the command again.\n',
+      ),
+    );
+  });
+
   test('the output is neither JSON nor KEY=value lines', () => {
     expect(run({ stdout: '' })).toEqual(
       fails(

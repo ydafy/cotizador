@@ -3,7 +3,9 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -11,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { StatusRun } from './database-env';
-import { parseArgs, runWorktreeEnv } from './worktree-env';
+import { parseArgs, runWorktreeEnv, type FileOps } from './worktree-env';
 
 const URL = 'http://127.0.0.1:24321';
 const KEY = 'sb_publishable_localtestkey';
@@ -114,12 +116,19 @@ const read = (root: string, app: string) => {
 const run = (
   root: string,
   mainRoot: string,
-  options: { force?: boolean; status?: StatusRun | (() => StatusRun) } = {},
+  options: {
+    force?: boolean;
+    status?: StatusRun | (() => StatusRun);
+    env?: Record<string, string | undefined>;
+    files?: FileOps;
+  } = {},
 ) =>
   runWorktreeEnv({
     root,
     mainRoot,
     force: options.force ?? false,
+    env: options.env,
+    files: options.files,
     status: () => {
       const status = options.status ?? STATUS;
       return typeof status === 'function' ? status() : status;
@@ -224,6 +233,112 @@ describe('worktree:env', () => {
     expect(read(root, 'mobile')).toBe(MOBILE_FILE);
   });
 
+  test('--force names the variables it drops, never their values', () => {
+    const root = checkout({
+      ...examples,
+      [`apps/admin/${LOCAL}`]: 'VITE_APP_ENV=old\n',
+      [`apps/mobile/${LOCAL}`]:
+        '# my note\nMY_EDIT=edit-value\nEXPO_PUBLIC_APP_ENV=old\nOTHER=other-value\n',
+    });
+    const outcome = run(root, checkout(mainFiles), { force: true });
+    expect(outcome).toEqual({
+      exitCode: 0,
+      stdout: [
+        'wrote apps/admin/.env.local',
+        'wrote apps/mobile/.env.local',
+        'dropped from apps/mobile/.env.local: MY_EDIT, OTHER (not in apps/mobile/.env.example)',
+        PHONE_NOTE,
+        '',
+      ].join('\n'),
+      stderr: '',
+    });
+    expect(outcome.stdout).not.toContain('value');
+    expect(read(root, 'mobile')).toBe(MOBILE_FILE);
+    expect(readdirSync(join(root, 'apps', 'mobile')).toSorted()).toEqual([
+      EXAMPLE,
+      LOCAL,
+    ]);
+  });
+
+  test('in the main checkout, --force names its own variables that it drops', () => {
+    const root = checkout({
+      ...examples,
+      ...mainFiles,
+      [`apps/admin/${LOCAL}`]: `${MAIN_ADMIN}LOCAL_ONLY=x\r\n`,
+    });
+    expect(run(root, root, { force: true }).stdout).toBe(
+      [
+        'wrote apps/admin/.env.local',
+        'dropped from apps/admin/.env.local: LOCAL_ONLY (not in apps/admin/.env.example)',
+        'wrote apps/mobile/.env.local',
+        PHONE_NOTE,
+        '',
+      ].join('\n'),
+    );
+  });
+
+  test('a failed write changes no file and leaves no temporary file', () => {
+    const root = checkout({
+      ...examples,
+      [`apps/admin/${LOCAL}`]: 'ADMIN_OLD=1\n',
+      [`apps/mobile/${LOCAL}`]: 'MOBILE_OLD=1\n',
+    });
+    const outcome = run(root, checkout(mainFiles), {
+      force: true,
+      files: {
+        write: (path, text) => {
+          if (path.includes('mobile')) throw new Error('disk full');
+          writeFileSync(path, text);
+        },
+        rename: renameSync,
+        remove: (path) => rmSync(path, { force: true }),
+      },
+    });
+    expect(outcome).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'failed to write apps/mobile/.env.local: disk full. No file was changed.\n',
+    });
+    expect(read(root, 'admin')).toBe('ADMIN_OLD=1\n');
+    expect(read(root, 'mobile')).toBe('MOBILE_OLD=1\n');
+    for (const app of ['admin', 'mobile'])
+      expect(readdirSync(join(root, 'apps', app)).toSorted()).toEqual([
+        EXAMPLE,
+        LOCAL,
+      ]);
+  });
+
+  test('a failed rename names the files already replaced and leaves no temporary file', () => {
+    const root = checkout({
+      ...examples,
+      [`apps/mobile/${LOCAL}`]: 'MOBILE_OLD=1\n',
+    });
+    const outcome = run(root, checkout(mainFiles), {
+      force: true,
+      files: {
+        write: writeFileSync,
+        rename: (from, to) => {
+          if (to.includes('mobile')) throw new Error('file is locked');
+          renameSync(from, to);
+        },
+        remove: (path) => rmSync(path, { force: true }),
+      },
+    });
+    expect(outcome).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'failed to replace apps/mobile/.env.local: file is locked. Already replaced: apps/admin/.env.local. Run it again with --force.\n',
+    });
+    expect(read(root, 'admin')).toBe(ADMIN_FILE);
+    expect(read(root, 'mobile')).toBe('MOBILE_OLD=1\n');
+    expect(readdirSync(join(root, 'apps', 'mobile')).toSorted()).toEqual([
+      EXAMPLE,
+      LOCAL,
+    ]);
+  });
+
   test('refuses and writes nothing when the stack is not running', () => {
     const root = checkout(examples);
     expect(
@@ -235,6 +350,22 @@ describe('worktree:env', () => {
       stdout: '',
       stderr:
         'supabase status failed (exit 1). Start the stack first: bun run db:start\nno stack running\n',
+    });
+    expect(read(root, 'admin')).toBeNull();
+    expect(read(root, 'mobile')).toBeNull();
+  });
+
+  test('refuses and writes nothing with the classic stack', () => {
+    const root = checkout(examples);
+    expect(
+      run(root, checkout(mainFiles), {
+        env: { SUPABASE_EXPERIMENTAL_STACK: '0' },
+      }),
+    ).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'bun run db:env and bun run worktree:env need stack mode, and SUPABASE_EXPERIMENTAL_STACK=0 selects the classic stack. Run unset SUPABASE_EXPERIMENTAL_STACK first, or run supabase status to see the classic stack values.\n',
     });
     expect(read(root, 'admin')).toBeNull();
     expect(read(root, 'mobile')).toBeNull();

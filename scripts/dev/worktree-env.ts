@@ -6,19 +6,28 @@
 // checkout, or stays empty with a notice. None of these values is secret, but the
 // command still prints only file and variable names, never a value.
 // The maintainer runs it by hand: agents may not write env files.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import {
   readLocalStack,
-  STATUS_COMMAND,
+  runStatus,
   type Outcome,
+  type StackEnv,
   type StatusRun,
 } from './database-env';
 
 const APPS = ['apps/admin', 'apps/mobile'];
 const EXAMPLE = '.env.example';
 const LOCAL = '.env.local';
+// Each file is written next to its target first, then renamed into place.
+const TEMP_SUFFIX = '.worktree-env.tmp';
 const USAGE = 'Usage: bun run worktree:env [--force]';
 const HEADER = [
   '# Written by bun run worktree:env from .env.example, this worktree',
@@ -28,6 +37,19 @@ const HEADER = [
 const PHONE_NOTE =
   "note: on a physical phone, replace 127.0.0.1 in apps/mobile/.env.local with this computer's LAN address";
 
+/** The file operations that write the targets, replaceable in tests. */
+export interface FileOps {
+  write: (path: string, text: string) => void;
+  rename: (from: string, to: string) => void;
+  remove: (path: string) => void;
+}
+
+const NODE_FILES: FileOps = {
+  write: writeFileSync,
+  rename: renameSync,
+  remove: (path) => rmSync(path, { force: true }),
+};
+
 export interface WorktreeEnvOptions {
   /** The checkout to write into. */
   root: string;
@@ -35,6 +57,9 @@ export interface WorktreeEnvOptions {
   mainRoot: string;
   force: boolean;
   status: () => StatusRun;
+  /** The environment that chooses the stack mode. */
+  env?: StackEnv;
+  files?: FileOps;
 }
 
 const fail = (message: string): Outcome => ({
@@ -84,11 +109,14 @@ interface Plan {
   target: string;
   relative: string;
   text: string;
-  notice: string | null;
+  notices: string[];
 }
 
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
 export function runWorktreeEnv(options: WorktreeEnvOptions): Outcome {
-  const stack = readLocalStack(options.status);
+  const stack = readLocalStack(options.status, options.env);
   // db:env shares these refusals; this command writes instead of printing.
   if ('exitCode' in stack)
     return {
@@ -119,8 +147,15 @@ export function runWorktreeEnv(options: WorktreeEnvOptions): Outcome {
       ? envValues(readFileSync(mainPath, 'utf8'))
       : new Map<string, string>();
 
+    const names = exampleNames(readFileSync(examplePath, 'utf8'));
+    // --force replaces the whole file: name what it loses, never a value.
+    const dropped = existsSync(target)
+      ? [...envValues(readFileSync(target, 'utf8')).keys()].filter(
+          (name) => !names.includes(name),
+        )
+      : [];
     const empty: string[] = [];
-    const body = exampleNames(readFileSync(examplePath, 'utf8')).map((name) => {
+    const body = names.map((name) => {
       if (name.endsWith('SUPABASE_URL')) return `${name}=${stack.url}`;
       if (name.endsWith('SUPABASE_PUBLISHABLE_KEY'))
         return `${name}=${stack.key}`;
@@ -132,23 +167,60 @@ export function runWorktreeEnv(options: WorktreeEnvOptions): Outcome {
     const reason = mainFound
       ? `not in the main checkout's ${relative}`
       : `the main checkout has no ${relative}`;
+    const notices: string[] = [];
+    if (dropped.length > 0)
+      notices.push(
+        `dropped from ${relative}: ${dropped.join(', ')} (not in ${app}/${EXAMPLE})`,
+      );
+    if (empty.length > 0)
+      notices.push(
+        `left empty in ${relative}: ${empty.join(', ')} (${reason})`,
+      );
     plans.push({
       target,
       relative,
       text: [...HEADER, ...body, ''].join('\n'),
-      notice:
-        empty.length > 0
-          ? `left empty in ${relative}: ${empty.join(', ')} (${reason})`
-          : null,
+      notices,
     });
   }
 
-  const out: string[] = [];
+  // Write every file next to its target before replacing any target, so a
+  // failed write changes nothing.
+  const files = options.files ?? NODE_FILES;
+  const removeTemps = (from: Plan[]) => {
+    for (const plan of from) {
+      try {
+        files.remove(plan.target + TEMP_SUFFIX);
+      } catch {
+        // A temporary file that cannot be removed does not change the target.
+      }
+    }
+  };
   for (const plan of plans) {
-    writeFileSync(plan.target, plan.text);
-    out.push(`wrote ${plan.relative}`);
-    if (plan.notice) out.push(plan.notice);
+    try {
+      files.write(plan.target + TEMP_SUFFIX, plan.text);
+    } catch (error) {
+      removeTemps(plans);
+      return fail(
+        `failed to write ${plan.relative}: ${messageOf(error)}. No file was changed.`,
+      );
+    }
   }
+  const replaced: string[] = [];
+  for (const [index, plan] of plans.entries()) {
+    try {
+      files.rename(plan.target + TEMP_SUFFIX, plan.target);
+    } catch (error) {
+      removeTemps(plans.slice(index));
+      return fail(
+        `failed to replace ${plan.relative}: ${messageOf(error)}. Already replaced: ${replaced.join(', ') || 'none'}. Run it again with --force.`,
+      );
+    }
+    replaced.push(plan.relative);
+  }
+
+  const out: string[] = [];
+  for (const plan of plans) out.push(`wrote ${plan.relative}`, ...plan.notices);
   out.push(PHONE_NOTE);
   return { exitCode: 0, stdout: `${out.join('\n')}\n`, stderr: '' };
 }
@@ -183,14 +255,8 @@ if (import.meta.main) {
     root,
     mainRoot,
     force: parsed.force,
-    status: () => {
-      const run = Bun.spawnSync(STATUS_COMMAND, { cwd: root });
-      return {
-        exitCode: run.exitCode,
-        stdout: run.stdout.toString(),
-        stderr: run.stderr.toString(),
-      };
-    },
+    status: () => runStatus(root),
+    env: process.env,
   });
   process.stdout.write(outcome.stdout);
   process.stderr.write(outcome.stderr);
