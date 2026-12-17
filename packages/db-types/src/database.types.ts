@@ -9,16 +9,172 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      [_ in never]: never;
+      companies: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+        };
+        Relationships: [];
+      };
+      invitations: {
+        Row: {
+          accepted_at: string | null;
+          accepted_by: string | null;
+          company_id: string;
+          created_at: string;
+          display_name: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          phone_e164: string;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          role: Database['public']['Enums']['company_role'];
+          status: Database['public']['Enums']['invitation_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          company_id: string;
+          created_at?: string;
+          display_name: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          phone_e164: string;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          role: Database['public']['Enums']['company_role'];
+          status?: Database['public']['Enums']['invitation_status'];
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          company_id?: string;
+          created_at?: string;
+          display_name?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          phone_e164?: string;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          role?: Database['public']['Enums']['company_role'];
+          status?: Database['public']['Enums']['invitation_status'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'invitations_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      memberships: {
+        Row: {
+          company_id: string;
+          created_at: string;
+          display_name: string;
+          id: string;
+          invitation_id: string;
+          phone_e164: string;
+          removed_at: string | null;
+          removed_by: string | null;
+          role: Database['public']['Enums']['company_role'];
+          status: Database['public']['Enums']['membership_status'];
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          created_at?: string;
+          display_name: string;
+          id?: string;
+          invitation_id: string;
+          phone_e164: string;
+          removed_at?: string | null;
+          removed_by?: string | null;
+          role: Database['public']['Enums']['company_role'];
+          status?: Database['public']['Enums']['membership_status'];
+          user_id: string;
+        };
+        Update: {
+          company_id?: string;
+          created_at?: string;
+          display_name?: string;
+          id?: string;
+          invitation_id?: string;
+          phone_e164?: string;
+          removed_at?: string | null;
+          removed_by?: string | null;
+          role?: Database['public']['Enums']['company_role'];
+          status?: Database['public']['Enums']['membership_status'];
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'memberships_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'memberships_invitation_id_fkey';
+            columns: ['invitation_id'];
+            isOneToOne: false;
+            referencedRelation: 'invitations';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      claim_invitation: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          company_id: string;
+          created_at: string;
+          display_name: string;
+          id: string;
+          invitation_id: string;
+          phone_e164: string;
+          removed_at: string | null;
+          removed_by: string | null;
+          role: Database['public']['Enums']['company_role'];
+          status: Database['public']['Enums']['membership_status'];
+          user_id: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'memberships';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
     };
     Enums: {
-      [_ in never]: never;
+      company_role: 'owner' | 'seller';
+      invitation_status: 'pending' | 'accepted' | 'revoked' | 'expired';
+      membership_status: 'active' | 'removed';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -145,6 +301,10 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      company_role: ['owner', 'seller'],
+      invitation_status: ['pending', 'accepted', 'revoked', 'expired'],
+      membership_status: ['active', 'removed'],
+    },
   },
 } as const;

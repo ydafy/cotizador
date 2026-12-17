@@ -11,6 +11,7 @@ Which question each doc answers. Start at the root [`AGENTS.md`](../AGENTS.md) f
 - [`findings.md`](findings.md): How do I record a bug, gap, idea, or vulnerability outside the current task?
 - [`worktrees.md`](worktrees.md): How do I create or remove a parallel worktree?
 - [`reviews.md`](reviews.md): When does a pull request need a CodeRabbit review, and how do I request one?
+- [`../scripts/ops/README.md`](../scripts/ops/README.md): How do I create a company and the invitation of its first owner?
 
 ## Reference
 

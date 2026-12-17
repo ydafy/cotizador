@@ -43,6 +43,8 @@ const base = {
     body: { ...fromToken(typography.body), color: 'textPrimary' },
     caption: { ...fromToken(typography.caption), color: 'textSecondary' },
     button: fromToken(typography.button),
+    // Text typed in a field; 16 px so a focused field never zooms.
+    input: { ...fromToken(typography.input), color: 'textPrimary' },
   },
 } as const;
 

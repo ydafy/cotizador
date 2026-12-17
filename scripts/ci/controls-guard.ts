@@ -84,8 +84,6 @@ export const CONTROL_PATHS = [
 // Patterns that match no tracked file today, kept so a new file of that kind
 // is a control from its first pull request. Each needs a reason.
 export const EMPTY_CONTROL_PATHS: Record<string, string> = {
-  'scripts/verify/*.harness.ts':
-    'run-harnesses.ts runs every harness in the database job; none exists yet',
   '**/.oxlintrc*':
     'Oxlint also reads .oxlintrc.json; the repository uses oxlint.config.ts',
   '**/prettier.config.*':
