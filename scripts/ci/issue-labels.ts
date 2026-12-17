@@ -79,6 +79,34 @@ type Problem = 'missing' | 'repeated' | 'many' | 'unmatched';
 type Resolved =
   { group: Group; label: string } | { group: Group; problem: Problem };
 
+// Blanks every line inside a fenced code block, so a `### ` line typed into a
+// free-text answer (such as Evidence, which the form renders as a fence) is
+// never read as a heading. A fence closes only with the same character, at
+// least as long, and nothing after it, as in CommonMark. An unclosed fence
+// runs to the end of the body.
+function outsideFences(lines: string[]): string[] {
+  let open: { char: string; length: number } | undefined;
+  return lines.map((line) => {
+    const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (open === undefined) {
+      if (fence?.[1] === undefined) return line;
+      const char = fence[1][0] ?? '`';
+      if (char === '`' && fence[2]?.includes('`')) return line;
+      open = { char, length: fence[1].length };
+      return '';
+    }
+    const marker = fence?.[1];
+    if (
+      marker !== undefined &&
+      marker[0] === open.char &&
+      marker.length >= open.length &&
+      fence?.[2]?.trim() === ''
+    )
+      open = undefined;
+    return '';
+  });
+}
+
 function answerLines(lines: string[], heading: string): string[] | undefined {
   const start = lines.indexOf(`### ${heading}`);
   if (start === -1) return undefined;
@@ -215,7 +243,7 @@ export function main(argv: string[], io: Io): number {
     return 1;
   }
 
-  const lines = data.body.split(/\r?\n/);
+  const lines = outsideFences(data.body.split(/\r?\n/));
   const resolved = GROUPS.map((group) => resolve(lines, group));
   const add: string[] = [];
   const remove: string[] = [];
@@ -248,8 +276,20 @@ export function main(argv: string[], io: Io): number {
     if (edit.exitCode !== 0) return fail('edit', edit.stderr);
   }
 
-  const failed = resolved.filter((result) => 'problem' in result);
-  if (failed.length === 0) return 0;
+  // A label already in the group wins over an answer the labeler cannot read,
+  // such as an issue opened from an older form, so it comments only on the
+  // groups that would stay without a label.
+  const unreadable = resolved.filter((result) => 'problem' in result);
+  const failed = unreadable.filter(
+    ({ group }) => !data.labels.some((name) => name.startsWith(group.prefix)),
+  );
+  if (failed.length === 0) {
+    if (unreadable.length > 0)
+      io.out(
+        `#${issue}: kept the labels already set for the answers it could not read\n`,
+      );
+    return 0;
+  }
 
   const posted = data.comments.some(
     (comment) =>
