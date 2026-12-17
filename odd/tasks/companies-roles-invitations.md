@@ -89,3 +89,4 @@ Issue #16, the first step of the walking skeleton in roadmap #14. A company has 
   - New migration `20261217035912_guard_owner_place_and_removed_members.sql`. Its index carries an inline `squawk-ignore require-concurrent-index-creation`, because a migration runs in one transaction and the table holds a handful of rows. The parent approved this, and `.squawk.toml` is unchanged.
   - The 14 minors were fixed as well.
   - The maintainer confirmed the product rule: "Un solo dueño por empresa en la v1".
+- L38 (2026-12-17): CodeRabbit's second review (round 2, on 5a3dad9): 2 comments. Major, fixed in docs: `docs/go-live.md` had moved the account-deletion check to the iOS section, but Google Play's account deletion policy applies to the Android pilot too, so the check is back under "Privacy and terms" for Play. Minor (recheck expiry after the owner lock in `claim_invitation`) went to #114, because after round 2 only critical or major findings change code.

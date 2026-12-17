@@ -85,6 +85,7 @@ Vercel:
 - [ ] Aviso de privacidad under the LFPDPPP, in Spanish, reachable from the mobile app, the admin, and the store listings.
 - [ ] Términos y condiciones accepted by each company.
 - [ ] Google Play data safety form filled from what the apps actually collect.
+- [ ] Account deletion checked against Google Play's account deletion policy: a user can ask to delete their account from the app and from a web link that the store listing shows. It applies because the app creates an account when an invited person signs in. Deleting an account keeps the company's history: `memberships.user_id` refuses a silent delete (`on delete restrict`), so the deletion flow decides what to anonymize.
 
 ## Observability
 
