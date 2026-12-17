@@ -22,6 +22,7 @@ GitHub:
 
 - [x] Environments `staging` and `production` (Settings, Environments), each limited to the `main` branch. `production` lists the maintainer as a required reviewer. Before that approval, `deploy-production.yml` refuses a commit whose `ci` run on main or whose `deploy-staging` deploy did not succeed.
 - [ ] Secrets in `staging`: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_STAGING_PROJECT_REF`, `SUPABASE_STAGING_DB_PASSWORD`. Secrets in `production`: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PRODUCTION_PROJECT_REF`, `SUPABASE_PRODUCTION_DB_PASSWORD`. The access token is a Supabase personal access token; the deploy fails and names any secret that is missing.
+- [ ] Secrets for `bootstrap-company.yml` in `staging` and in `production`: `SUPABASE_URL`, the project URL, and `SUPABASE_SECRET_KEY`, a secret key (`sb_secret_...`) created for this workflow in the Dashboard (Project Settings, API Keys), each of that environment's own project. The run fails and names any secret that is missing.
 - [x] Required checks in the `main` ruleset: `check`, `database`, `e2e`, `commits`, `migration-order`.
 - [ ] Renovate GitHub app installed on this repository only, and its onboarding pull request merged.
 - [x] CodeRabbit app enabled for this repository.
@@ -73,7 +74,7 @@ Vercel:
 - [ ] Migrations applied by CI only, first to staging, then to production.
 - [ ] Supabase security and performance advisors clean on production.
 - [ ] Backups and their retention confirmed for the production plan.
-- [ ] The pilot company and its owner created through the app or a reviewed migration, never by hand.
+- [ ] The pilot company and its owner invitation created by the `bootstrap-company` workflow, never by hand or in a migration: run it once on staging, for the maintainer's own tests, and once on production for the pilot (Actions, bootstrap-company, Run workflow, with the environment, the company name, and the owner's phone and name). Then the owner signs in with that phone and the app claims the invitation. How to run it and what it prints: [`scripts/ops/README.md`](../scripts/ops/README.md).
 
 ## Privacy and terms
 
