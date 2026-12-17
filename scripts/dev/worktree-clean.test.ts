@@ -1569,7 +1569,7 @@ describe('planStaleStacks', () => {
     );
 
   test('keeps checked-out and running stacks with a reason, and marks the rest of this repository stale', () => {
-    const m1 = stack('m1', MAIN, 'main');
+    const m1 = stack('m1', MAIN, 'main', true);
     const m2 = stack('m2', MAIN, 'feat/old');
     const w1 = stack('w1', 'C:\\DEV\\cotizador-worktrees\\feature', 'feat/x');
     const w2 = stack('w2', TARGET, 'feat/y', true);
@@ -1593,14 +1593,18 @@ describe('planStaleStacks', () => {
       planStaleStacks({ mainRoot: MAIN, worktrees, stacks, folderExists }),
     ).toEqual({
       kept: [
-        { stack: m1, reason: 'its branch is checked out there' },
-        { stack: w1, reason: 'its branch is checked out there' },
+        {
+          stack: m1,
+          reason:
+            'its branch is checked out there, running: stop it with supabase stack stop --stack m1 when you are done',
+        },
+        { stack: w1, reason: 'its branch is checked out there, stopped' },
         {
           stack: w2,
           reason:
             'running: stop it with supabase stack stop --stack w2, then run this command again',
         },
-        { stack: d1, reason: 'its branch is checked out there' },
+        { stack: d1, reason: 'its branch is checked out there, stopped' },
       ],
       stale: [
         {

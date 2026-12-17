@@ -93,7 +93,8 @@ Supabase CLI or Docker does not answer, it refuses and changes nothing.
 --stale-stacks lists the Supabase stacks of this repository, whose project
 root is the main checkout or a folder under <main checkout>-worktrees. It
 keeps the stack of each branch checked out in its folder and every running
-stack, and prints why. With --yes it destroys the others. It never runs
+stack, and prints why and whether a checked-out one runs. With --yes it
+destroys the others. It never runs
 supabase stack prune, which destroys stacks of every project on the machine.
 
 With --yes, when the move fails because a process holds the folder, it closes
@@ -704,6 +705,7 @@ export interface StackDecision {
  * Sorts the stacks of this repository, in their order, and leaves out every
  * other stack. A stack is kept when its branch is checked out in its folder,
  * by the main checkout or a worktree whose folder exists, or when it runs.
+ * A kept checked-out stack says whether it runs, so a forgotten one shows.
  * Every other stack of this repository is stale.
  */
 export function planStaleStacks(input: {
@@ -724,7 +726,12 @@ export function planStaleStacks(input: {
         input.folderExists(wt.path),
     );
     if (current)
-      kept.push({ stack, reason: 'its branch is checked out there' });
+      kept.push({
+        stack,
+        reason: stack.running
+          ? `its branch is checked out there, running: stop it with supabase stack stop --stack ${stack.id} when you are done`
+          : 'its branch is checked out there, stopped',
+      });
     else if (stack.running)
       kept.push({
         stack,
