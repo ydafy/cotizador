@@ -19,6 +19,8 @@ const OWNER_CODE = '333333';
 const MASKED_OWNER = '*********0003';
 // Never signs in, so it needs no test code.
 const SECOND_PHONE = '+525500000004';
+// Only ever refused: a company that already has an owner gets no second one.
+const THIRD_PHONE = '+525500000005';
 const SCRIPT = join(import.meta.dir, '..', 'ops', 'bootstrap-company.ts');
 const RUN_ID = crypto.randomUUID();
 const PREFIX = `Harness bootstrap ${RUN_ID}`;
@@ -193,7 +195,7 @@ async function cleanUp(): Promise<void> {
 async function main(): Promise<void> {
   // A leftover account or invitation for these phones would change what the script
   // finds. Stop instead of deleting data this run did not create.
-  for (const phone of [OWNER_PHONE, SECOND_PHONE]) {
+  for (const phone of [OWNER_PHONE, SECOND_PHONE, THIRD_PHONE]) {
     if ((await usersWithPhone(phone)) !== 0) {
       throw new Error(
         `An auth user with ${phone} already exists; remove it first.`,
@@ -299,6 +301,20 @@ async function main(): Promise<void> {
     'the run after the claim changed no row',
   );
 
+  // A company with an active owner gets no owner invitation for another phone.
+  const secondOwner = bootstrap(pilot, SECOND_PHONE, 'Second owner');
+  check(
+    secondOwner.exitCode === 1 &&
+      secondOwner.stderr.includes('already has an active owner') &&
+      !secondOwner.stderr.includes(OWNER_PHONE.slice(1)),
+    'another phone for a company with an active owner is refused with exit 1',
+    secondOwner,
+  );
+  check(
+    Bun.deepEquals(await snapshot(pilot), claimedSnapshot),
+    'the refused run changed no row of that company',
+  );
+
   // A user belongs to one company in v1: the script refuses, and creates nothing.
   const other = `${PREFIX} other`;
   const refused = bootstrap(other, OWNER_PHONE, 'Harness owner');
@@ -330,6 +346,23 @@ async function main(): Promise<void> {
       afterResume.invitations[0].role === 'owner',
     'a run after a half-finished one reuses the company and creates the invitation',
     { resumed, afterResume },
+  );
+
+  // A company with a pending owner invitation gets no owner invitation for another
+  // phone.
+  const competing = bootstrap(halfDone, THIRD_PHONE, 'Third owner');
+  check(
+    competing.exitCode === 1 &&
+      competing.stderr.includes(
+        'already has a pending owner invitation for another phone',
+      ) &&
+      !competing.stderr.includes(SECOND_PHONE.slice(1)),
+    'another phone for a company with a pending owner invitation is refused with exit 1',
+    competing,
+  );
+  check(
+    Bun.deepEquals(await snapshot(halfDone), afterResume),
+    'the refused run changed no row of that company',
   );
 
   // A revoked owner invitation gets a new pending one; the revoked row stays.

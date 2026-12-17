@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   bootstrapCompany,
   dataApi,
+  DataApiError,
   maskPhone,
   parseArgs,
   resolveConnection,
@@ -12,6 +13,7 @@ import {
 import type { DataApi, Input, Row } from './bootstrap-company';
 
 const PHONE = '+525512345678';
+const OTHER_PHONE = '+525587654321';
 const MASKED = '*********5678';
 const NOW = new Date('2026-12-16T12:00:00Z');
 const LATER = '2026-12-23T12:00:00+00:00';
@@ -255,7 +257,7 @@ function fakeApi(
     invitations: [...(seed.invitations ?? [])],
     memberships: [...(seed.memberships ?? [])],
   };
-  const failures: Record<string, string[]> = {};
+  const failures: Record<string, Error[]> = {};
   let ids = 0;
   const api: DataApi = {
     select(table, filters) {
@@ -269,7 +271,7 @@ function fakeApi(
     },
     insert(table, row) {
       const failure = failures[table]?.shift();
-      if (failure) return Promise.reject(new Error(failure));
+      if (failure) return Promise.reject(failure);
       const created: Row = { id: `${table}-${++ids}`, ...row };
       if (table === 'invitations') {
         for (const old of tables.invitations ?? []) {
@@ -302,6 +304,15 @@ const invitation = (fields: Row): Row => ({
   expires_at: LATER,
   ...fields,
 });
+
+// A 4xx from PostgREST refused the write; a 5xx, a gateway error or a lost
+// response leaves it unknown.
+const refused = (message: string) => new DataApiError(message, true);
+const unknown = (message: string) => new DataApiError(message, false);
+const UNKNOWN_COMPANY =
+  'Unknown outcome: creating the company failed: companies: 503 upstream timeout. The company may exist now. Running the same command again is safe: it reuses a company with this name and creates only what is missing.\n';
+const UNKNOWN_INVITATION =
+  'Unknown outcome: creating the owner invitation failed: invitations: 503 upstream timeout. The invitation may exist now. Running the same command again is safe: it does nothing when the invitation exists and creates it when it does not.\n';
 
 const run = (api: DataApi) => bootstrapCompany(INPUT, api, () => NOW);
 
@@ -391,12 +402,12 @@ describe('bootstrapping a company', () => {
 
   test('a first run that stopped after the company finishes on the next run', async () => {
     const { api, tables, failures } = fakeApi();
-    failures.invitations = ['invitations: 503 upstream timeout'];
+    failures.invitations = [refused('invitations: 409 conflict')];
     expect(await run(api)).toEqual({
       exitCode: 1,
       stdout: 'Created the company "Concretos Piloto" (companies-1).\n',
       stderr:
-        'The owner invitation was not created: invitations: 503 upstream timeout\nThe company "Concretos Piloto" (companies-1) exists without it. Run the same command again: it reuses the company and creates the invitation.\n',
+        'The owner invitation was not created: invitations: 409 conflict\nThe company "Concretos Piloto" (companies-1) exists without it. Run the same command again: it reuses the company and creates the invitation.\n',
     });
     expect(tables.companies).toHaveLength(1);
     expect(tables.invitations).toEqual([]);
@@ -490,18 +501,150 @@ describe('bootstrapping a company', () => {
     });
   });
 
-  test('a failed company insert says nothing was created', async () => {
+  test('a refused company insert says nothing was changed', async () => {
     const { api, tables, failures } = fakeApi();
-    failures.companies = ['companies: 500 boom'];
+    failures.companies = [refused('companies: 400 bad request')];
     expect(await run(api)).toEqual({
       exitCode: 1,
       stdout: '',
       stderr:
-        'Refused: the Data API failed: companies: 500 boom. Nothing was changed.\n',
+        'Refused: the Data API failed: companies: 400 bad request. Nothing was changed.\n',
     });
     expect(tables.companies).toEqual([]);
   });
+
+  test('a company insert with an unknown outcome says so, and a rerun is safe', async () => {
+    const { api, tables, failures } = fakeApi();
+    failures.companies = [unknown('companies: 503 upstream timeout')];
+    expect(await run(api)).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr: UNKNOWN_COMPANY,
+    });
+    expect(tables.companies).toEqual([]);
+  });
+
+  test('an error that is not a DataApiError counts as an unknown outcome', async () => {
+    const { api, failures } = fakeApi();
+    failures.companies = [new Error('companies: 503 upstream timeout')];
+    expect((await run(api)).stderr).toBe(UNKNOWN_COMPANY);
+  });
+
+  test('an owner invitation with an unknown outcome after a new company says so', async () => {
+    const { api, tables, failures } = fakeApi();
+    failures.invitations = [unknown('invitations: 503 upstream timeout')];
+    expect(await run(api)).toEqual({
+      exitCode: 1,
+      stdout: 'Created the company "Concretos Piloto" (companies-1).\n',
+      stderr: UNKNOWN_INVITATION,
+    });
+    expect(tables.companies).toHaveLength(1);
+  });
+
+  test('an owner invitation with an unknown outcome in an existing company says so', async () => {
+    const { api, failures } = fakeApi({ companies: [company] });
+    failures.invitations = [unknown('invitations: 503 upstream timeout')];
+    expect(await run(api)).toEqual({
+      exitCode: 1,
+      stdout: 'The company "Concretos Piloto" (c1) already exists.\n',
+      stderr: UNKNOWN_INVITATION,
+    });
+  });
+
+  test('a refused owner invitation in an existing company says nothing was changed', async () => {
+    const { api, tables, failures } = fakeApi({ companies: [company] });
+    failures.invitations = [refused('invitations: 409 conflict')];
+    expect(await run(api)).toEqual({
+      exitCode: 1,
+      stdout: 'The company "Concretos Piloto" (c1) already exists.\n',
+      stderr:
+        'Refused: the Data API failed: invitations: 409 conflict. Nothing was changed.\n',
+    });
+    expect(tables.invitations).toEqual([]);
+  });
 });
+
+describe('a company that already has an owner with another phone', () => {
+  const otherOwner = {
+    company_id: 'c1',
+    phone_e164: OTHER_PHONE,
+    role: 'owner',
+    status: 'active',
+  };
+
+  test('refuses when the company has an active owner', async () => {
+    const { api, tables } = fakeApi({
+      companies: [company],
+      memberships: [otherOwner],
+    });
+    const before = structuredClone(tables);
+    const outcome = await run(api);
+    expect(outcome).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'Refused: the company "Concretos Piloto" (c1) already has an active owner. Adding another owner is not supported yet. Nothing was changed.\n',
+    });
+    expect(outcome.stderr).not.toContain(OTHER_PHONE.slice(1));
+    expect(tables).toEqual(before);
+  });
+
+  test('refuses when the company has a pending, unexpired owner invitation', async () => {
+    const { api, tables } = fakeApi({
+      companies: [company],
+      invitations: [invitation({ phone_e164: OTHER_PHONE })],
+    });
+    const before = structuredClone(tables);
+    const outcome = await run(api);
+    expect(outcome).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr: `Refused: the company "Concretos Piloto" (c1) already has a pending owner invitation for another phone, which expires at ${LATER}. Adding another owner is not supported yet. Nothing was changed.\n`,
+    });
+    expect(outcome.stderr).not.toContain(OTHER_PHONE.slice(1));
+    expect(tables).toEqual(before);
+  });
+
+  test.each([
+    ['revoked', invitation({ phone_e164: OTHER_PHONE, status: 'revoked' })],
+    ['expired', invitation({ phone_e164: OTHER_PHONE, status: 'expired' })],
+    [
+      'pending past its expiry',
+      invitation({ phone_e164: OTHER_PHONE, expires_at: EARLIER }),
+    ],
+    [
+      'a removed owner membership',
+      { ...otherOwner, status: 'removed', id: 'm1' },
+    ],
+  ])(
+    'does not count another phone whose owner access is %s',
+    async (_, row) => {
+      const seed =
+        'role' in row && !('display_name' in row)
+          ? { companies: [company], memberships: [row] }
+          : { companies: [company], invitations: [row] };
+      const { api, tables } = fakeApi(seed);
+      expect((await run(api)).exitCode).toBe(0);
+      expect(
+        tables.invitations?.filter(
+          (r) => r.phone_e164 === PHONE && r.status === 'pending',
+        ),
+      ).toHaveLength(1);
+    },
+  );
+
+  test('still does nothing for the same phone, which owns the company', async () => {
+    const { api, tables } = fakeApi({
+      companies: [company],
+      invitations: [invitation({})],
+    });
+    const before = structuredClone(tables);
+    expect((await run(api)).exitCode).toBe(0);
+    expect(tables).toEqual(before);
+  });
+});
+
+const throwingFetch = () => Promise.reject(new TypeError('fetch failed'));
 
 type Request = { url: string; method: string; headers: Headers; body?: string };
 
@@ -571,9 +714,55 @@ describe('the Data API client', () => {
     const { fetchImpl } = recordingFetch([
       { status: 401, body: { message: 'Invalid API key' } },
     ]);
-    expect(
-      dataApi(connection, fetchImpl).select('companies', {}),
-    ).rejects.toThrow('companies: 401 Invalid API key');
+    // Awaited, so a changed message fails this test instead of going unnoticed.
+    const error: unknown = await dataApi(connection, fetchImpl)
+      .select('companies', {})
+      .then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+    expect(error).toBeInstanceOf(DataApiError);
+    expect(error instanceof Error && error.message).toBe(
+      'companies: 401 Invalid API key',
+    );
+  });
+
+  test.each([
+    [409, { message: 'duplicate key' }, true],
+    [400, { message: 'bad request' }, true],
+    [401, { message: 'Invalid API key' }, true],
+    [500, { message: 'boom' }, false],
+    [502, 'Bad Gateway', false],
+    [504, 'Gateway Timeout', false],
+  ])(
+    'an insert answered %d with %j has definite %p',
+    async (code, body, definite) => {
+      const { fetchImpl } = recordingFetch([{ status: code, body }]);
+      const error: unknown = await dataApi(connection, fetchImpl)
+        .insert('companies', { name: 'A' })
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(DataApiError);
+      expect(error instanceof DataApiError && error.definite).toBe(definite);
+    },
+  );
+
+  test('an insert whose fetch throws has an unknown outcome', async () => {
+    const error: unknown = await dataApi(connection, throwingFetch)
+      .insert('companies', { name: 'A' })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(DataApiError);
+    expect(error instanceof DataApiError && error.definite).toBe(false);
+    expect(error instanceof Error && error.message).toBe(
+      'companies: fetch failed',
+    );
+  });
+
+  test('a 2xx insert without a row has an unknown outcome', async () => {
+    const { fetchImpl } = recordingFetch([{ status: 201, body: [] }]);
+    const error: unknown = await dataApi(connection, fetchImpl)
+      .insert('companies', { name: 'A' })
+      .catch((caught: unknown) => caught);
+    expect(error instanceof DataApiError && error.definite).toBe(false);
   });
 });
 
@@ -582,8 +771,6 @@ const deps = (fetchImpl: ReturnType<typeof recordingFetch>['fetchImpl']) => ({
   fetch: fetchImpl,
   now: () => NOW,
 });
-
-const throwingFetch = () => Promise.reject(new TypeError('fetch failed'));
 
 describe('running the command', () => {
   const env = {
@@ -662,6 +849,23 @@ describe('running the command', () => {
       phone_e164: PHONE,
       display_name: 'Dueña Piloto',
       role: 'owner',
+    });
+  });
+
+  test('a 503 on the company insert reports an unknown outcome', async () => {
+    const { fetchImpl } = recordingFetch([
+      { status: 200, body: [] },
+      { status: 200, body: [] },
+      { status: 503, body: 'upstream timeout' },
+    ]);
+    const outcome = await runBootstrap(ARGS, env, deps(fetchImpl));
+    expect(outcome).toEqual({
+      exitCode: 1,
+      stdout: 'Using SUPABASE_URL https://abc.supabase.co.\n',
+      stderr: UNKNOWN_COMPANY.replace(
+        'companies: 503 upstream timeout',
+        'companies: 503 "upstream timeout"',
+      ),
     });
   });
 

@@ -29,18 +29,21 @@ bun run ops:bootstrap-company --company-name "Concretos de prueba" --owner-phone
 
 It is safe to run twice with the same inputs. It looks for a company with exactly that name and reuses it, so it never creates a second one. Then:
 
-| What it finds for that company and phone                           | What it does                                                    | Exit |
-| ------------------------------------------------------------------ | --------------------------------------------------------------- | ---- |
-| No company with that name                                          | Creates the company and the owner invitation                    | 0    |
-| A pending owner invitation that has not expired                    | Nothing                                                         | 0    |
-| An active owner membership                                         | Nothing                                                         | 0    |
-| The company, and no pending owner invitation (revoked or expired)  | Creates a new pending owner invitation; the old row stays       | 0    |
-| The company without any invitation, from a run that stopped        | Creates the owner invitation                                    | 0    |
-| Two companies with that name                                       | Refuses and changes nothing                                     | 1    |
-| An active membership of the phone in another company, or as seller | Refuses and changes nothing: a user belongs to one company (v1) | 1    |
-| A pending seller invitation for the phone in that company          | Refuses and changes nothing: the owner revokes it first         | 1    |
+| What it finds for that company and phone                                    | What it does                                                            | Exit |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---- |
+| No company with that name                                                   | Creates the company and the owner invitation                            | 0    |
+| A pending owner invitation that has not expired                             | Nothing                                                                 | 0    |
+| An active owner membership                                                  | Nothing                                                                 | 0    |
+| The company, and no pending owner invitation (revoked or expired)           | Creates a new pending owner invitation; the old row stays               | 0    |
+| The company without any invitation, from a run that stopped                 | Creates the owner invitation                                            | 0    |
+| Two companies with that name                                                | Refuses and changes nothing                                             | 1    |
+| An active membership of the phone in another company, or as seller          | Refuses and changes nothing: a user belongs to one company (v1)         | 1    |
+| A pending seller invitation for the phone in that company                   | Refuses and changes nothing: the owner revokes it first                 | 1    |
+| An active owner, or a pending unexpired owner invitation, for another phone | Refuses and changes nothing: adding a second owner is not supported yet | 1    |
 
-When a run creates the company and then fails to create the invitation, it exits 1 and says that the company exists without it. Run the same command again: it finishes the job.
+When a run creates the company and then the Data API refuses the invitation, it exits 1 and says that the company exists without it. Run the same command again: it finishes the job.
+
+When a write fails in a way that it may still have committed (the connection broke after the request was sent, or the API answered 5xx or a gateway error), the run exits 1 with `Unknown outcome` instead of `Nothing was changed`. Running the same command again is safe: it reuses the company and does nothing when the invitation exists. A 4xx answer is a refusal before any write, and only that says `Nothing was changed`.
 
 Bad input, a missing secret, and an error from the Data API also exit 1 with a message.
 

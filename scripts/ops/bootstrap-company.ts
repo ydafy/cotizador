@@ -67,6 +67,20 @@ export interface DataApi {
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
+// A failed Data API call. `definite` is true when PostgREST answered 4xx, so a write
+// was refused and nothing changed. A 5xx, a gateway error, a lost response or a 2xx
+// without the row leave a write's outcome unknown: the row may exist.
+export class DataApiError extends Error {
+  constructor(
+    message: string,
+    readonly definite: boolean,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = 'DataApiError';
+  }
+}
+
 const FLAG_NAMES: Flag[] = ['--company-name', '--owner-phone', '--owner-name'];
 
 function isFlag(name: string): name is Flag {
@@ -252,7 +266,9 @@ export function dataApi(connection: Connection, fetchImpl: Fetch): DataApi {
     try {
       response = await fetchImpl(url, init);
     } catch (error) {
-      throw new Error(`${table}: ${errorText(error)}`, { cause: error });
+      throw new DataApiError(`${table}: ${errorText(error)}`, false, {
+        cause: error,
+      });
     }
     const raw = await response.text();
     let body: unknown;
@@ -264,7 +280,12 @@ export function dataApi(connection: Connection, fetchImpl: Fetch): DataApi {
     if (!response.ok) {
       const message =
         isRow(body) && typeof body.message === 'string' ? body.message : raw;
-      throw new Error(`${table}: ${response.status} ${message}`.trim());
+      // PostgREST answers 4xx before it writes. A 5xx or a gateway error may come
+      // after the write committed.
+      throw new DataApiError(
+        `${table}: ${response.status} ${message}`.trim(),
+        response.status < 500,
+      );
     }
     return body;
   };
@@ -280,7 +301,10 @@ export function dataApi(connection: Connection, fetchImpl: Fetch): DataApi {
         { method: 'GET', headers },
       );
       if (!isRowList(body)) {
-        throw new Error(`${table}: the Data API did not return a list.`);
+        throw new DataApiError(
+          `${table}: the Data API did not return a list.`,
+          true,
+        );
       }
       return body;
     },
@@ -296,11 +320,19 @@ export function dataApi(connection: Connection, fetchImpl: Fetch): DataApi {
       });
       const created: unknown = Array.isArray(body) ? body[0] : undefined;
       if (!isRow(created)) {
-        throw new Error(`${table}: the Data API returned no inserted row.`);
+        throw new DataApiError(
+          `${table}: the Data API returned no inserted row.`,
+          false,
+        );
       }
       return created;
     },
   };
+}
+
+// Only a DataApiError says a write was refused; any other error leaves it unknown.
+function isDefinite(error: unknown): boolean {
+  return error instanceof DataApiError && error.definite;
 }
 
 const text = (value: unknown): string =>
@@ -324,6 +356,26 @@ export async function bootstrapCompany(
     stdout: out.join(''),
     stderr: '',
   });
+  // A write that failed after it may have committed: the row may exist.
+  const unknownOutcome = (what: string, error: unknown, rerun: string) => ({
+    exitCode: 1 as const,
+    stdout: out.join(''),
+    stderr: `Unknown outcome: creating ${what} failed: ${errorText(error)}. ${rerun}\n`,
+  });
+  const companyUnknown = (error: unknown) =>
+    unknownOutcome(
+      'the company',
+      error,
+      'The company may exist now. Running the same command again is safe: it reuses a company with this name and creates only what is missing.',
+    );
+  const invitationUnknown = (error: unknown) =>
+    unknownOutcome(
+      'the owner invitation',
+      error,
+      'The invitation may exist now. Running the same command again is safe: it does nothing when the invitation exists and creates it when it does not.',
+    );
+  const isLive = (row: Row) =>
+    new Date(text(row.expires_at)).getTime() > now().getTime();
 
   let company: Row | undefined;
   try {
@@ -364,11 +416,10 @@ export async function bootstrapCompany(
       // the database mark it expired (invitations_expire_stale_pending).
       const pending = await api.select('invitations', {
         company_id: text(company.id),
-        phone_e164: ownerPhone,
         status: 'pending',
       });
       const live = pending.find(
-        (row) => new Date(text(row.expires_at)).getTime() > now().getTime(),
+        (row) => row.phone_e164 === ownerPhone && isLive(row),
       );
       if (live?.role === 'owner') {
         out.push(
@@ -381,15 +432,41 @@ export async function bootstrapCompany(
           `${masked} has a pending ${text(live.role)} invitation in ${label()} until ${text(live.expires_at)}. The owner revokes it first.`,
         );
       }
+      // One owner per company for now: adding another owner is a later product
+      // decision, so another phone's active owner or live owner invitation refuses.
+      const owners = await api.select('memberships', {
+        company_id: text(company.id),
+        role: 'owner',
+        status: 'active',
+      });
+      if (owners.length > 0) {
+        return refuse(
+          `${label()} already has an active owner. Adding another owner is not supported yet.`,
+        );
+      }
+      const otherInvitation = pending.find(
+        (row) => row.role === 'owner' && isLive(row),
+      );
+      if (otherInvitation) {
+        return refuse(
+          `${label()} already has a pending owner invitation for another phone, which expires at ${text(otherInvitation.expires_at)}. Adding another owner is not supported yet.`,
+        );
+      }
       out.push(
         `The company "${companyName}" (${text(company.id)}) already exists.\n`,
       );
     } else {
-      company = await api.insert('companies', { name: companyName });
+      try {
+        company = await api.insert('companies', { name: companyName });
+      } catch (error) {
+        if (isDefinite(error)) throw error;
+        return companyUnknown(error);
+      }
       out.push(`Created the company "${companyName}" (${text(company.id)}).\n`);
       try {
         return await invite(company);
       } catch (error) {
+        if (!isDefinite(error)) return invitationUnknown(error);
         return {
           exitCode: 1,
           stdout: out.join(''),
@@ -404,6 +481,7 @@ export async function bootstrapCompany(
   try {
     return await invite(company);
   } catch (error) {
+    if (!isDefinite(error)) return invitationUnknown(error);
     return refuse(`the Data API failed: ${errorText(error)}.`);
   }
 
