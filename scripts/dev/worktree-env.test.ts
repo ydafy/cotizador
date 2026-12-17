@@ -114,12 +114,17 @@ const read = (root: string, app: string) => {
 const run = (
   root: string,
   mainRoot: string,
-  options: { force?: boolean; status?: StatusRun | (() => StatusRun) } = {},
+  options: {
+    force?: boolean;
+    status?: StatusRun | (() => StatusRun);
+    env?: Record<string, string | undefined>;
+  } = {},
 ) =>
   runWorktreeEnv({
     root,
     mainRoot,
     force: options.force ?? false,
+    env: options.env,
     status: () => {
       const status = options.status ?? STATUS;
       return typeof status === 'function' ? status() : status;
@@ -235,6 +240,22 @@ describe('worktree:env', () => {
       stdout: '',
       stderr:
         'supabase status failed (exit 1). Start the stack first: bun run db:start\nno stack running\n',
+    });
+    expect(read(root, 'admin')).toBeNull();
+    expect(read(root, 'mobile')).toBeNull();
+  });
+
+  test('refuses and writes nothing with the classic stack', () => {
+    const root = checkout(examples);
+    expect(
+      run(root, checkout(mainFiles), {
+        env: { SUPABASE_EXPERIMENTAL_STACK: '0' },
+      }),
+    ).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'bun run db:env and bun run worktree:env need stack mode, and SUPABASE_EXPERIMENTAL_STACK=0 selects the classic stack. Run unset SUPABASE_EXPERIMENTAL_STACK first, or run supabase status to see the classic stack values.\n',
     });
     expect(read(root, 'admin')).toBeNull();
     expect(read(root, 'mobile')).toBeNull();

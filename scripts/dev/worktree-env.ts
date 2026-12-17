@@ -11,8 +11,9 @@ import { join } from 'node:path';
 
 import {
   readLocalStack,
-  STATUS_COMMAND,
+  runStatus,
   type Outcome,
+  type StackEnv,
   type StatusRun,
 } from './database-env';
 
@@ -35,6 +36,8 @@ export interface WorktreeEnvOptions {
   mainRoot: string;
   force: boolean;
   status: () => StatusRun;
+  /** The environment that chooses the stack mode. */
+  env?: StackEnv;
 }
 
 const fail = (message: string): Outcome => ({
@@ -88,7 +91,7 @@ interface Plan {
 }
 
 export function runWorktreeEnv(options: WorktreeEnvOptions): Outcome {
-  const stack = readLocalStack(options.status);
+  const stack = readLocalStack(options.status, options.env);
   // db:env shares these refusals; this command writes instead of printing.
   if ('exitCode' in stack)
     return {
@@ -183,14 +186,8 @@ if (import.meta.main) {
     root,
     mainRoot,
     force: parsed.force,
-    status: () => {
-      const run = Bun.spawnSync(STATUS_COMMAND, { cwd: root });
-      return {
-        exitCode: run.exitCode,
-        stdout: run.stdout.toString(),
-        stderr: run.stderr.toString(),
-      };
-    },
+    status: () => runStatus(root),
+    env: process.env,
   });
   process.stdout.write(outcome.stdout);
   process.stderr.write(outcome.stderr);

@@ -18,6 +18,8 @@ export const STATUS_COMMAND = [
   '--output-format',
   'json',
 ];
+// An unresponsive Docker daemon would otherwise hang `supabase status`.
+export const STATUS_TIMEOUT_MS = 60_000;
 const PUBLISHABLE_PREFIX = 'sb_publishable_';
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -25,7 +27,12 @@ export interface StatusRun {
   exitCode: number;
   stdout: string;
   stderr: string;
+  /** The CLI was killed after STATUS_TIMEOUT_MS. */
+  timedOut?: boolean;
 }
+
+/** The environment variables that choose the stack mode. */
+export type StackEnv = Record<string, string | undefined>;
 
 export interface Outcome {
   exitCode: 0 | 1;
@@ -72,7 +79,15 @@ export interface LocalStack {
 
 // Reads and checks this worktree's stack: `bun run db:env` and
 // `bun run worktree:env` both use it, so they refuse with the same messages.
-export function readLocalStack(status: () => StatusRun): LocalStack | Outcome {
+export function readLocalStack(
+  status: () => StatusRun,
+  env: StackEnv = {},
+): LocalStack | Outcome {
+  if (env.SUPABASE_EXPERIMENTAL_STACK === '0') {
+    return fail(
+      'bun run db:env and bun run worktree:env need stack mode, and SUPABASE_EXPERIMENTAL_STACK=0 selects the classic stack. Run unset SUPABASE_EXPERIMENTAL_STACK first, or run supabase status to see the classic stack values.',
+    );
+  }
   let result: StatusRun;
   try {
     result = status();
@@ -80,6 +95,11 @@ export function readLocalStack(status: () => StatusRun): LocalStack | Outcome {
     // Bun.spawnSync throws when `supabase` is not on PATH.
     return fail(
       `supabase status failed (could not start supabase). Is the Supabase CLI installed?\n${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (result.timedOut) {
+    return fail(
+      `supabase status did not answer within ${STATUS_TIMEOUT_MS / 1000} seconds. Is Docker running? Start it and run the command again.`,
     );
   }
   if (result.exitCode !== 0) {
@@ -106,8 +126,25 @@ export function readLocalStack(status: () => StatusRun): LocalStack | Outcome {
   return { url, key };
 }
 
-export function runDatabaseEnv(status: () => StatusRun): Outcome {
-  const stack = readLocalStack(status);
+/** Runs STATUS_COMMAND in `cwd`, killing it after STATUS_TIMEOUT_MS. */
+export function runStatus(cwd: string): StatusRun {
+  const run = Bun.spawnSync(STATUS_COMMAND, {
+    cwd,
+    timeout: STATUS_TIMEOUT_MS,
+  });
+  return {
+    exitCode: run.exitCode,
+    stdout: run.stdout.toString(),
+    stderr: run.stderr.toString(),
+    timedOut: run.exitedDueToTimeout === true,
+  };
+}
+
+export function runDatabaseEnv(
+  status: () => StatusRun,
+  env: StackEnv = {},
+): Outcome {
+  const stack = readLocalStack(status, env);
   if ('exitCode' in stack) return stack;
   const { url, key } = stack;
 
@@ -139,14 +176,7 @@ if (import.meta.main) {
     process.exit(1);
   }
   const root = join(import.meta.dir, '..', '..');
-  const outcome = runDatabaseEnv(() => {
-    const run = Bun.spawnSync(STATUS_COMMAND, { cwd: root });
-    return {
-      exitCode: run.exitCode,
-      stdout: run.stdout.toString(),
-      stderr: run.stderr.toString(),
-    };
-  });
+  const outcome = runDatabaseEnv(() => runStatus(root), process.env);
   process.stdout.write(outcome.stdout);
   process.stderr.write(outcome.stderr);
   process.exit(outcome.exitCode);
