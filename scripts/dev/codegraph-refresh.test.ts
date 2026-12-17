@@ -118,8 +118,8 @@ describe('scripts/dev/codegraph-refresh.sh', () => {
     expect(await calls(log, 5_000)).toEqual([`init -y ${toplevel}`]);
   });
 
-  test('syncs an existing index', async () => {
-    const { repo, toplevel, env, log } = setup({ codegraph: true });
+  test('does nothing and stays silent when the worktree has an index', async () => {
+    const { repo, env, log } = setup({ codegraph: true });
     mkdirSync(join(repo, '.codegraph'));
     writeFileSync(join(repo, '.codegraph', 'codegraph.db'), '');
 
@@ -128,7 +128,7 @@ describe('scripts/dev/codegraph-refresh.sh', () => {
       stdout: '',
       stderr: '',
     });
-    expect(await calls(log, 5_000)).toEqual([`sync -q ${toplevel}`]);
+    expect(await calls(log, 1_000)).toEqual([]);
   });
 
   test('builds the index when .codegraph exists without its database', async () => {
@@ -152,13 +152,13 @@ describe('scripts/dev/codegraph-refresh.sh', () => {
   });
 });
 
-describe('Git hooks refresh the CodeGraph index', () => {
+describe('Git hooks build the CodeGraph index', () => {
   test.each([
     ['post-checkout', ['aaa', 'bbb', '1']],
     ['post-merge', ['0']],
     ['post-commit', []],
     ['post-rewrite', ['rebase']],
-  ])('%s refreshes the index', async (hook, args) => {
+  ])('%s builds a missing index', async (hook, args) => {
     const { repo, toplevel, env, log } = setup({ codegraph: true });
 
     expect(run([join(HUSKY, hook), ...args], repo, env)).toEqual({
