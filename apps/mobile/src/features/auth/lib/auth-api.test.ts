@@ -159,10 +159,14 @@ describe('sendFirstCode', () => {
             msg: 'For security purposes, you can only request this after 59 seconds.',
           }),
     );
-    expect(await sendFirstCode(client, PHONE, 'whatsapp')).toEqual({
+    const result = await sendFirstCode(client, PHONE, 'whatsapp');
+    // The WhatsApp failure is still reported, next to the SMS error the user sees.
+    expect(result).toMatchObject({
       ok: false,
       error: 'rateLimited',
+      whatsappReport: { step: 'send', status: 500 },
     });
+    expect(result).not.toHaveProperty('report');
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
   });
 

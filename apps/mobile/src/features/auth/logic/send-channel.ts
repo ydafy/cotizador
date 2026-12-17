@@ -29,6 +29,14 @@ export const parseSendChannel = (value: unknown): SendChannel | null => {
 };
 
 /**
+ * Whether a failed send may still have delivered its code: the app stopped
+ * waiting for Auth's answer, so Auth may have sent it. The resend wait then
+ * starts from that attempt, on its channel.
+ */
+export const mayHaveSent = (error: AuthErrorKey): boolean =>
+  error === 'timeout';
+
+/**
  * Whether a failed first send is retried once by SMS (S2): only when Auth
  * answered that WhatsApp failed. A refused number and a rate limit would fail
  * by SMS too, and a send with no answer may have gone out, so the code screen

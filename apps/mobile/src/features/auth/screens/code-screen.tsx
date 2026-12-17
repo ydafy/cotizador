@@ -12,7 +12,7 @@ import { AuthLayout } from '../components/auth-layout';
 import { sendCode, verifyCode } from '../lib/auth-api';
 import { reportAuthFailure } from '../lib/report-auth-failure';
 import { parseCode, secondsUntilResend } from '../logic/otp-code';
-import type { SendChannel } from '../logic/send-channel';
+import { mayHaveSent, type SendChannel } from '../logic/send-channel';
 import {
   createCodeAutoSubmit,
   type VerifyOutcome,
@@ -97,6 +97,12 @@ export function CodeScreen({
       } else {
         reportAuthFailure(result.report);
         setError(t(`auth.errors.${result.error}`));
+        // The code may be on its way by that channel: show it, and wait before
+        // another one, as after a send that worked.
+        if (mayHaveSent(result.error)) {
+          setChannel(next);
+          setSentAt(Date.now());
+        }
       }
     });
 
@@ -114,7 +120,9 @@ export function CodeScreen({
         label={t('auth.code.label')}
         value={value}
         onChangeText={(text) => {
+          // An error was about the code before this edit.
           setValue(text);
+          setError(null);
           void autoSubmit.onChange(text, runVerify);
         }}
         error={error}

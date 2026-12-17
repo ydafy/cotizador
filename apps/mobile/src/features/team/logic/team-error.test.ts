@@ -25,6 +25,33 @@ describe('teamErrorKey', () => {
     expect(teamErrorKey('invite', duplicate, 409)).toBe('duplicatePending');
   });
 
+  // invitations_check_target (supabase/schemas/10_companies.sql) refuses an
+  // invitation for an active member when the app's own check raced a claim.
+  test("the database's already-a-member refusal has the app's message", () => {
+    expect(
+      teamErrorKey(
+        'invite',
+        {
+          code: 'P0001',
+          details: null,
+          hint: null,
+          message: 'already_a_member',
+        },
+        400,
+      ),
+    ).toBe('alreadyMember');
+  });
+
+  test('another raised refusal stays unknown', () => {
+    expect(
+      teamErrorKey(
+        'invite',
+        { code: 'P0001', message: 'company_has_owner' },
+        400,
+      ),
+    ).toBe('unknown');
+  });
+
   test('a unique violation outside inviting is unknown', () => {
     expect(teamErrorKey('revoke', duplicate, 409)).toBe('unknown');
   });

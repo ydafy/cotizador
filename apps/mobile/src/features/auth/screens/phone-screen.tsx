@@ -47,6 +47,7 @@ export function PhoneScreen({
       reportAuthFailure(result.report);
       onCodeSent(phone.e164, result.channel);
     } else {
+      reportAuthFailure(result.whatsappReport);
       reportAuthFailure(result.report);
       setError(t(`auth.errors.${result.error}`));
     }
@@ -58,7 +59,11 @@ export function PhoneScreen({
       <TextField
         label={t('auth.phone.label')}
         value={value}
-        onChangeText={setValue}
+        onChangeText={(text) => {
+          // An error was about the number before this edit.
+          setValue(text);
+          setError(null);
+        }}
         error={error}
         keyboardType="phone-pad"
         autoComplete="tel"

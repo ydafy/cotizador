@@ -121,8 +121,9 @@ const memberPhones = z.array(z.object({ phone_e164: z.string() }));
 
 /**
  * Invites a seller. A phone that is already an active member of the company
- * is refused first, as the database would accept the invitation. A phone with
- * a pending invitation is refused by the database (duplicatePending). The
+ * is refused first; the database refuses it too (alreadyMember) when a claim
+ * commits between this check and the insert. A phone with a pending
+ * invitation is refused by the database (duplicatePending). The
  * phone travels only in the insert body, never in a request URL: Sentry's
  * breadcrumbs record URLs.
  */

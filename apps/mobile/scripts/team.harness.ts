@@ -292,21 +292,25 @@ async function main(): Promise<void> {
     'the revoked invitation is stamped with the owner',
   );
 
-  // An owner invitation comes from the bootstrap script; an owner revokes
-  // only seller invitations (L10). The clean-up deletes it with the company's.
-  const [ownerInvitation] = await sql`
+  // A company with an active owner gets no owner invitation for another
+  // phone, even from the bootstrap script's role, so the owner never sees one
+  // to revoke. supabase/tests/database/invitations.test.sql proves that the
+  // revoke policy refuses one anyway (L10).
+  const ownerInvite = await sql`
     insert into public.invitations (company_id, phone_e164, display_name, role)
     values (${company_id}, ${OTHER_OWNER}, 'Otto Harness', 'owner')
-    returning id`;
-  const ownerRevoke = await revokeInvitation(owner, ownerInvitation.id);
-  const [ownerInvitationAfter] = await sql`
-    select status from public.invitations where id = ${ownerInvitation.id}`;
+    returning id`.then(
+    () => 'inserted',
+    (error: unknown) =>
+      error instanceof Error ? error.message : String(error),
+  );
+  const [ownerInvitations] = await sql`
+    select count(*)::int as count from public.invitations
+    where company_id = ${company_id} and phone_e164 = ${OTHER_OWNER}`;
   check(
-    !ownerRevoke.ok &&
-      ownerRevoke.error === 'changed' &&
-      ownerInvitationAfter.status === 'pending',
-    'the owner cannot revoke a pending owner invitation: it stays pending',
-    ownerRevoke,
+    ownerInvite === 'company_has_owner' && ownerInvitations.count === 0,
+    'a second owner invitation is refused: company_has_owner, and no row',
+    ownerInvite,
   );
 
   // A pending invitation past expires_at shows as expired and cannot be

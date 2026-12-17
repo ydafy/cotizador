@@ -127,6 +127,10 @@
       "retry": "Reintentar"
     },
     "signOut": "Cerrar sesión",
+    "signOutFailed": {
+      "title": "No se cerró tu sesión",
+      "message": "Tu sesión sigue abierta en este teléfono. Intenta de nuevo."
+    },
     "loading": "Cargando"
   },
   "configError": {

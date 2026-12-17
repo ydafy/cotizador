@@ -76,7 +76,11 @@ export function InviteForm({
           <TextField
             label={t('team.invite.nameLabel')}
             value={field.value}
-            onChangeText={field.onChange}
+            onChangeText={(text) => {
+              // A refusal was about the values before this edit.
+              field.onChange(text);
+              setSubmitError(null);
+            }}
             onBlur={field.onBlur}
             error={fieldMessage(fieldState.error?.message)}
             autoCapitalize="words"
@@ -94,7 +98,10 @@ export function InviteForm({
           <TextField
             label={t('team.invite.phoneLabel')}
             value={field.value}
-            onChangeText={field.onChange}
+            onChangeText={(text) => {
+              field.onChange(text);
+              setSubmitError(null);
+            }}
             onBlur={field.onBlur}
             error={fieldMessage(fieldState.error?.message)}
             keyboardType="phone-pad"

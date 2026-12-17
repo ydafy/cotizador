@@ -34,6 +34,11 @@ const errorShape = z.object({
 // policy or a missing grant).
 const UNIQUE_VIOLATION = '23505';
 const INSUFFICIENT_PRIVILEGE = '42501';
+// A refusal the database raises: invitations_check_target refuses an invitation
+// for a phone that is already an active member of the company
+// (supabase/schemas/10_companies.sql).
+const RAISED = 'P0001';
+const ALREADY_A_MEMBER = 'already_a_member';
 
 /**
  * Maps a Supabase error to a user message. Inviting a phone that already has
@@ -62,6 +67,9 @@ export const teamErrorKey = (
   }
   if (step === 'invite' && code === UNIQUE_VIOLATION) {
     return 'duplicatePending';
+  }
+  if (step === 'invite' && code === RAISED && message === ALREADY_A_MEMBER) {
+    return 'alreadyMember';
   }
   if (code === INSUFFICIENT_PRIVILEGE) {
     return 'notAllowed';

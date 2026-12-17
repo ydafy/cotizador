@@ -7,6 +7,8 @@ import {
   useReducer,
   type ReactNode,
 } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Alert } from 'react-native';
 
 import { useSupabase } from '@/shared/supabase/supabase-context';
 
@@ -35,6 +37,7 @@ const SessionContext = createContext<SessionValue | null>(null);
  * access on the next start (S4). Render it inside SupabaseProvider.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const client = useSupabase();
   const [model, dispatch] = useReducer(sessionReducer, initialSession);
   const { userId, generation, attempt } = model;
@@ -69,13 +72,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [client, userId, generation, attempt]);
 
+  // A sign-out that worked leaves for the sign-in screen even when Auth never
+  // reported SIGNED_OUT, such as after a partial storage cleanup. One that
+  // failed tells the user that the session is still open on this device.
   const handleSignOut = useCallback(() => {
     void signOut(client).then((result) => {
-      if (!result.ok) {
-        reportAuthFailure(result.report);
+      if (result.ok) {
+        dispatch({ type: 'session', userId: null });
+        return;
       }
+      reportAuthFailure(result.report);
+      Alert.alert(
+        t('auth.signOutFailed.title'),
+        t('auth.signOutFailed.message'),
+      );
     });
-  }, [client]);
+  }, [client, t]);
   const retry = useCallback(() => {
     dispatch({ type: 'retry' });
   }, []);

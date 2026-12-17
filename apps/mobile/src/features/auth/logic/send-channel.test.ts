@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   fallsBackToSms,
   initialChannel,
+  mayHaveSent,
   parseSendChannel,
 } from './send-channel';
 
@@ -28,6 +29,26 @@ describe('parseSendChannel', () => {
   test('is null for anything else', () => {
     for (const value of [undefined, '', 'SMS', 'email', ['sms']]) {
       expect(parseSendChannel(value)).toBeNull();
+    }
+  });
+});
+
+describe('mayHaveSent', () => {
+  // The app gave up waiting, but Auth may have sent the code: the resend wait
+  // starts from that attempt.
+  test('a send that timed out may have gone out', () => {
+    expect(mayHaveSent('timeout')).toBe(true);
+  });
+
+  test('a send Auth answered, or that never connected, did not', () => {
+    for (const error of [
+      'network',
+      'unknown',
+      'rateLimited',
+      'notInvited',
+      'invalidCode',
+    ] as const) {
+      expect(mayHaveSent(error)).toBe(false);
     }
   });
 });

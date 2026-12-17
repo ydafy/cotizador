@@ -13,7 +13,11 @@ import {
 } from '../logic/auth-error';
 import { describeFailure, type FailureReport } from '../logic/failure-report';
 import { parseClaimResponse, parseCompanyResponse } from '../logic/membership';
-import { fallsBackToSms, type SendChannel } from '../logic/send-channel';
+import {
+  fallsBackToSms,
+  mayHaveSent,
+  type SendChannel,
+} from '../logic/send-channel';
 import type { MemberResult } from '../logic/session-state';
 
 export type Failure = {
@@ -67,27 +71,33 @@ export const sendCode = (
  * the WhatsApp request timed out, the code may have gone out, so it goes on by
  * WhatsApp, where the code screen offers SMS after 60 s. A connection that
  * failed before any answer, and every SMS failure, stay errors. Whenever it
- * goes on after a WhatsApp failure, `report` describes that failure.
+ * goes on after a WhatsApp failure, `report` describes that failure. When the
+ * SMS fallback fails too, `whatsappReport` describes the WhatsApp failure and
+ * `report`, if any, the SMS one.
  */
 export const sendFirstCode = async (
   client: AppSupabaseClient,
   phone: string,
   channel: SendChannel,
 ): Promise<
-  { ok: true; channel: SendChannel; report?: FailureReport } | Failure
+  | { ok: true; channel: SendChannel; report?: FailureReport }
+  | (Failure & { whatsappReport?: FailureReport })
 > => {
   const first = await sendCode(client, phone, channel);
   if (first.ok) {
     return { ok: true, channel };
   }
-  if (channel === 'whatsapp' && first.error === 'timeout') {
+  if (channel === 'whatsapp' && mayHaveSent(first.error)) {
     return { ok: true, channel, report: first.report };
   }
   if (!fallsBackToSms(channel, first.error)) {
     return first;
   }
   const sms = await sendCode(client, phone, 'sms');
-  return sms.ok ? { ok: true, channel: 'sms', report: first.report } : sms;
+  if (sms.ok) {
+    return { ok: true, channel: 'sms', report: first.report };
+  }
+  return first.report ? { ...sms, whatsappReport: first.report } : sms;
 };
 
 /** Checks the code. On success the client stores the session and Auth reports SIGNED_IN. */
