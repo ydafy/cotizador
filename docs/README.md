@@ -21,3 +21,5 @@ Which question each doc answers. Start at the root [`AGENTS.md`](../AGENTS.md) f
 ## Explanation
 
 - [`adr/README.md`](adr/README.md): What was decided before, and why? It lists every architecture decision record.
+
+<!-- throwaway -->
