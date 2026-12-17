@@ -371,6 +371,19 @@ describe('main', () => {
     }
   });
 
+  it('reads no heading after a fence that never closes, as GitHub renders it', () => {
+    const body = formBody(LOW, 'db').replace(
+      'Something breaks.',
+      'Something breaks.\n```\nlog line\n```not a close',
+    );
+    const result = run(['9'], { body, labels: ['finding', 'priority:low'] });
+    expect(result.exitCode).toBe(0);
+    expect(result.writes).toHaveLength(1);
+    expect(result.writes[0]?.stdin).toContain(
+      '- The `### Area` heading is missing.',
+    );
+  });
+
   it('does not comment when the issue already has a label in each group it cannot read', () => {
     const result = run(['9'], {
       body: formBody(null, 'Dependencies and tooling'),
