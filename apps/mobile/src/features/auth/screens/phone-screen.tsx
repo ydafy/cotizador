@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useEnv } from '@/shared/env-context';
+import { parsePhone } from '@/shared/phone';
+import { createSubmitGuard } from '@/shared/submit-guard';
 import { useSupabase } from '@/shared/supabase/supabase-context';
 import { Text } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
@@ -10,9 +12,7 @@ import { TextField } from '@/shared/ui/text-field';
 import { AuthLayout } from '../components/auth-layout';
 import { sendFirstCode } from '../lib/auth-api';
 import { reportAuthFailure } from '../lib/report-auth-failure';
-import { parsePhone } from '../logic/phone';
 import { initialChannel, type SendChannel } from '../logic/send-channel';
-import { createSubmitGuard } from '../logic/submit-guard';
 
 /** Sign-in, step 1: the phone number. The code goes by WhatsApp first (S2). */
 export function PhoneScreen({

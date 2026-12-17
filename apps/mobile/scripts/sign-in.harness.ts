@@ -15,7 +15,7 @@ import {
   signOut,
   verifyCode,
 } from '../src/features/auth/lib/auth-api';
-import { parsePhone } from '../src/features/auth/logic/phone';
+import { parsePhone } from '../src/shared/phone';
 import { initialChannel } from '../src/features/auth/logic/send-channel';
 import { createAppClient } from '../src/shared/supabase/create-app-client';
 import {

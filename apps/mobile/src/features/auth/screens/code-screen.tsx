@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { formatPhone } from '@/shared/phone';
+import { createSubmitGuard } from '@/shared/submit-guard';
 import { useSupabase } from '@/shared/supabase/supabase-context';
 import { Box, Text } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
@@ -10,11 +12,9 @@ import { AuthLayout } from '../components/auth-layout';
 import { sendCode, verifyCode } from '../lib/auth-api';
 import { reportAuthFailure } from '../lib/report-auth-failure';
 import { parseCode, secondsUntilResend } from '../logic/otp-code';
-import { formatPhone } from '../logic/phone';
 import type { SendChannel } from '../logic/send-channel';
 import {
   createCodeAutoSubmit,
-  createSubmitGuard,
   type VerifyOutcome,
 } from '../logic/submit-guard';
 
