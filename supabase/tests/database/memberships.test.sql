@@ -5,7 +5,7 @@
 -- own role or company. claim_invitation() turns the caller's pending invitation into
 -- their membership, once.
 begin;
-select plan(49);
+select plan(56);
 
 -- Fixtures. The ids are fixed so each role switch can name its user in
 -- `request.jwt.claims` without a query: `ca…`/`cb…` are companies A and B, `0a…` users
@@ -424,12 +424,19 @@ select results_eq(
 
 reset role;
 select results_eq(
-  $$ select i.status::text, i.accepted_by, i.accepted_at = now(), m.invitation_id = i.id
+  $$ select i.status::text, i.accepted_by, m.invitation_id = i.id
      from public.invitations i
      join public.memberships m on m.user_id = '0c000000-0000-4000-8000-000000000002'
      where i.phone_e164 = '+5215550300006' $$,
-  $$ values ('accepted', '0c000000-0000-4000-8000-000000000002'::uuid, true, true) $$,
+  $$ values ('accepted', '0c000000-0000-4000-8000-000000000002'::uuid, true) $$,
   'claiming stamps the invitation accepted by the caller, and the membership names it'
+);
+-- The clock at the claim, not the start of its transaction: a claim that waited on
+-- the caller's claim lock can take an invitation created after its transaction began.
+select ok(
+  (select accepted_at > now() and accepted_at <= clock_timestamp()
+   from public.invitations where phone_e164 = '+5215550300006'),
+  'claiming stamps the time of the claim itself'
 );
 
 -- The newest pending invitation wins; the older one of the other company stays pending.
@@ -521,15 +528,132 @@ select results_eq(
   'the re-invited seller has a new active membership next to the removed one'
 );
 
--- A second owner of company A, invited by the bootstrap script: an owner removes only
--- sellers, never another owner (S6).
+-- An invitation from before a seller's removal never gives the membership back (S4,
+-- S6). Two requests of the app can interleave: the owner's check that the phone is no
+-- member passes, the seller claims their first invitation, and the owner's insert adds
+-- a second one. Removing the seller then leaves that second one pending.
+reset role;
+insert into auth.users (id, phone, phone_confirmed_at)
+values ('0a000000-0000-4000-8000-000000000005', '5215550300030', now());
+insert into public.invitations (company_id, phone_e164, display_name, role, invited_by, created_at)
+values (
+  'ca000000-0000-4000-8000-000000000000', '+5215550300030', 'Vendedor S', 'seller',
+  '0a000000-0000-4000-8000-000000000001', now() - interval '2 hours'
+);
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000005", "role": "authenticated"}';
+do $$ begin perform public.claim_invitation(); end $$;
+reset role;
+-- The database now refuses an invitation for an active member (invitations.test.sql),
+-- so the interleaved insert, whose check ran before the claim committed, skips that
+-- trigger here, inside this transaction.
+alter table public.invitations disable trigger invitations_check_target;
+insert into public.invitations (company_id, phone_e164, display_name, role, invited_by, created_at)
+values (
+  'ca000000-0000-4000-8000-000000000000', '+5215550300030', 'Vendedor S otra vez', 'seller',
+  '0a000000-0000-4000-8000-000000000001', now() - interval '1 hour'
+);
+alter table public.invitations enable trigger invitations_check_target;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+update public.memberships set status = 'removed'
+where user_id = '0a000000-0000-4000-8000-000000000005';
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000005", "role": "authenticated"}';
+select throws_ok(
+  'select public.claim_invitation()',
+  'P0001', 'no_pending_invitation',
+  'an invitation created before a seller''s removal does not give the membership back'
+);
+
+reset role;
+select results_eq(
+  $$ select
+       (select array_agg(status::text) from public.memberships
+        where user_id = '0a000000-0000-4000-8000-000000000005'),
+       (select array_agg(status::text order by created_at) from public.invitations
+        where phone_e164 = '+5215550300030') $$,
+  $$ values (array['removed'], array['accepted', 'pending']) $$,
+  'the refused claim adds no membership and leaves the old invitation pending'
+);
+
+-- An invitation the owner sends after the removal is claimable.
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+update public.invitations set status = 'revoked'
+where phone_e164 = '+5215550300030' and status = 'pending';
+insert into public.invitations (company_id, phone_e164, display_name, role)
+values ('ca000000-0000-4000-8000-000000000000', '+5215550300030', 'Vendedor S de vuelta', 'seller');
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000005", "role": "authenticated"}';
+select results_eq(
+  'select display_name, status::text from public.claim_invitation()',
+  $$ values ('Vendedor S de vuelta', 'active') $$,
+  'an invitation created after the removal gives a new membership'
+);
+
+-- One active owner per company, in the database. The bootstrap's first owner
+-- invitation of company C went stale while its owner was still claiming it, the
+-- bootstrap then invited another phone as owner, and that claim committed: company C
+-- has its owner, and the second owner invitation is pending.
+reset role;
+insert into public.companies (id, name)
+values ('cc000000-0000-4000-8000-000000000000', 'Concretos C');
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('0d000000-0000-4000-8000-000000000001', '5215550300040', now()),
+  ('0d000000-0000-4000-8000-000000000002', '5215550300041', now()),
+  ('0d000000-0000-4000-8000-000000000003', '5215550300042', now());
+insert into public.invitations (
+  company_id, phone_e164, display_name, role, invited_by, created_at, expires_at
+)
+values (
+  'cc000000-0000-4000-8000-000000000000', '+5215550300040', 'Dueño C', 'owner', null,
+  now() - interval '8 days', now() - interval '1 day'
+);
+insert into public.invitations (company_id, phone_e164, display_name, role, invited_by)
+values ('cc000000-0000-4000-8000-000000000000', '+5215550300041', 'Otro dueño C', 'owner', null);
+insert into public.memberships (company_id, user_id, role, display_name, phone_e164, invitation_id)
+select company_id, '0d000000-0000-4000-8000-000000000001', role, display_name, phone_e164, id
+from public.invitations where phone_e164 = '+5215550300040';
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0d000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+select throws_ok(
+  'select public.claim_invitation()',
+  'P0001', 'no_pending_invitation',
+  'an owner invitation is not claimable once its company has an active owner'
+);
+
+reset role;
+select results_eq(
+  $$ select
+       (select count(*)::int from public.memberships
+        where company_id = 'cc000000-0000-4000-8000-000000000000'),
+       (select status::text from public.invitations where phone_e164 = '+5215550300041') $$,
+  $$ values (1, 'pending') $$,
+  'the refused owner claim adds no membership and leaves the invitation pending'
+);
+select throws_ok(
+  $$ insert into public.memberships (company_id, user_id, role, display_name, phone_e164, invitation_id)
+     select company_id, '0d000000-0000-4000-8000-000000000003', 'owner', 'Tercero C', '+5215550300042', id
+     from public.invitations where phone_e164 = '+5215550300041' $$,
+  '23505', null,
+  'a company has one active owner, even for postgres'
+);
+
+-- An owner removes only sellers, never another owner (S6). The database keeps one
+-- owner per company (above), so this check of the policy itself lifts that rule inside
+-- this transaction: it skips the invitation trigger, drops the index, and adds a
+-- second owner of company A directly.
 insert into auth.users (id, phone, phone_confirmed_at)
 values ('0a000000-0000-4000-8000-000000000004', '5215550300020', now());
+alter table public.invitations disable trigger invitations_check_target;
 insert into public.invitations (company_id, phone_e164, display_name, role, invited_by)
 values ('ca000000-0000-4000-8000-000000000000', '+5215550300020', 'Socio A', 'owner', null);
+alter table public.invitations enable trigger invitations_check_target;
+drop index public.memberships_company_id_role_idx;
+insert into public.memberships (company_id, user_id, role, display_name, phone_e164, invitation_id)
+select company_id, '0a000000-0000-4000-8000-000000000004', role, display_name, phone_e164, id
+from public.invitations where phone_e164 = '+5215550300020';
 set local role authenticated;
-set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000004", "role": "authenticated"}';
-do $$ begin perform public.claim_invitation(); end $$;
 set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
 select is_empty(
   $$ update public.memberships set status = 'removed'

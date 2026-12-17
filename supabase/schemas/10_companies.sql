@@ -108,6 +108,13 @@ create unique index memberships_user_id_idx
 on public.memberships (user_id)
 where status = 'active';
 
+-- One active owner per company for now: a second owner is a later product decision.
+-- claim_invitation() and invitations_check_target refuse first with their own
+-- messages; this index is the last guard, even for `postgres`.
+create unique index memberships_company_id_role_idx
+on public.memberships (company_id, role)
+where role = 'owner' and status = 'active';
+
 create index memberships_company_id_idx on public.memberships (company_id);
 
 alter table public.memberships enable row level security;
@@ -254,7 +261,9 @@ begin
     raise exception 'an invitation moves only from pending to accepted, revoked or expired';
   elsif new.status = 'accepted' then
     new.accepted_by := auth.uid();
-    new.accepted_at := now();
+    -- The clock, not the start of the transaction: a claim that waited on its
+    -- caller's lock can accept an invitation created after its transaction began.
+    new.accepted_at := clock_timestamp();
   elsif new.status = 'revoked' then
     new.revoked_by := auth.uid();
     new.revoked_at := now();
@@ -296,6 +305,74 @@ create trigger invitations_expire_stale_pending
 before insert on public.invitations
 for each row
 execute function private.expire_stale_pending_invitation();
+
+-- A new invitation never goes to a phone that is already an active member of the
+-- company, and never gives a company a second owner (S4, S6). The app and the
+-- bootstrap script check both first to show their own messages; this trigger holds
+-- when two requests interleave. For an owner invitation it locks the company row
+-- before it reads, as claim_invitation() does before it accepts one, so the two run
+-- one at a time per company: whichever commits second sees the other.
+-- `for no key update`, not `for update`: the foreign key checks of concurrent
+-- inserts hold `for key share` on the company row, which `for update` would wait on
+-- and deadlock with.
+-- An AFTER trigger, so RLS has already refused a caller who may not invite: the
+-- refusals here would otherwise tell any caller who is a member. SECURITY DEFINER to
+-- read memberships and lock the company whatever the caller's grants.
+create function private.check_invitation_target()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.role = 'owner' then
+    perform 1
+    from public.companies c
+    where c.id = new.company_id
+    for no key update;
+  end if;
+
+  if exists (
+    select 1
+    from public.memberships m
+    where m.company_id = new.company_id
+      and m.phone_e164 = new.phone_e164
+      and m.status = 'active'
+  ) then
+    raise exception 'already_a_member';
+  end if;
+
+  if new.role = 'owner' then
+    if exists (
+      select 1
+      from public.memberships m
+      where m.company_id = new.company_id
+        and m.role = 'owner'
+        and m.status = 'active'
+    ) then
+      raise exception 'company_has_owner';
+    end if;
+    if exists (
+      select 1
+      from public.invitations i
+      where i.company_id = new.company_id
+        and i.id <> new.id
+        and i.role = 'owner'
+        and i.status = 'pending'
+        and i.expires_at > now()
+    ) then
+      raise exception 'company_has_pending_owner_invitation';
+    end if;
+  end if;
+
+  return null;
+end;
+$$;
+
+create trigger invitations_check_target
+after insert on public.invitations
+for each row
+execute function private.check_invitation_target();
 
 -- A membership is created active and moves only to removed, once. Nothing else in the
 -- row changes, so nobody changes their own role or company. Nobody removes their own
@@ -348,6 +425,11 @@ execute function private.guard_membership_change();
 -- unexpired invitation for the caller's confirmed phone, creates the membership and
 -- marks the invitation accepted, in one transaction. It takes no argument: the company
 -- comes from the invitation for the caller's own phone, never from the caller.
+-- An invitation created before the caller was removed from its company is not
+-- claimable: only an invitation sent after the removal brings them back (S4, S6).
+-- An owner invitation is not claimable once its company has an active owner. The
+-- claim locks the company row before it checks, as invitations_check_target does, so
+-- a claim and a new owner invitation of one company run one at a time.
 -- Claims of one caller run one at a time: each takes a transaction lock for the caller
 -- before it reads anything. Without it, two claims of a phone invited by two companies
 -- could each lock a different invitation, and the second would fail on the
@@ -391,6 +473,14 @@ begin
   where i.phone_e164 = caller_phone
     and i.status = 'pending'
     and i.expires_at > now()
+    and not exists (
+      select 1
+      from public.memberships m
+      where m.user_id = caller
+        and m.company_id = i.company_id
+        and m.status = 'removed'
+        and m.removed_at > i.created_at
+    )
   order by i.created_at desc, i.id desc
   limit 1
   for update;
@@ -405,6 +495,23 @@ begin
       return membership;
     end if;
     raise exception 'no_pending_invitation';
+  end if;
+
+  if invitation.role = 'owner' then
+    perform 1
+    from public.companies c
+    where c.id = invitation.company_id
+    for no key update;
+    -- The same answer as no invitation: the app has nothing else to offer.
+    if exists (
+      select 1
+      from public.memberships m
+      where m.company_id = invitation.company_id
+        and m.role = 'owner'
+        and m.status = 'active'
+    ) then
+      raise exception 'no_pending_invitation';
+    end if;
   end if;
 
   update public.invitations

@@ -5,7 +5,7 @@
 -- and is never deleted. The hook lets a phone with a pending, unexpired invitation
 -- create its account and refuses everything else with one message.
 begin;
-select plan(60);
+select plan(68);
 
 -- Fixtures. The ids are fixed so each role switch can name its user in
 -- `request.jwt.claims` without a query: `ca…`/`cb…` are companies A and B, `0a…` users
@@ -23,9 +23,12 @@ insert into fixtures (name, id) values
   ('owner_b', '0b000000-0000-4000-8000-000000000001'),
   ('outsider', '0c000000-0000-4000-8000-000000000001');
 
+-- Companies C and D have no owner yet.
 insert into public.companies (id, name) values
   ('ca000000-0000-4000-8000-000000000000', 'Concretos A'),
-  ('cb000000-0000-4000-8000-000000000000', 'Concretos B');
+  ('cb000000-0000-4000-8000-000000000000', 'Concretos B'),
+  ('cc000000-0000-4000-8000-000000000000', 'Concretos C'),
+  ('cd000000-0000-4000-8000-000000000000', 'Concretos D');
 
 -- Supabase Auth stores a phone without the leading '+'.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -301,8 +304,8 @@ set local request.jwt.claims to '{"role": "service_role"}';
 
 select lives_ok(
   $$ insert into public.invitations (company_id, phone_e164, display_name, role)
-     values ('cb000000-0000-4000-8000-000000000000', '+5215550200026', 'Socia B', 'owner') $$,
-  'service_role invites an owner'
+     values ('cc000000-0000-4000-8000-000000000000', '+5215550200026', 'Socia C', 'owner') $$,
+  'service_role invites the owner of a company without one'
 );
 select results_eq(
   $$ select invited_by from public.invitations where phone_e164 = '+5215550200026' $$,
@@ -484,9 +487,13 @@ select is(
 
 -- An owner revokes only a seller's invitation that is still pending and unexpired: a
 -- past-expiry invitation is expired, not revoked, and owner invitations belong to the
--- bootstrap script (S6, S7).
+-- bootstrap script (S6, S7). Company A has an active owner, so the database refuses a
+-- second owner invitation (below); this check of the policy itself skips that trigger
+-- for one insert, inside this transaction.
+alter table public.invitations disable trigger invitations_check_target;
 insert into public.invitations (company_id, phone_e164, display_name, role, invited_by)
 values ('ca000000-0000-4000-8000-000000000000', '+5215550200051', 'Socio A', 'owner', null);
+alter table public.invitations enable trigger invitations_check_target;
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
 select is_empty(
@@ -505,6 +512,83 @@ select results_eq(
      where phone_e164 in ('+5215550200041', '+5215550200051') order by phone_e164 $$,
   array['pending', 'pending'],
   'both invitations the owner tried to revoke are still pending'
+);
+
+-- Whoever inserts it, an invitation never gives a company a second owner, and never
+-- goes to a phone that is already an active member of that company (S4, S6). Company A
+-- has an active owner; company C has a pending owner invitation (+5215550200026).
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+select throws_ok(
+  $$ insert into public.invitations (company_id, phone_e164, display_name, role)
+     values ('ca000000-0000-4000-8000-000000000000', '+5215550200061', 'Otro dueño A', 'owner') $$,
+  'P0001', 'company_has_owner',
+  'a company with an active owner gets no owner invitation for another phone'
+);
+select throws_ok(
+  $$ insert into public.invitations (company_id, phone_e164, display_name, role)
+     values ('cc000000-0000-4000-8000-000000000000', '+5215550200062', 'Otra socia C', 'owner') $$,
+  'P0001', 'company_has_pending_owner_invitation',
+  'a company with a pending, unexpired owner invitation gets no second one'
+);
+select throws_ok(
+  $$ insert into public.invitations (company_id, phone_e164, display_name, role)
+     values ('ca000000-0000-4000-8000-000000000000', '+5215550200001', 'Dueña A', 'owner') $$,
+  'P0001', 'already_a_member',
+  'the bootstrap script cannot invite a phone that is already an active member'
+);
+
+-- An owner invitation past expires_at no longer holds the owner place.
+reset role;
+insert into public.invitations (
+  company_id, phone_e164, display_name, role, invited_by, created_at, expires_at
+)
+values (
+  'cd000000-0000-4000-8000-000000000000', '+5215550200063', 'Vencido D', 'owner', null,
+  now() - interval '8 days', now() - interval '1 day'
+);
+set local role service_role;
+select lives_ok(
+  $$ insert into public.invitations (company_id, phone_e164, display_name, role)
+     values ('cd000000-0000-4000-8000-000000000000', '+5215550200064', 'Nuevo D', 'owner') $$,
+  'a stale owner invitation of another phone does not block a new owner invitation'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+select throws_ok(
+  $$ insert into public.invitations (company_id, phone_e164, display_name, role)
+     values ('ca000000-0000-4000-8000-000000000000', '+5215550200002', 'Vendedor A', 'seller') $$,
+  'P0001', 'already_a_member',
+  'an owner cannot invite a phone that is already an active member of their company'
+);
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+select throws_ok(
+  $$ insert into public.invitations (company_id, phone_e164, display_name, role)
+     values ('ca000000-0000-4000-8000-000000000000', '+5215550200001', 'Dueña A', 'seller') $$,
+  '42501', 'new row violates row-level security policy for table "invitations"',
+  'a seller inviting a member''s phone gets the policy refusal, which says nothing about members'
+);
+set local request.jwt.claims to '{"sub": "0b000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+select lives_ok(
+  $$ insert into public.invitations (company_id, phone_e164, display_name, role)
+     values ('cb000000-0000-4000-8000-000000000000', '+5215550200002', 'Vendedor A en B', 'seller') $$,
+  'an owner still invites a phone that is a member of another company'
+);
+
+reset role;
+select results_eq(
+  $$ select
+       (select count(*)::int from public.invitations
+        where phone_e164 in ('+5215550200061', '+5215550200062')),
+       (select count(*)::int from public.invitations
+        where company_id = 'ca000000-0000-4000-8000-000000000000'
+          and phone_e164 in ('+5215550200001', '+5215550200002')),
+       (select array_agg(phone_e164 order by phone_e164) from public.invitations
+        where company_id = 'cc000000-0000-4000-8000-000000000000') $$,
+  $$ values (0, 2, array['+5215550200026']) $$,
+  'the refused invitations add no row'
 );
 
 select * from finish();
