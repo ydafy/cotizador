@@ -5,6 +5,8 @@
  * column the grants refuse: an insert sends company_id, phone_e164,
  * display_name and role, an update sends status only.
  */
+import { z } from 'zod';
+
 import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 import {
@@ -113,10 +115,16 @@ export const loadTeam = (
     return { ok: true, members, invitations };
   });
 
+// The phones of the company's active members, as the lookup before an invite
+// returns them.
+const memberPhones = z.array(z.object({ phone_e164: z.string() }));
+
 /**
  * Invites a seller. A phone that is already an active member of the company
  * is refused first, as the database would accept the invitation. A phone with
- * a pending invitation is refused by the database (duplicatePending).
+ * a pending invitation is refused by the database (duplicatePending). The
+ * phone travels only in the insert body, never in a request URL: Sentry's
+ * breadcrumbs record URLs.
  */
 export const invite = (
   client: AppSupabaseClient,
@@ -125,18 +133,17 @@ export const invite = (
   run('invite', async () => {
     const lookup: Response = await client
       .from('memberships')
-      .select('id')
+      .select('phone_e164')
       .eq('company_id', input.companyId)
-      .eq('phone_e164', input.phoneE164)
-      .eq('status', 'active')
-      .limit(1);
+      .eq('status', 'active');
     if (lookup.error) {
       return failure('invite', lookup.error, lookup.status);
     }
-    if (!Array.isArray(lookup.data)) {
+    const members = memberPhones.safeParse(lookup.data);
+    if (!members.success) {
       return unreadable('invite', lookup.status);
     }
-    if (lookup.data.length > 0) {
+    if (members.data.some((member) => member.phone_e164 === input.phoneE164)) {
       return { ok: false, error: 'alreadyMember' };
     }
     const inserted: Response = await client

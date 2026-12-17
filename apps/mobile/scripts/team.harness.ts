@@ -41,6 +41,7 @@ const SELLER = { typed: '55 0000 0001', code: '111111' };
 // Invited only, never signed in: no code is sent to them.
 const REVOKED = '+525500000091';
 const STALE = '+525500000092';
+const OTHER_OWNER = '+525500000094';
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 function check(condition: boolean, message: string, detail?: unknown): void {
@@ -289,6 +290,23 @@ async function main(): Promise<void> {
   check(
     revoked.status === 'revoked' && revoked.revoked_by === ownerUserId,
     'the revoked invitation is stamped with the owner',
+  );
+
+  // An owner invitation comes from the bootstrap script; an owner revokes
+  // only seller invitations (L10). The clean-up deletes it with the company's.
+  const [ownerInvitation] = await sql`
+    insert into public.invitations (company_id, phone_e164, display_name, role)
+    values (${company_id}, ${OTHER_OWNER}, 'Otto Harness', 'owner')
+    returning id`;
+  const ownerRevoke = await revokeInvitation(owner, ownerInvitation.id);
+  const [ownerInvitationAfter] = await sql`
+    select status from public.invitations where id = ${ownerInvitation.id}`;
+  check(
+    !ownerRevoke.ok &&
+      ownerRevoke.error === 'changed' &&
+      ownerInvitationAfter.status === 'pending',
+    'the owner cannot revoke a pending owner invitation: it stays pending',
+    ownerRevoke,
   );
 
   // A pending invitation past expires_at shows as expired and cannot be

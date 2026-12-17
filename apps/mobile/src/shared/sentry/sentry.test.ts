@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
-import { createSentryReporting, type SentryOptions } from './sentry';
+import {
+  createSentryReporting,
+  stripBreadcrumbQuery,
+  stripTransactionUrls,
+  type SentryOptions,
+} from './sentry';
+
+const PHONE_URL =
+  'http://127.0.0.1:54321/rest/v1/memberships?select=id&phone_e164=eq.%2B525500000001#x';
 
 const fakeSdk = () => {
   const calls: SentryOptions[] = [];
@@ -96,5 +104,107 @@ describe('createSentryReporting', () => {
       request: { url: 'x' },
     };
     expect(calls[0]?.beforeSend(event)).toEqual({ message: 'boom' });
+  });
+
+  test('strips query strings from breadcrumbs and transactions', () => {
+    const { calls, sdk } = fakeSdk();
+    createSentryReporting(sdk).init({
+      dsn: 'https://k@o1.ingest.sentry.io/2',
+      appEnv: 'production',
+    });
+    expect(calls[0]?.beforeBreadcrumb).toBe(stripBreadcrumbQuery);
+    expect(calls[0]?.beforeSendTransaction).toBe(stripTransactionUrls);
+  });
+});
+
+describe('stripBreadcrumbQuery', () => {
+  test('drops the query and fragment of a fetch, xhr or http breadcrumb URL', () => {
+    for (const category of ['fetch', 'xhr', 'http']) {
+      const crumb = {
+        type: 'http',
+        category,
+        data: { method: 'GET', url: PHONE_URL, status_code: 200 },
+      };
+      const stripped = stripBreadcrumbQuery(crumb);
+      expect(stripped).toEqual({
+        type: 'http',
+        category,
+        data: {
+          method: 'GET',
+          url: 'http://127.0.0.1:54321/rest/v1/memberships',
+          status_code: 200,
+        },
+      });
+      expect(JSON.stringify(stripped)).not.toContain('5500000001');
+    }
+  });
+
+  test('leaves other breadcrumbs and a URL without a query as they are', () => {
+    const navigation = {
+      category: 'navigation',
+      data: { from: '/', to: '/team?x=1' },
+    };
+    expect(stripBreadcrumbQuery(navigation)).toEqual(navigation);
+    const plain = { category: 'fetch', data: { url: 'https://a.mx/b' } };
+    expect(stripBreadcrumbQuery(plain)).toEqual(plain);
+    const noData = { category: 'xhr', message: 'x' };
+    expect(stripBreadcrumbQuery(noData)).toEqual(noData);
+  });
+});
+
+describe('stripTransactionUrls', () => {
+  test('drops query strings from span URLs and descriptions, and the request', () => {
+    const event = {
+      type: 'transaction',
+      transaction: 'team',
+      request: { url: PHONE_URL },
+      contexts: {
+        trace: {
+          trace_id: 't',
+          data: {
+            url: PHONE_URL,
+            'http.query': '?phone_e164=eq.%2B525500000001',
+          },
+        },
+      },
+      spans: [
+        {
+          span_id: 's',
+          description: `GET ${PHONE_URL}`,
+          data: {
+            url: PHONE_URL,
+            'http.url': PHONE_URL,
+            'url.full': PHONE_URL,
+            'http.query': '?phone_e164=eq.%2B525500000001',
+            'url.query': 'phone_e164=eq.%2B525500000001',
+            'http.fragment': 'x',
+            'url.fragment': 'x',
+            'http.method': 'GET',
+          },
+        },
+        { span_id: 'u', description: 'render' },
+      ],
+    };
+    const base = 'http://127.0.0.1:54321/rest/v1/memberships';
+    const stripped: unknown = stripTransactionUrls(event);
+    expect(stripped).toEqual({
+      type: 'transaction',
+      transaction: 'team',
+      contexts: { trace: { trace_id: 't', data: { url: base } } },
+      spans: [
+        {
+          span_id: 's',
+          description: `GET ${base}`,
+          data: {
+            url: base,
+            'http.url': base,
+            'url.full': base,
+            'http.method': 'GET',
+          },
+        },
+        { span_id: 'u', description: 'render' },
+      ],
+    });
+    expect(JSON.stringify(stripped)).not.toContain('5500000001');
   });
 });

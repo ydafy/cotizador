@@ -164,7 +164,7 @@ describe('invite', () => {
 
   test('a phone that is already an active member is refused before any insert', async () => {
     const { client, requests } = fakeClient(() =>
-      json(200, [{ id: memberRow.id }]),
+      json(200, [{ phone_e164: '+525500000003' }, { phone_e164: PHONE }]),
     );
     expect(await invite(client, input)).toEqual({
       ok: false,
@@ -173,9 +173,46 @@ describe('invite', () => {
     const lookup = requests[0];
     expect(lookup?.path).toBe('/rest/v1/memberships');
     expect(lookup?.query.get('company_id')).toBe(`eq.${COMPANY}`);
-    expect(lookup?.query.get('phone_e164')).toBe(`eq.${PHONE}`);
     expect(lookup?.query.get('status')).toBe('eq.active');
     expect(requests.some((r) => r.method === 'POST')).toBe(false);
+  });
+
+  test('a phone that no active member has goes on to the insert', async () => {
+    const { client, requests } = fakeClient(({ method }) =>
+      method === 'GET'
+        ? json(200, [{ phone_e164: '+525500000003' }])
+        : json(201, invitationRow),
+    );
+    expect(await invite(client, input)).toMatchObject({ ok: true });
+    expect(requests.map((r) => r.method)).toEqual(['GET', 'POST']);
+  });
+
+  test('a members response the app cannot read is unknown, without an insert', async () => {
+    const { client, requests } = fakeClient(() =>
+      json(200, [{ phone_e164: 5500000001 }]),
+    );
+    expect(await invite(client, input)).toEqual({
+      ok: false,
+      error: 'unknown',
+      report: { step: 'invite', status: 200 },
+    });
+    expect(requests.some((r) => r.method === 'POST')).toBe(false);
+  });
+
+  test('invite keeps the phone out of every request URL', async () => {
+    // Sentry's breadcrumbs record request URLs; a phone there would ride on
+    // the next event. The phone goes only in the insert body.
+    for (const members of [[], [{ phone_e164: PHONE }]]) {
+      const { client, requests } = fakeClient(({ method }) =>
+        method === 'GET' ? json(200, members) : json(201, invitationRow),
+      );
+      await invite(client, input);
+      expect(requests.length).toBeGreaterThan(0);
+      for (const request of requests) {
+        const query = decodeURIComponent(request.query.toString());
+        expect(query).not.toContain('5500000001');
+      }
+    }
   });
 
   test('a duplicate pending invitation is duplicatePending, without a report', async () => {
