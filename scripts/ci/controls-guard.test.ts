@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -778,5 +784,43 @@ describe('runLive', () => {
     expect(result.errors).toEqual([
       'reading the pull request failed: unexpected response',
     ]);
+  });
+});
+
+describe('the controls-guard workflow', () => {
+  const workflowsDir = join(REPO_ROOT, '.github', 'workflows');
+  const workflow = readFileSync(
+    join(workflowsDir, 'controls-guard.yml'),
+    'utf8',
+  );
+
+  it('runs the base branch copy of the workflow, so a pull request cannot edit its own check', () => {
+    expect(workflow).toMatch(/^ {2}pull_request_target:$/m);
+    expect(workflow).not.toMatch(/^ {2}pull_request:$/m);
+  });
+
+  it('checks out only the base commit, never the pull request head, without credentials', () => {
+    expect(workflow).toContain(
+      'ref: ${{ github.event.pull_request.base.sha }}',
+    );
+    expect(workflow).toContain('persist-credentials: false');
+    expect(workflow).not.toMatch(/pull_request\.head\.(sha|ref)/);
+    expect(workflow).not.toContain('github.head_ref');
+  });
+
+  it("pins Bun to the version in the base branch's package.json", () => {
+    expect(workflow).toMatch(/^\s+bun-version-file: package\.json$/m);
+  });
+
+  it('is the only workflow with a job named controls-guard', () => {
+    const others = readdirSync(workflowsDir).filter(
+      (file) => /\.ya?ml$/.test(file) && file !== 'controls-guard.yml',
+    );
+    const named = others.filter((file) =>
+      /^\s*(controls-guard:|name:\s*['"]?controls-guard['"]?)\s*$/m.test(
+        readFileSync(join(workflowsDir, file), 'utf8'),
+      ),
+    );
+    expect(named).toEqual([]);
   });
 });
