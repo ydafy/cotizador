@@ -122,7 +122,32 @@ describe('parsing the arguments', () => {
     expect(parseArgs([...argv, '--owner-name', 'X'])).toEqual({
       kind: 'error',
       message:
-        '--owner-phone is not an E.164 number: a plus, then 8 to 15 digits, the first not 0, e.g. +5215512345678.',
+        '--owner-phone is not an E.164 number: a plus, then 8 to 15 digits, the first not 0, e.g. +525512345678.',
+    });
+  });
+
+  // The app turns the 10 digits the owner types into +52 and those digits, and
+  // claim_invitation() compares that exactly, so another +52 form never matches.
+  test.each([
+    ['the old mobile 1', '+5219876543210'],
+    ['9 digits', '+52987654321'],
+    ['11 digits', '+52987654321012'],
+  ])('refuses a +52 phone with %s', (_, phone) => {
+    const argv = ['--company-name', 'X', '--owner-phone', phone];
+    const parsed = parseArgs([...argv, '--owner-name', 'X']);
+    expect(parsed).toEqual({
+      kind: 'error',
+      message:
+        '--owner-phone for Mexico is +52 and the 10 digits the owner signs in with, without the old 1 of mobile numbers, e.g. +525512345678.',
+    });
+    expect(JSON.stringify(parsed)).not.toContain(phone.slice(3));
+  });
+
+  test('accepts a +52 phone with 10 digits', () => {
+    const argv = ['--company-name', 'X', '--owner-phone', PHONE];
+    expect(parseArgs([...argv, '--owner-name', 'X'])).toEqual({
+      kind: 'run',
+      input: { companyName: 'X', ownerPhone: PHONE, ownerName: 'X' },
     });
   });
 
@@ -266,10 +291,13 @@ describe('choosing the project', () => {
 
 // An in-memory Data API with the defaults and the expire-stale trigger of
 // supabase/schemas/10_companies.sql that the script relies on.
+// `maxRows` models the Data API's max_rows (supabase/config.jsonc): a select returns at
+// most that many rows, and which ones is not defined.
 function fakeApi(
   seed: Partial<
     Record<'companies' | 'invitations' | 'memberships', Row[]>
   > = {},
+  maxRows = Infinity,
 ) {
   const tables: Record<string, Row[]> = {
     companies: [...(seed.companies ?? [])],
@@ -281,11 +309,13 @@ function fakeApi(
   const api: DataApi = {
     select(table, filters) {
       return Promise.resolve(
-        (tables[table] ?? []).filter((row) =>
-          Object.entries(filters).every(
-            ([column, value]) => row[column] === value,
-          ),
-        ),
+        (tables[table] ?? [])
+          .filter((row) =>
+            Object.entries(filters).every(
+              ([column, value]) => row[column] === value,
+            ),
+          )
+          .slice(0, maxRows),
       );
     },
     insert(table, row) {
@@ -652,6 +682,54 @@ describe('a company that already has an owner with another phone', () => {
     },
   );
 
+  // Pending seller invitations past their expiry stay pending until the same phone
+  // is invited again, so they can fill a capped page.
+  const staleSellers = [1, 2, 3].map((n) =>
+    invitation({
+      id: `s${n}`,
+      phone_e164: `+52550000000${n}`,
+      role: 'seller',
+      expires_at: EARLIER,
+    }),
+  );
+
+  test('refuses when stale seller rows would push the live owner invitation out of a capped page', async () => {
+    const { api, tables } = fakeApi(
+      {
+        companies: [company],
+        invitations: [
+          ...staleSellers,
+          invitation({ id: 'i9', phone_e164: OTHER_PHONE }),
+        ],
+      },
+      2,
+    );
+    const before = structuredClone(tables);
+    expect(await run(api)).toEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr: `Refused: the company "Concretos Piloto" (c1) already has a pending owner invitation for another phone, which expires at ${LATER}. Adding another owner is not supported yet. Nothing was changed.\n`,
+    });
+    expect(tables).toEqual(before);
+  });
+
+  test("finds the phone's own pending owner invitation behind stale seller rows", async () => {
+    const { api, tables } = fakeApi(
+      {
+        companies: [company],
+        invitations: [...staleSellers, invitation({ id: 'i9' })],
+      },
+      2,
+    );
+    const before = structuredClone(tables);
+    expect(await run(api)).toEqual({
+      exitCode: 0,
+      stdout: `Nothing to do: the company "Concretos Piloto" (c1) already has a pending owner invitation for ${MASKED}, which expires at ${LATER}.\n`,
+      stderr: '',
+    });
+    expect(tables).toEqual(before);
+  });
+
   test('still does nothing for the same phone, which owns the company', async () => {
     const { api, tables } = fakeApi({
       companies: [company],
@@ -780,10 +858,18 @@ describe('the Data API client', () => {
 
   test('a 2xx insert without a row has an unknown outcome', async () => {
     const { fetchImpl } = recordingFetch([{ status: 201, body: [] }]);
+    // A resolved insert yields 'resolved', which fails the instance check.
     const error: unknown = await dataApi(connection, fetchImpl)
       .insert('companies', { name: 'A' })
-      .catch((caught: unknown) => caught);
-    expect(error instanceof DataApiError && error.definite).toBe(false);
+      .then(
+        () => 'resolved',
+        (caught: unknown) => caught,
+      );
+    expect(error).toBeInstanceOf(DataApiError);
+    expect(error).toMatchObject({
+      definite: false,
+      message: 'companies: the Data API returned no inserted row.',
+    });
   });
 });
 

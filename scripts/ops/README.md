@@ -14,7 +14,7 @@ On staging or production, open Actions, **bootstrap-company**, **Run workflow**,
 
 - `environment`: `staging` or `production`. The GitHub environment holds `SUPABASE_URL` and `SUPABASE_SECRET_KEY` of that project ([`docs/go-live.md`](../../docs/go-live.md)), and a production run waits for the maintainer's approval.
 - `company_name`: the company's name, exactly as it should appear.
-- `owner_phone`: the owner's phone in E.164, such as `+5215512345678`. The run masks it in the logs.
+- `owner_phone`: the owner's phone in E.164, such as `+525512345678`. A Mexican number is `+52` and the 10 digits the owner types in the app, without the old `1` of mobile numbers: the app signs in with that form and the invitation must match it exactly. The script refuses any other `+52` form. The run masks the phone in the logs.
 - `owner_name`: the owner's name as the team list shows it.
 
 On the local stack of this worktree (`bun run db:start`), run it without `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. It finds the stack and says so:

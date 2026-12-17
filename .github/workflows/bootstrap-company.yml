@@ -21,7 +21,7 @@ on:
         type: string
         required: true
       owner_phone:
-        description: Owner phone in E.164, e.g. +5215512345678. Masked in the logs
+        description: Owner phone in E.164, e.g. +525512345678. Masked in the logs
         type: string
         required: true
       owner_name:

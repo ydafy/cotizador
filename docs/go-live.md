@@ -38,7 +38,8 @@ Phone sign-in. `supabase/config.jsonc` sets these only for the local stack. Set 
 
 - [ ] Twilio Verify service with the WhatsApp channel, and SMS as the fallback channel.
 - [ ] WhatsApp sender confirmed: Twilio Verify sends WhatsApp codes to Mexican numbers from the sender this account uses. If it needs a WhatsApp sender registered with Meta, register it before the pilot.
-- [ ] Phone provider on staging and production: Twilio Verify, with the account SID, the auth token, and the Verify service SID. Phone confirmations on, a 6-digit code, and a 300-second expiry, as in `auth.sms`.
+- [ ] Phone provider on staging and production: Twilio Verify, with the account SID, the auth token, and the Verify service SID. Phone confirmations on.
+- [ ] Code settings in the Twilio Verify service: a 6-digit code. Twilio generates the code, so Supabase does not apply its own expiry to it ([Supabase, Twilio Verify](https://supabase.com/docs/guides/auth/phone-login/twilio)). A code lasts 10 minutes, not the 300 seconds of `auth.sms` on the local stack. Twilio Support can set a lifetime from 2 minutes to 24 hours for the service ([Twilio, code validity period](https://www.twilio.com/docs/verify/api/rate-limits-and-timeouts)). Keep the default unless the maintainer asks for a shorter lifetime.
 - [ ] Before User Created hook enabled on staging and production (Authentication, Hooks): Postgres function `private.before_user_created`. Without the hook, any phone number gets a code and an account. Then request a code for a number without an invitation, and check that Auth answers 403 with the hook's message.
 - [ ] Rate limit for SMS sent per hour set on each project (Authentication, Rate Limits). The local stack uses 10 (`auth.rate_limit.sms_sent`).
 - [ ] No test phone numbers on production. The only exception is one number for a review account that an owner invited on purpose, such as the Google Play review account. Staging keeps only the test numbers the maintainer uses.
@@ -52,7 +53,7 @@ Sentry:
 Expo and EAS:
 
 - [x] `bunx eas-cli init` run in `apps/mobile`, and the `extra.eas.projectId` and `owner` it writes to `app.json` committed through a pull request.
-- [ ] Final app identifier chosen before the first Google Play upload. `apps/mobile/app.json` holds the placeholder `mx.cotizador.app` for `ios.bundleIdentifier` and `android.package`; EAS builds work with it, but neither can change after the first upload to its store. It needs no domain: the reverse-domain form is a convention that the stores do not verify.
+- [ ] Final app identifier chosen before the first Google Play upload. `apps/mobile/app.json` holds the placeholder `mx.cotizador.app` for `ios.bundleIdentifier` and `android.package`. EAS builds work with the placeholder. Neither identifier can change after the first upload to its store. The identifier needs no domain. The reverse-domain form is a convention that the stores do not verify.
 - [x] GitHub repository connected in the Expo project settings with base directory `apps/mobile`, so the EAS workflows can run. Preview builds are manual for now (`build-preview-android.yml`); make them run on push to main once testers install them.
 - [x] EAS environment variables in `preview`: `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` of staging. In `preview` and `production`: `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, and `SENTRY_PROJECT` as plain text, and `SENTRY_AUTH_TOKEN` as sensitive. `EXPO_PUBLIC_APP_ENV` comes from `eas.json`. When the rename of the key variable (issue #51) merges, the maintainer renames it in the EAS `preview` environment.
 - [ ] `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the EAS `production` environment, once the production Supabase project exists.
@@ -74,7 +75,10 @@ Vercel:
 - [ ] Migrations applied by CI only, first to staging, then to production.
 - [ ] Supabase security and performance advisors clean on production.
 - [ ] Backups and their retention confirmed for the production plan.
-- [ ] The pilot company and its owner invitation created by the `bootstrap-company` workflow, never by hand or in a migration: run it once on staging, for the maintainer's own tests, and once on production for the pilot (Actions, bootstrap-company, Run workflow, with the environment, the company name, and the owner's phone and name). Then the owner signs in with that phone and the app claims the invitation. How to run it and what it prints: [`scripts/ops/README.md`](../scripts/ops/README.md).
+- [ ] The pilot company and its owner invitation created by the `bootstrap-company` workflow, never by hand or in a migration. Each run takes four inputs: the environment, the company name, the owner's phone, and the owner's name. A Mexican phone is `+52` and its 10 digits. [`scripts/ops/README.md`](../scripts/ops/README.md) explains each input and what the run prints.
+  1. Run it on staging, for the maintainer's own tests: Actions, **bootstrap-company**, **Run workflow**, with `environment` set to `staging`.
+  2. Run it on production, for the pilot: the same workflow, with `environment` set to `production`. The run waits for the maintainer's approval.
+  3. The owner signs in to the app with that phone. The app claims the invitation and gives the owner the owner membership.
 
 ## Privacy and terms
 

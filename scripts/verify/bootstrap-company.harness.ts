@@ -82,7 +82,9 @@ const { api, db, key, secret } = readStatus();
 const sql = new SQL(db);
 
 // Runs the script with the environment minus the remote variables, so it uses the
-// local stack.
+// local stack. `--no-env-file` stops Bun from loading a .env file of the working
+// directory, which could set the remote variables again in the child. Every run
+// must say it used this worktree's stack at the API_URL of `supabase status`.
 function bootstrap(company: string, phone: string, owner: string) {
   const env = { ...process.env };
   delete env.SUPABASE_URL;
@@ -90,6 +92,7 @@ function bootstrap(company: string, phone: string, owner: string) {
   const run = Bun.spawnSync(
     [
       'bun',
+      '--no-env-file',
       SCRIPT,
       '--company-name',
       company,
@@ -105,6 +108,13 @@ function bootstrap(company: string, phone: string, owner: string) {
     stdout: run.stdout.toString(),
     stderr: run.stderr.toString(),
   };
+  check(
+    result.stdout.startsWith(
+      `Using the local stack of this worktree at ${api.replace(/\/+$/, '')}, `,
+    ),
+    'the script used the local stack of this worktree',
+    result,
+  );
   const output = result.stdout + result.stderr;
   check(
     !output.includes(secret) && !output.includes(phone.slice(1)),
@@ -343,7 +353,8 @@ async function main(): Promise<void> {
       afterResume.companies.length === 1 &&
       afterResume.invitations.length === 1 &&
       afterResume.invitations[0].status === 'pending' &&
-      afterResume.invitations[0].role === 'owner',
+      afterResume.invitations[0].role === 'owner' &&
+      afterResume.invitations[0].phone_e164 === SECOND_PHONE,
     'a run after a half-finished one reuses the company and creates the invitation',
     { resumed, afterResume },
   );

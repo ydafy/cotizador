@@ -20,6 +20,12 @@ import type { StatusRun } from '../dev/database-env';
 
 // The check of invitations.phone_e164 in supabase/schemas/10_companies.sql.
 const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
+// The app reads the 10 digits a Mexican owner types as +52 and those digits
+// (apps/mobile/src/shared/phone.ts), Auth stores that number, and claim_invitation()
+// compares it exactly. Any other +52 form, such as the old 1 of mobile numbers
+// (+521...), would leave the invitation unclaimable.
+const MEXICO_PREFIX = '+52';
+const MEXICO_PHONE_PATTERN = /^\+52[0-9]{10}$/;
 const SECRET_PREFIX = 'sb_secret_';
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const FLAGS = {
@@ -35,7 +41,8 @@ Supabase Data API. The owner signs in with that phone and claims it. Safe to run
 again: a company with exactly this name is reused, and nothing changes while the
 phone has a pending owner invitation or is an active owner of it.
   --company-name  The company's name, e.g. "Concretos del Norte".
-  --owner-phone   The owner's phone in E.164, e.g. +5215512345678.
+  --owner-phone   The owner's phone in E.164, e.g. +525512345678. A Mexican
+                  number is +52 and its 10 digits, without the old 1 of mobiles.
   --owner-name    The owner's name as the team list shows it.
   --help          Print this help.
 Environment: SUPABASE_URL and SUPABASE_SECRET_KEY (sb_secret_...) of the target
@@ -150,7 +157,17 @@ export function parseArgs(argv: string[]): Parsed {
     return {
       kind: 'error',
       message:
-        '--owner-phone is not an E.164 number: a plus, then 8 to 15 digits, the first not 0, e.g. +5215512345678.',
+        '--owner-phone is not an E.164 number: a plus, then 8 to 15 digits, the first not 0, e.g. +525512345678.',
+    };
+  }
+  if (
+    ownerPhone.startsWith(MEXICO_PREFIX) &&
+    !MEXICO_PHONE_PATTERN.test(ownerPhone)
+  ) {
+    return {
+      kind: 'error',
+      message:
+        '--owner-phone for Mexico is +52 and the 10 digits the owner signs in with, without the old 1 of mobile numbers, e.g. +525512345678.',
     };
   }
   if (ownerName === '') {
@@ -436,13 +453,16 @@ export async function bootstrapCompany(
     if (company) {
       // A pending invitation past expires_at no longer counts: the insert below makes
       // the database mark it expired (invitations_expire_stale_pending).
-      const pending = await api.select('invitations', {
+      // The Data API caps a select at max_rows, and pending seller rows past their
+      // expiry pile up, so each lookup filters down to the rows it needs: the
+      // phone's own pending row (at most one, by the pending unique index) and the
+      // company's pending owner invitations.
+      const ownPending = await api.select('invitations', {
         company_id: text(company.id),
+        phone_e164: ownerPhone,
         status: 'pending',
       });
-      const live = pending.find(
-        (row) => row.phone_e164 === ownerPhone && isLive(row),
-      );
+      const live = ownPending.find(isLive);
       if (live?.role === 'owner') {
         out.push(
           `Nothing to do: ${label()} already has a pending owner invitation for ${masked}, which expires at ${text(live.expires_at)}.\n`,
@@ -466,9 +486,12 @@ export async function bootstrapCompany(
           `${label()} already has an active owner. Adding another owner is not supported yet.`,
         );
       }
-      const otherInvitation = pending.find(
-        (row) => row.role === 'owner' && isLive(row),
-      );
+      const pendingOwners = await api.select('invitations', {
+        company_id: text(company.id),
+        role: 'owner',
+        status: 'pending',
+      });
+      const otherInvitation = pendingOwners.find(isLive);
       if (otherInvitation) {
         return refuse(
           `${label()} already has a pending owner invitation for another phone, which expires at ${text(otherInvitation.expires_at)}. Adding another owner is not supported yet.`,
