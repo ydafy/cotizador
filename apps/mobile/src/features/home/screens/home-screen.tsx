@@ -19,16 +19,21 @@ function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
   );
 }
 
-/** Home: who is signed in, for which company and with which role. No product feature yet. */
+/**
+ * Home: who is signed in, for which company and with which role. The route
+ * passes `onOpenTeam` only to an owner, so a seller never sees the entry.
+ */
 export function HomeScreen({
   displayName,
   companyName,
   role,
+  onOpenTeam,
   onSignOut,
 }: {
   displayName: string;
   companyName: string;
   role: CompanyRole;
+  onOpenTeam?: () => void;
   onSignOut: () => void;
 }) {
   const { t } = useTranslation();
@@ -49,6 +54,9 @@ export function HomeScreen({
           <Text variant="label">{t(`roles.${role}`)}</Text>
         </Box>
         <Text variant="body">{t('home.placeholder')}</Text>
+        {onOpenTeam ? (
+          <Button label={t('home.team')} onPress={onOpenTeam} />
+        ) : null}
         <Button
           variant="secondary"
           label={t('home.signOut')}

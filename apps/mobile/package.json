@@ -12,12 +12,14 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test src",
     "verify:sign-in": "bun scripts/sign-in.harness.ts",
+    "verify:team": "bun scripts/team.harness.ts",
     "dev": "expo start"
   },
   "dependencies": {
     "@cotizador/db-types": "workspace:*",
     "@cotizador/design-tokens": "workspace:*",
     "@expo-google-fonts/roboto-slab": "0.4.2",
+    "@hookform/resolvers": "7.0.16",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@sentry/react-native": "~8.28.1",
     "@shopify/restyle": "2.4.5",
@@ -35,6 +37,7 @@
     "i18next": "27.2.11",
     "libphonenumber-js": "1.13.18",
     "react": "19.3.0",
+    "react-hook-form": "7.93.0",
     "react-i18next": "18.0.3",
     "react-native": "0.88.2",
     "react-native-get-random-values": "2.1.0",
