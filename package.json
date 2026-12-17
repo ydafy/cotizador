@@ -36,6 +36,7 @@
     "db:lint:migrations": "squawk \"supabase/migrations/*.sql\"",
     "test:db": "supabase test db",
     "verify:harnesses": "bun scripts/verify/run-harnesses.ts",
+    "ops:bootstrap-company": "bun scripts/ops/bootstrap-company.ts",
     "review:local": "bun scripts/dev/review-local.ts",
     "worktree:clean": "bun scripts/dev/worktree-clean.ts",
     "worktree:env": "bun scripts/dev/worktree-env.ts",
