@@ -29,7 +29,8 @@ const failure = (
   httpStatus?: number,
 ): Failure => {
   const key = authErrorKey(step, error, httpStatus);
-  return key === 'unknown'
+  // An unexpected failure and a timeout are reported; the rest are expected.
+  return key === 'unknown' || key === 'timeout'
     ? {
         ok: false,
         error: key,
@@ -63,27 +64,30 @@ export const sendCode = (
 /**
  * Sends the first code and returns the channel the code screen shows. When
  * Auth answers that WhatsApp failed, it sends once by SMS instead (S2). When
- * WhatsApp got no answer, the code may have gone out, and when the SMS
- * fallback is rate limited, another code must wait: both go on by WhatsApp,
- * where the code screen offers SMS after 60 s.
+ * the WhatsApp request timed out, the code may have gone out, so it goes on by
+ * WhatsApp, where the code screen offers SMS after 60 s. A connection that
+ * failed before any answer, and every SMS failure, stay errors. Whenever it
+ * goes on after a WhatsApp failure, `report` describes that failure.
  */
 export const sendFirstCode = async (
   client: AppSupabaseClient,
   phone: string,
   channel: SendChannel,
-): Promise<{ ok: true; channel: SendChannel } | Failure> => {
+): Promise<
+  { ok: true; channel: SendChannel; report?: FailureReport } | Failure
+> => {
   const first = await sendCode(client, phone, channel);
-  if (first.ok || (channel === 'whatsapp' && first.error === 'network')) {
+  if (first.ok) {
     return { ok: true, channel };
+  }
+  if (channel === 'whatsapp' && first.error === 'timeout') {
+    return { ok: true, channel, report: first.report };
   }
   if (!fallsBackToSms(channel, first.error)) {
     return first;
   }
   const sms = await sendCode(client, phone, 'sms');
-  if (sms.ok) {
-    return { ok: true, channel: 'sms' };
-  }
-  return sms.error === 'rateLimited' ? { ok: true, channel } : sms;
+  return sms.ok ? { ok: true, channel: 'sms', report: first.report } : sms;
 };
 
 /** Checks the code. On success the client stores the session and Auth reports SIGNED_IN. */

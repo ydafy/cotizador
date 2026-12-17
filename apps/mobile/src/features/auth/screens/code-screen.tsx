@@ -68,7 +68,9 @@ export function CodeScreen({
     }
     reportAuthFailure(result.report);
     setError(t(`auth.errors.${result.error}`));
-    return result.error === 'network' ? 'retry' : 'done';
+    return result.error === 'network' || result.error === 'timeout'
+      ? 'retry'
+      : 'done';
   };
 
   const verifyTyped = (input: string) =>

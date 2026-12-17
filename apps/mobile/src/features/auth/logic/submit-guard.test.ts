@@ -88,6 +88,35 @@ describe('createCodeAutoSubmit', () => {
     expect(codes).toEqual(['111111']);
   });
 
+  test('a code edited while its verify runs is not marked submitted', async () => {
+    const auto = createCodeAutoSubmit(createSubmitGuard());
+    const codes: string[] = [];
+    const { promise, resolve } = Promise.withResolvers<'done'>();
+    const verify = (code: string) => {
+      codes.push(code);
+      return promise;
+    };
+    const first = auto.onChange('111111', verify);
+    // The user deletes a digit while the first verify is in flight.
+    await auto.onChange('11111', verify);
+    resolve('done');
+    await first;
+    // Typing it again is a new entry.
+    await auto.onChange('111111', verify);
+    expect(codes).toEqual(['111111', '111111']);
+  });
+
+  test('after reset (a new code was sent) the same code submits again', async () => {
+    const auto = createCodeAutoSubmit(createSubmitGuard());
+    const { codes, verify } = recorder('done');
+    await auto.onChange('111111', verify);
+    await auto.onChange('111111', verify);
+    expect(codes).toEqual(['111111']);
+    auto.reset();
+    await auto.onChange('111111', verify);
+    expect(codes).toEqual(['111111', '111111']);
+  });
+
   test('a code whose verify got no answer submits again', async () => {
     const auto = createCodeAutoSubmit(createSubmitGuard());
     const { codes, verify } = recorder('retry');

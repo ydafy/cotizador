@@ -44,6 +44,7 @@
       "invalidCode": "El código no es correcto o ya venció. Revísalo o pide otro.",
       "rateLimited": "Pediste demasiados códigos. Espera un minuto e intenta de nuevo.",
       "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+      "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
       "unknown": "Algo salió mal. Intenta de nuevo."
     },
     "noAccess": {

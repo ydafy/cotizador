@@ -1,8 +1,15 @@
 import { z } from 'zod';
 
+import { isRequestTimeout } from '@/shared/supabase/request-timeout';
+
 /** The user message for a failed step; each one is a key under auth.errors in es-MX. */
 export type AuthErrorKey =
-  'notInvited' | 'invalidCode' | 'rateLimited' | 'network' | 'unknown';
+  | 'notInvited'
+  | 'invalidCode'
+  | 'rateLimited'
+  | 'network'
+  | 'timeout'
+  | 'unknown';
 
 /** Asking for a code, checking it, loading the membership after sign-in, or signing out. */
 export type AuthStep = 'send' | 'verify' | 'load' | 'signOut';
@@ -25,7 +32,8 @@ const errorShape = z.object({
  * Maps a Supabase error to a user message. When asking for a code, a 403 is
  * the Before User Created hook refusing a number without an invitation (S3);
  * when checking it, a 403 is a wrong or expired code. A status of 0 is a
- * request that never reached the server.
+ * request with no answer: `timeout` when the app gave up waiting (it may have
+ * reached the server), `network` when the connection failed.
  */
 export const authErrorKey = (
   step: AuthStep,
@@ -38,6 +46,9 @@ export const authErrorKey = (
   }
   const { name, code, message } = parsed.data;
   const status = parsed.data.status ?? httpStatus;
+  if (status === 0 && isRequestTimeout(message)) {
+    return 'timeout';
+  }
   if (
     status === 0 ||
     (name === 'TypeError' && message === 'Network request failed')

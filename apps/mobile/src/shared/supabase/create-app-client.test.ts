@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { REQUEST_TIMEOUT_MS, withTimeout } from './create-app-client';
+import { withTimeout } from './create-app-client';
+import { REQUEST_TIMEOUT_MESSAGE, REQUEST_TIMEOUT_MS } from './request-timeout';
 
 // A fetch that never answers; it rejects only when its signal aborts.
 const stalledFetch = (input: RequestInfo | URL, init?: RequestInit) =>
@@ -21,7 +22,11 @@ describe('withTimeout', () => {
       stalledFetch,
       30,
     )('http://127.0.0.1/x').catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ name: 'AbortError' });
+    // supabase-js keeps the message, so the app can tell a timeout apart.
+    expect(error).toMatchObject({
+      name: 'AbortError',
+      message: REQUEST_TIMEOUT_MESSAGE,
+    });
     expect(Date.now() - started).toBeLessThan(1_000);
   });
 
@@ -39,6 +44,8 @@ describe('withTimeout', () => {
       signal: controller.signal,
     }).catch((caught: unknown) => caught);
     controller.abort();
-    expect(await pending).toMatchObject({ name: 'AbortError' });
+    const error = await pending;
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(error).not.toMatchObject({ message: REQUEST_TIMEOUT_MESSAGE });
   });
 });

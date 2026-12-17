@@ -44,6 +44,7 @@ export function PhoneScreen({
     );
     setSending(false);
     if (result.ok) {
+      reportAuthFailure(result.report);
       onCodeSent(phone.e164, result.channel);
     } else {
       reportAuthFailure(result.report);

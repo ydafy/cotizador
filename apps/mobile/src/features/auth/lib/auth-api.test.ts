@@ -107,14 +107,17 @@ describe('sendFirstCode', () => {
           })
         : json(200, {}),
     );
-    expect(await sendFirstCode(client, PHONE, 'whatsapp')).toEqual({
+    const result = await sendFirstCode(client, PHONE, 'whatsapp');
+    // The WhatsApp failure is reported even though the code went by SMS.
+    expect(result).toMatchObject({
       ok: true,
       channel: 'sms',
+      report: { step: 'send', status: 500 },
     });
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
   });
 
-  test('a WhatsApp send with no answer goes on by WhatsApp, without an SMS', async () => {
+  test('a WhatsApp send that timed out goes on by WhatsApp, without an SMS, and is reported', async () => {
     const { client, requests } = fakeClient(
       (_path, _body, init) =>
         new Promise<Response>((_resolve, reject) => {
@@ -124,14 +127,28 @@ describe('sendFirstCode', () => {
         }),
       30,
     );
-    expect(await sendFirstCode(client, PHONE, 'whatsapp')).toEqual({
+    const result = await sendFirstCode(client, PHONE, 'whatsapp');
+    expect(result).toMatchObject({
       ok: true,
       channel: 'whatsapp',
+      report: { step: 'send', status: 0 },
+    });
+    expect(JSON.stringify(result)).not.toContain('5500000001');
+    expect(otpChannels(requests)).toEqual(['whatsapp']);
+  });
+
+  test('a WhatsApp send that could not connect stays an error, without an SMS', async () => {
+    const { client, requests } = fakeClient(() => {
+      throw new TypeError('Network request failed');
+    });
+    expect(await sendFirstCode(client, PHONE, 'whatsapp')).toEqual({
+      ok: false,
+      error: 'network',
     });
     expect(otpChannels(requests)).toEqual(['whatsapp']);
   });
 
-  test('a rate-limited SMS fallback goes on by WhatsApp', async () => {
+  test('a rate-limited SMS fallback shows the rate limit', async () => {
     const { client, requests } = fakeClient((_path, body) =>
       body.channel === 'whatsapp'
         ? json(500, { code: 500, error_code: 'unexpected_failure', msg: 'x' })
@@ -142,8 +159,8 @@ describe('sendFirstCode', () => {
           }),
     );
     expect(await sendFirstCode(client, PHONE, 'whatsapp')).toEqual({
-      ok: true,
-      channel: 'whatsapp',
+      ok: false,
+      error: 'rateLimited',
     });
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
   });
@@ -254,7 +271,7 @@ describe('signOut', () => {
 });
 
 describe('resolveMember', () => {
-  test('a stalled request ends as a network failure after the timeout', async () => {
+  test('a stalled request ends as a timeout failure after the timeout', async () => {
     const { client } = fakeClient(
       (_path, _body, init) =>
         new Promise<Response>((_resolve, reject) => {
@@ -265,9 +282,9 @@ describe('resolveMember', () => {
       30,
     );
     const started = Date.now();
-    expect(await resolveMember(client)).toEqual({
+    expect(await resolveMember(client)).toMatchObject({
       kind: 'failed',
-      error: 'network',
+      error: 'timeout',
     });
     expect(Date.now() - started).toBeLessThan(2_000);
   });

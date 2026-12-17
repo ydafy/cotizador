@@ -7,26 +7,31 @@ import type { Database } from '@cotizador/db-types';
 import { createClient } from '@supabase/supabase-js';
 
 import type { KeyValueStore } from './encrypted-storage';
+import { REQUEST_TIMEOUT_MESSAGE, REQUEST_TIMEOUT_MS } from './request-timeout';
 import type { AppSupabaseClient } from './types';
-
-/** The longest the app waits for one request before it shows a failure with retry. */
-export const REQUEST_TIMEOUT_MS = 15_000;
 
 export type FetchLike = (
   input: RequestInfo | URL,
   init?: RequestInit,
 ) => Promise<Response>;
 
+// Named AbortError so PostgREST does not retry it; the message marks it as
+// the app's timeout (request-timeout.ts).
+const timeoutError = () =>
+  Object.assign(new Error(REQUEST_TIMEOUT_MESSAGE), { name: 'AbortError' });
+
 /**
- * A fetch that aborts a request with no answer after `ms`. A stalled request
- * then fails like a lost connection (HTTP status 0) instead of waiting forever.
- * The caller's own signal still aborts it.
+ * A fetch that aborts a request with no answer after `ms` and fails with the
+ * timeout error, instead of waiting forever. The caller's own signal still
+ * aborts it, with the fetch's own error.
  */
 export const withTimeout =
   (fetchImpl: FetchLike, ms: number): FetchLike =>
   async (input, init) => {
     const controller = new AbortController();
+    let timedOut = false;
     const timer = setTimeout(() => {
+      timedOut = true;
       controller.abort();
     }, ms);
     const outer = init?.signal;
@@ -40,6 +45,8 @@ export const withTimeout =
     }
     try {
       return await fetchImpl(input, { ...init, signal: controller.signal });
+    } catch (error) {
+      throw timedOut ? timeoutError() : error;
     } finally {
       clearTimeout(timer);
       outer?.removeEventListener('abort', forward);

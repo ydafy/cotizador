@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import { REQUEST_TIMEOUT_MESSAGE } from '@/shared/supabase/request-timeout';
+
 import { authErrorKey } from './auth-error';
 
 // Shapes observed from the local stack's Auth (odd/tasks/companies-roles-invitations.md, T4).
@@ -70,6 +72,24 @@ describe('authErrorKey', () => {
     expect(
       authErrorKey('signOut', new TypeError('Network request failed')),
     ).toBe('network');
+  });
+
+  test("the app's own request timeout is timeout, not network", () => {
+    // auth-js wraps it as a retryable fetch error that keeps the message.
+    const timedOut = Object.assign(new Error(REQUEST_TIMEOUT_MESSAGE), {
+      name: 'AuthRetryableFetchError',
+      status: 0,
+    });
+    expect(authErrorKey('send', timedOut)).toBe('timeout');
+    expect(authErrorKey('verify', timedOut)).toBe('timeout');
+    // PostgREST prefixes the error's name.
+    expect(
+      authErrorKey(
+        'load',
+        { message: `AbortError: ${REQUEST_TIMEOUT_MESSAGE}`, code: '' },
+        0,
+      ),
+    ).toBe('timeout');
   });
 
   test('anything else is unknown', () => {
