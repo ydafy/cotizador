@@ -1,0 +1,85 @@
+import { describe, expect, test } from 'bun:test';
+
+import {
+  createEncryptedStorage,
+  type KeyValueStore,
+} from './encrypted-storage';
+
+const memoryStore = (): KeyValueStore & { data: Map<string, string> } => {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: async (key) => data.get(key) ?? null,
+    setItem: async (key, value) => {
+      data.set(key, value);
+    },
+    removeItem: async (key) => {
+      data.delete(key);
+    },
+  };
+};
+
+const randomBytes = (length: number) =>
+  crypto.getRandomValues(new Uint8Array(length));
+
+const SESSION = JSON.stringify({
+  access_token: 'header.payload.signature',
+  refresh_token: 'refresh-token-value',
+  user: { phone: '525500000001' },
+});
+const KEY = 'sb-127-auth-token';
+
+const setUp = () => {
+  const keys = memoryStore();
+  const values = memoryStore();
+  const storage = createEncryptedStorage({ keys, values, randomBytes });
+  return { keys, values, storage };
+};
+
+describe('createEncryptedStorage', () => {
+  test('returns what was stored', async () => {
+    const { storage } = setUp();
+    await storage.setItem(KEY, SESSION);
+    expect(await storage.getItem(KEY)).toBe(SESSION);
+  });
+
+  test('keeps a 256-bit key in the key store and only ciphertext in the value store', async () => {
+    const { keys, values, storage } = setUp();
+    await storage.setItem(KEY, SESSION);
+    expect(keys.data.get(KEY)).toMatch(/^[0-9a-f]{64}$/);
+    const stored = values.data.get(KEY) ?? '';
+    expect(stored).toMatch(/^[0-9a-f]+$/);
+    expect(stored).not.toContain('refresh-token-value');
+    expect(stored).not.toBe(SESSION);
+  });
+
+  test('uses a new key on every write', async () => {
+    const { keys, storage } = setUp();
+    await storage.setItem(KEY, SESSION);
+    const first = keys.data.get(KEY);
+    await storage.setItem(KEY, SESSION);
+    expect(keys.data.get(KEY)).not.toBe(first);
+    expect(await storage.getItem(KEY)).toBe(SESSION);
+  });
+
+  test('returns null when nothing is stored', async () => {
+    const { storage } = setUp();
+    expect(await storage.getItem(KEY)).toBeNull();
+  });
+
+  test('returns null when the ciphertext has no key', async () => {
+    const { keys, storage } = setUp();
+    await storage.setItem(KEY, SESSION);
+    keys.data.delete(KEY);
+    expect(await storage.getItem(KEY)).toBeNull();
+  });
+
+  test('removes both the ciphertext and its key', async () => {
+    const { keys, values, storage } = setUp();
+    await storage.setItem(KEY, SESSION);
+    await storage.removeItem(KEY);
+    expect(keys.data.has(KEY)).toBe(false);
+    expect(values.data.has(KEY)).toBe(false);
+    expect(await storage.getItem(KEY)).toBeNull();
+  });
+});

@@ -1,0 +1,26 @@
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
+
+// The pilot is in Mexico: a number typed without a country code is +52.
+const DEFAULT_COUNTRY = 'MX';
+// The check of invitations.phone_e164 in supabase/schemas/10_companies.sql.
+const E164 = /^\+[1-9][0-9]{7,14}$/;
+
+export type PhoneResult = { ok: true; e164: string } | { ok: false };
+
+/**
+ * Normalizes a typed phone number to E.164. It checks the length for the
+ * country, not that the line exists: the local test numbers (+52 55 0000 00NN)
+ * are not real lines, and the server's invitation check decides who enters.
+ */
+export const parsePhone = (input: string): PhoneResult => {
+  const phone = parsePhoneNumberFromString(input.trim(), DEFAULT_COUNTRY);
+  if (!phone?.isPossible()) {
+    return { ok: false };
+  }
+  const e164 = phone.number;
+  return E164.test(e164) ? { ok: true, e164 } : { ok: false };
+};
+
+/** An E.164 number grouped for reading, such as +52 55 0000 0001. */
+export const formatPhone = (e164: string): string =>
+  parsePhoneNumberFromString(e164)?.formatInternational() ?? e164;

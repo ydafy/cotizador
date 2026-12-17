@@ -1,0 +1,57 @@
+import { z } from 'zod';
+
+/** The user message for a failed step; each one is a key under auth.errors in es-MX. */
+export type AuthErrorKey =
+  'notInvited' | 'invalidCode' | 'rateLimited' | 'network' | 'unknown';
+
+/** Asking for a code, checking it, or loading the membership after sign-in. */
+export type AuthStep = 'send' | 'verify' | 'load';
+
+const RATE_LIMIT_CODES = new Set([
+  'over_sms_send_rate_limit',
+  'over_request_rate_limit',
+]);
+
+// What supabase-js reports: AuthError has name, status and code; PostgrestError
+// has code and message, with the HTTP status on the response.
+const errorShape = z.object({
+  name: z.string().optional(),
+  status: z.number().optional(),
+  code: z.string().optional(),
+  message: z.string().optional(),
+});
+
+/**
+ * Maps a Supabase error to a user message. When asking for a code, a 403 is
+ * the Before User Created hook refusing a number without an invitation (S3);
+ * when checking it, a 403 is a wrong or expired code. A status of 0 is a
+ * request that never reached the server.
+ */
+export const authErrorKey = (
+  step: AuthStep,
+  error: unknown,
+  httpStatus?: number,
+): AuthErrorKey => {
+  const parsed = errorShape.safeParse(error);
+  if (!parsed.success) {
+    return 'unknown';
+  }
+  const { name, code, message } = parsed.data;
+  const status = parsed.data.status ?? httpStatus;
+  if (
+    status === 0 ||
+    (name === 'TypeError' && message === 'Network request failed')
+  ) {
+    return 'network';
+  }
+  if (status === 429 || (code !== undefined && RATE_LIMIT_CODES.has(code))) {
+    return 'rateLimited';
+  }
+  if (step === 'send' && status === 403) {
+    return 'notInvited';
+  }
+  if (step === 'verify' && (status === 403 || code === 'otp_expired')) {
+    return 'invalidCode';
+  }
+  return 'unknown';
+};
