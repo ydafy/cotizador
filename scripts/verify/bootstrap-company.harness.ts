@@ -11,7 +11,7 @@
 // held or not.
 import { SQL } from 'bun';
 import { join } from 'node:path';
-import { STATUS_COMMAND } from '../dev/database-env';
+import { runStatus, STATUS_TIMEOUT_MS } from '../dev/database-env';
 
 // phone-sign-in.harness.ts uses the other two test numbers.
 const OWNER_PHONE = '+525500000003';
@@ -54,13 +54,18 @@ function readStatus(): {
   secret: string;
 } {
   const root = join(import.meta.dir, '..', '..');
-  const run = Bun.spawnSync(STATUS_COMMAND, { cwd: root });
-  if (run.exitCode !== 0) {
+  const run = runStatus(root);
+  if (run.timedOut) {
     throw new Error(
-      `supabase status failed (exit ${run.exitCode}). Start the stack first: bun run db:start\n${run.stderr.toString().trim()}`,
+      `supabase status did not answer within ${STATUS_TIMEOUT_MS / 1000} seconds. Is Docker running?`,
     );
   }
-  const parsed: unknown = JSON.parse(run.stdout.toString());
+  if (run.exitCode !== 0) {
+    throw new Error(
+      `supabase status failed (exit ${run.exitCode}). Start the stack first: bun run db:start\n${run.stderr.trim()}`,
+    );
+  }
+  const parsed: unknown = JSON.parse(run.stdout);
   const values = isJson(parsed) ? parsed : {};
   const read = (name: string, local: boolean): string => {
     const value = text(values[name]);

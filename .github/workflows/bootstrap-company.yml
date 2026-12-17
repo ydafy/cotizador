@@ -40,10 +40,12 @@ jobs:
     permissions:
       contents: read
     # Runs on one project wait for each other, so two runs never both create the
-    # company.
+    # company. `queue: max` keeps every waiting run: by default a third run would
+    # cancel the second while the first runs.
     concurrency:
       group: bootstrap-company-${{ inputs.environment }}
       cancel-in-progress: false
+      queue: max
     defaults:
       run:
         shell: bash
@@ -51,9 +53,15 @@ jobs:
       # First, before any step prints the phone. It reads the input from the event
       # file, not from `env`, because a step's log header lists its env values. The
       # second mask covers the phone without its plus, as Supabase Auth stores it.
+      # Anything but E.164 is refused before either mask, without printing it: a line
+      # break in the input would start a second, unmasked line of workflow commands.
       - name: Mask the owner phone
         run: |
           phone=$(jq -r '.inputs.owner_phone // ""' "$GITHUB_EVENT_PATH")
+          if [[ ! "$phone" =~ ^\+[1-9][0-9]{7,14}$ ]]; then
+            echo "::error::owner_phone is not an E.164 number: a plus, then 8 to 15 digits, the first not 0, e.g. +525512345678."
+            exit 1
+          fi
           echo "::add-mask::$phone"
           echo "::add-mask::${phone#+}"
       # Without both secrets the script would look for a local stack instead.
@@ -78,7 +86,8 @@ jobs:
       # the script imports only Node built-ins and repository files, and skipping the
       # install keeps package lifecycle scripts out of a job that holds the secret key.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      # The inputs reach the script as env values, never inside the shell command.
+      # The inputs reach the script as env values, never inside the shell command,
+      # and as `--flag=value`, so a name such as `--help` stays a value.
       - name: Create the company and its owner invitation
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -88,6 +97,6 @@ jobs:
           OWNER_NAME: ${{ inputs.owner_name }}
         run: >-
           bun scripts/ops/bootstrap-company.ts
-          --company-name "$COMPANY_NAME"
-          --owner-phone "$OWNER_PHONE"
-          --owner-name "$OWNER_NAME"
+          "--company-name=$COMPANY_NAME"
+          "--owner-phone=$OWNER_PHONE"
+          "--owner-name=$OWNER_NAME"

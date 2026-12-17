@@ -17,11 +17,14 @@ On staging or production, open Actions, **bootstrap-company**, **Run workflow**,
 - `owner_phone`: the owner's phone in E.164, such as `+525512345678`. A Mexican number is `+52` and the 10 digits the owner types in the app, without the old `1` of mobile numbers: the app signs in with that form and the invitation must match it exactly. The script refuses any other `+52` form. The run masks the phone in the logs.
 - `owner_name`: the owner's name as the team list shows it.
 
-On the local stack of this worktree (`bun run db:start`), run it without `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. It finds the stack and says so:
+On the local stack of this worktree (`bun run db:start`), clear `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from your shell first, and run the script with `bun --no-env-file`, so Bun does not load them again from a `.env` file of the repository. It finds the stack and says so:
 
 ```bash
-bun run ops:bootstrap-company --company-name "Concretos de prueba" --owner-phone +525500000003 --owner-name "Dueño de prueba"
+unset SUPABASE_URL SUPABASE_SECRET_KEY
+bun --no-env-file scripts/ops/bootstrap-company.ts --company-name "Concretos de prueba" --owner-phone +525500000080 --owner-name "Dueño de prueba"
 ```
+
+The example phone has no test code in `supabase/config.jsonc`, so nobody signs in with it. Do not use the test numbers there for a sample: the harnesses invite them, and a pending invitation left on the stack stops a harness in its preflight.
 
 `--help` prints the usage. The script never prints the secret key, and prints the phone masked except its last 4 digits.
 
@@ -40,6 +43,8 @@ It is safe to run twice with the same inputs. It looks for a company with exactl
 | An active membership of the phone in another company, or as seller          | Refuses and changes nothing: a user belongs to one company (v1)         | 1    |
 | A pending seller invitation for the phone in that company                   | Refuses and changes nothing: the owner revokes it first                 | 1    |
 | An active owner, or a pending unexpired owner invitation, for another phone | Refuses and changes nothing: adding a second owner is not supported yet | 1    |
+
+The database enforces the last row too (`invitations_check_target` in [`supabase/schemas/10_companies.sql`](../../supabase/schemas/10_companies.sql)), so two runs at once, or a run during the owner's claim, cannot give a company a second owner. When the database refuses, the run gives the same refusal.
 
 When a run creates the company and then the Data API refuses the invitation, it exits 1 and says that the company exists without it. Run the same command again: it finishes the job.
 

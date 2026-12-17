@@ -57,6 +57,24 @@ describe('parsing the arguments', () => {
     ).toEqual({ kind: 'run', input: INPUT });
   });
 
+  // .github/workflows/bootstrap-company.yml passes every input in this form.
+  test('reads a --name=value value that looks like a flag as the value', () => {
+    expect(
+      parseArgs([
+        '--company-name=--help',
+        `--owner-phone=${PHONE}`,
+        '--owner-name=--owner-phone',
+      ]),
+    ).toEqual({
+      kind: 'run',
+      input: {
+        companyName: '--help',
+        ownerPhone: PHONE,
+        ownerName: '--owner-phone',
+      },
+    });
+  });
+
   test('--help wins over everything else', () => {
     expect(parseArgs(['--help'])).toEqual({ kind: 'help' });
     expect(parseArgs(['--owner-phone', 'bad', '--help'])).toEqual({
@@ -184,6 +202,14 @@ const status =
     stderr: exitCode === 0 ? '' : 'stack is down',
   });
 
+// runStatus (scripts/dev/database-env.ts) killed the CLI after its time limit.
+const timedOutStatus = () => ({
+  exitCode: 1,
+  stdout: '',
+  stderr: '',
+  timedOut: true,
+});
+
 describe('choosing the project', () => {
   test('uses SUPABASE_URL and SUPABASE_SECRET_KEY when both are set', () => {
     expect(
@@ -260,6 +286,14 @@ describe('choosing the project', () => {
     expect(!result.ok && result.message).toStartWith(
       'supabase status failed (exit 1). Start the stack first: bun run db:start',
     );
+  });
+
+  test('refuses when supabase status does not answer in time', () => {
+    expect(resolveConnection({}, timedOutStatus)).toEqual({
+      ok: false,
+      message:
+        'supabase status did not answer within 60 seconds. Is Docker running? Start it and run the command again.',
+    });
   });
 
   test('refuses a local status without a secret key', () => {
@@ -757,6 +791,34 @@ describe('a company that already has an owner with another phone', () => {
     expect(tables).toEqual(before);
   });
 
+  // The database refuses a second owner itself (invitations_check_target in
+  // supabase/schemas/10_companies.sql) when another run or a claim commits after
+  // this run's reads; the script gives that refusal its own message.
+  test.each([
+    [
+      'company_has_owner',
+      'Refused: the company "Concretos Piloto" (c1) already has an active owner. Adding another owner is not supported yet. Nothing was changed.\n',
+    ],
+    [
+      'company_has_pending_owner_invitation',
+      'Refused: the company "Concretos Piloto" (c1) already has a pending owner invitation for another phone. Adding another owner is not supported yet. Nothing was changed.\n',
+    ],
+  ])(
+    'maps the database refusal %s to the refusal of its own check',
+    async (reason, stderr) => {
+      const { api, tables, failures } = fakeApi({ companies: [company] });
+      failures.invitations = [
+        new DataApiError(`invitations: 400 ${reason}`, true, { reason }),
+      ];
+      expect(await run(api)).toEqual({
+        exitCode: 1,
+        stdout: 'The company "Concretos Piloto" (c1) already exists.\n',
+        stderr,
+      });
+      expect(tables.invitations).toEqual([]);
+    },
+  );
+
   test('still does nothing for the same phone, which owns the company', async () => {
     const { api, tables } = fakeApi({
       companies: [company],
@@ -849,6 +911,24 @@ describe('the Data API client', () => {
     expect(error instanceof Error && error.message).toBe(
       'companies: 401 Invalid API key',
     );
+  });
+
+  test("keeps the database's own refusal message as the reason", async () => {
+    const { fetchImpl } = recordingFetch([
+      { status: 400, body: { code: 'P0001', message: 'company_has_owner' } },
+    ]);
+    const error: unknown = await dataApi(connection, fetchImpl)
+      .insert('invitations', { role: 'owner' })
+      .then(
+        () => 'resolved',
+        (caught: unknown) => caught,
+      );
+    expect(error).toBeInstanceOf(DataApiError);
+    expect(error).toMatchObject({
+      definite: true,
+      reason: 'company_has_owner',
+      message: 'invitations: 400 company_has_owner',
+    });
   });
 
   test.each([

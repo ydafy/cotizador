@@ -15,7 +15,7 @@
 // It never prints the secret key, and prints the phone masked except its last 4
 // digits, even inside an error that the Data API returns.
 import { join } from 'node:path';
-import { STATUS_COMMAND } from '../dev/database-env';
+import { runStatus, STATUS_TIMEOUT_MS } from '../dev/database-env';
 import type { StatusRun } from '../dev/database-env';
 
 // The check of invitations.phone_e164 in supabase/schemas/10_companies.sql.
@@ -76,15 +76,19 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 // A failed Data API call. `definite` is true when PostgREST answered 4xx, so a write
 // was refused and nothing changed. A 5xx, a gateway error, a lost response or a 2xx
-// without the row leave a write's outcome unknown: the row may exist.
+// without the row leave a write's outcome unknown: the row may exist. `reason` is
+// the message of the answer's body, such as a refusal the database raised.
 export class DataApiError extends Error {
+  readonly reason: string | undefined;
+
   constructor(
     message: string,
     readonly definite: boolean,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { reason?: string },
   ) {
     super(message, options);
     this.name = 'DataApiError';
+    this.reason = options?.reason;
   }
 }
 
@@ -247,6 +251,12 @@ export function resolveConnection(
       message: `supabase status failed (could not start supabase). Is the Supabase CLI installed?\n${error instanceof Error ? error.message : String(error)}`,
     };
   }
+  if (run.timedOut) {
+    return {
+      ok: false,
+      message: `supabase status did not answer within ${STATUS_TIMEOUT_MS / 1000} seconds. Is Docker running? Start it and run the command again.`,
+    };
+  }
   if (run.exitCode !== 0) {
     return {
       ok: false,
@@ -314,16 +324,19 @@ export function dataApi(connection: Connection, fetchImpl: Fetch): DataApi {
       body = raw;
     }
     if (!response.ok) {
-      const message =
-        isRow(body) && typeof body.message === 'string' ? body.message : raw;
+      const reason =
+        isRow(body) && typeof body.message === 'string'
+          ? body.message
+          : undefined;
       // PostgREST answers 4xx before it writes. A 5xx or a gateway error may come
       // after the write committed.
       throw new DataApiError(
-        `${table}: ${response.status} ${message}`.trim(),
+        `${table}: ${response.status} ${reason ?? raw}`.trim(),
         // A proxy answers 408 or 499 after it may have forwarded the write.
         response.status < 500 &&
           response.status !== 408 &&
           response.status !== 499,
+        { reason },
       );
     }
     return body;
@@ -376,6 +389,21 @@ function isDefinite(error: unknown): boolean {
 
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
+
+// The refusals invitations_check_target raises (supabase/schemas/10_companies.sql)
+// when another run or a claim commits after this run's reads, with the end of the
+// message this script's own check gives.
+const OWNER_REFUSALS: Record<string, string> = {
+  company_has_owner: 'already has an active owner.',
+  company_has_pending_owner_invitation:
+    'already has a pending owner invitation for another phone.',
+};
+
+function ownerRefusal(error: unknown): string | undefined {
+  return error instanceof DataApiError && error.definite && error.reason
+    ? OWNER_REFUSALS[error.reason]
+    : undefined;
+}
 
 export async function bootstrapCompany(
   input: Input,
@@ -530,6 +558,12 @@ export async function bootstrapCompany(
     return await invite(company);
   } catch (error) {
     if (!isDefinite(error)) return invitationUnknown(error);
+    const owner = ownerRefusal(error);
+    if (owner) {
+      return refuse(
+        `the company "${companyName}" (${text(company.id)}) ${owner} Adding another owner is not supported yet.`,
+      );
+    }
     return refuse(`the Data API failed: ${errorText(error)}.`);
   }
 
@@ -600,14 +634,7 @@ export async function runBootstrap(
 if (import.meta.main) {
   const root = join(import.meta.dir, '..', '..');
   const outcome = await runBootstrap(process.argv.slice(2), process.env, {
-    status: () => {
-      const run = Bun.spawnSync(STATUS_COMMAND, { cwd: root });
-      return {
-        exitCode: run.exitCode,
-        stdout: run.stdout.toString(),
-        stderr: run.stderr.toString(),
-      };
-    },
+    status: () => runStatus(root),
     fetch: (url, init) => fetch(url, init),
     now: () => new Date(),
   });
