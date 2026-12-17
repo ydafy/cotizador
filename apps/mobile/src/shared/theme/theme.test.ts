@@ -28,6 +28,7 @@ const variantTokens = [
   ['label', 'label'],
   ['caption', 'caption'],
   ['button', 'button'],
+  ['input', 'input'],
 ] as const;
 
 describe('the Restyle themes come from the generated tokens', () => {

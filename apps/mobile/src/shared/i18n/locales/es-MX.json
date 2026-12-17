@@ -8,8 +8,130 @@
     "production": "Producción"
   },
   "home": {
-    "title": "Inicio",
-    "placeholder": "Pronto vas a poder cotizar desde aquí."
+    "greeting": "Hola, {{name}}",
+    "placeholder": "Pronto vas a poder cotizar desde aquí.",
+    "team": "Equipo",
+    "signOut": "Cerrar sesión"
+  },
+  "team": {
+    "title": "Equipo",
+    "pullToRefresh": "Desliza hacia abajo para actualizar la lista.",
+    "loading": "Cargando tu equipo…",
+    "retry": "Reintentar",
+    "back": "Volver al inicio",
+    "invite": {
+      "title": "Invitar a un vendedor",
+      "nameLabel": "Nombre",
+      "phoneLabel": "Número de celular",
+      "phoneHint": "Escribe sus 10 dígitos. Si su número no es de México, empieza con + y la lada de su país.",
+      "submit": "Enviar invitación",
+      "sending": "Enviando…",
+      "sent": "Invitaste a {{name}}",
+      "sentHint": "Avísale que instale la app y entre con este número. La invitación vence en 7 días.",
+      "errors": {
+        "nameRequired": "Escribe su nombre.",
+        "nameTooLong": "El nombre es muy largo: usa hasta 80 caracteres.",
+        "phoneInvalid": "Revisa el número: escribe sus 10 dígitos.",
+        "unknownField": "Revisa este dato."
+      }
+    },
+    "whatsapp": {
+      "action": "Avisar por WhatsApp",
+      "message": "Hola, {{name}}. {{company}} te invitó a Cotizador. Abre la app y entra con tu número {{phone}}: te enviaremos un código para entrar.",
+      "failed": "No pudimos abrir WhatsApp. Revisa que esté instalado e intenta de nuevo."
+    },
+    "members": {
+      "title": "Miembros",
+      "you": "{{name}} (tú)",
+      "remove": "Quitar del equipo"
+    },
+    "invitations": {
+      "title": "Invitaciones",
+      "empty": "Aún no has invitado a nadie.",
+      "expiresIn": "Vence en {{days}} días",
+      "expiresSoon": "Vence en menos de un día",
+      "revoke": "Cancelar invitación"
+    },
+    "status": {
+      "pending": "Pendiente",
+      "expired": "Vencida",
+      "accepted": "Aceptada",
+      "revoked": "Cancelada"
+    },
+    "confirm": {
+      "cancel": "No"
+    },
+    "confirmRevoke": {
+      "title": "¿Cancelar la invitación de {{name}}?",
+      "message": "El {{phone}} ya no podrá entrar con esta invitación.",
+      "confirm": "Sí, cancelar"
+    },
+    "confirmRemove": {
+      "title": "¿Quitar a {{name}} del equipo?",
+      "message": "Pierde el acceso a la app en este momento. Lo que hizo se conserva.",
+      "confirm": "Sí, quitar"
+    },
+    "revoked": "Cancelaste la invitación de {{name}}.",
+    "removed": "Quitaste a {{name}} del equipo.",
+    "errors": {
+      "duplicatePending": "Ya hay una invitación pendiente para este número. Cancélala antes de enviar otra.",
+      "alreadyMember": "Este número ya es parte de tu equipo.",
+      "notAllowed": "No tienes permiso para hacer esto. Si cambió tu rol, vuelve a entrar.",
+      "changed": "Esto ya había cambiado. Actualizamos la lista.",
+      "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+      "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
+      "unknown": "Algo salió mal. Intenta de nuevo."
+    }
+  },
+  "roles": {
+    "owner": "Dueño",
+    "seller": "Vendedor"
+  },
+  "auth": {
+    "phone": {
+      "title": "Entra con tu celular",
+      "message": "Te enviamos un código para entrar. Solo entra quien tiene una invitación de su empresa.",
+      "label": "Número de celular",
+      "hint": "Escribe tus 10 dígitos. Si tu número no es de México, empieza con + y la lada de tu país.",
+      "submit": "Enviar código",
+      "sending": "Enviando…",
+      "invalid": "Revisa el número: escribe tus 10 dígitos."
+    },
+    "code": {
+      "title": "Escribe tu código",
+      "sentByWhatsapp": "Te lo enviamos por WhatsApp al {{phone}}.",
+      "sentBySms": "Te lo enviamos por SMS al {{phone}}.",
+      "label": "Código de 6 dígitos",
+      "submit": "Entrar",
+      "checking": "Revisando…",
+      "invalid": "El código tiene 6 dígitos.",
+      "resendIn": "Puedes pedir otro código en {{seconds}} s.",
+      "resend": "Reenviar código",
+      "sendBySms": "Enviar por SMS",
+      "changePhone": "Cambiar número"
+    },
+    "errors": {
+      "notInvited": "Necesitas una invitación vigente para entrar. Pídela al dueño de tu empresa.",
+      "invalidCode": "El código no es correcto o ya venció. Revísalo o pide otro.",
+      "rateLimited": "Pediste demasiados códigos. Espera un minuto e intenta de nuevo.",
+      "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+      "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
+      "unknown": "Algo salió mal. Intenta de nuevo."
+    },
+    "noAccess": {
+      "title": "Tu cuenta no tiene acceso a ninguna empresa",
+      "message": "Si trabajas en una empresa que usa Cotizador, pídele a su dueño que te invite."
+    },
+    "checkFailed": {
+      "title": "No pudimos revisar tu acceso",
+      "retry": "Reintentar"
+    },
+    "signOut": "Cerrar sesión",
+    "signOutFailed": {
+      "title": "No se cerró tu sesión",
+      "message": "Tu sesión sigue abierta en este teléfono. Intenta de nuevo."
+    },
+    "loading": "Cargando"
   },
   "configError": {
     "title": "Falta configurar la app",

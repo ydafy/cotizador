@@ -53,12 +53,13 @@ jobs:
           version: 3.4.0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
-      # Only the database, which also serves `supabase gen types` for db:types:check.
-      # The pgTAP tests create their own rows and call no HTTP service. Start a
+      # The database, which also serves `supabase gen types` for db:types:check, plus
+      # auth and rest for scripts/verify/phone-sign-in.harness.ts, which signs in over
+      # HTTP. The pgTAP tests create their own rows and call no HTTP service. Start a
       # service here when a test needs it. Stack mode (supabase/config.jsonc) takes
       # capability names in -x, not container names.
       - name: Start the local stack
-        run: supabase start -x rest,auth,realtime,storage,functions,studio,mail,analytics,pooler
+        run: supabase start -x realtime,storage,functions,studio,mail,analytics,pooler
       - run: supabase test db
       # The gates below also run after a failed step above, so one push shows every result.
       - run: bun run db:types:check

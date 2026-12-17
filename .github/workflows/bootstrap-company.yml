@@ -1,0 +1,102 @@
+# Creates a company and a pending owner invitation for its first owner on staging or
+# production (odd/tasks/companies-roles-invitations.md, S5). Manual only: the
+# maintainer runs it once per project with the owner's phone as an input, so the
+# phone never goes into the repository. scripts/ops/bootstrap-company.ts does the
+# work through the Supabase Data API and is safe to run again; scripts/ops/README.md
+# says how to use it. The GitHub environment chosen as input holds SUPABASE_URL and
+# SUPABASE_SECRET_KEY (docs/go-live.md), and its protection rules decide who may
+# approve a run.
+name: bootstrap-company
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub environment, and so the Supabase project, to bootstrap
+        type: choice
+        options: [staging, production]
+        required: true
+      company_name:
+        description: Company name. A company with exactly this name is reused, never created twice
+        type: string
+        required: true
+      owner_phone:
+        description: Owner phone in E.164, e.g. +525512345678. Masked in the logs
+        type: string
+        required: true
+      owner_name:
+        description: Owner name as the team list shows it
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  bootstrap:
+    name: bootstrap
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    # Runs on one project wait for each other, so two runs never both create the
+    # company. `queue: max` keeps every waiting run: by default a third run would
+    # cancel the second while the first runs.
+    concurrency:
+      group: bootstrap-company-${{ inputs.environment }}
+      cancel-in-progress: false
+      queue: max
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # First, before any step prints the phone. It reads the input from the event
+      # file, not from `env`, because a step's log header lists its env values. The
+      # second mask covers the phone without its plus, as Supabase Auth stores it.
+      # Anything but E.164 is refused before either mask, without printing it: a line
+      # break in the input would start a second, unmasked line of workflow commands.
+      - name: Mask the owner phone
+        run: |
+          phone=$(jq -r '.inputs.owner_phone // ""' "$GITHUB_EVENT_PATH")
+          if [[ ! "$phone" =~ ^\+[1-9][0-9]{7,14}$ ]]; then
+            echo "::error::owner_phone is not an E.164 number: a plus, then 8 to 15 digits, the first not 0, e.g. +525512345678."
+            exit 1
+          fi
+          echo "::add-mask::$phone"
+          echo "::add-mask::${phone#+}"
+      # Without both secrets the script would look for a local stack instead.
+      - name: Check the secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          missing=()
+          for name in SUPABASE_URL SUPABASE_SECRET_KEY; do
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing secrets in the GitHub environment $ENVIRONMENT: ${missing[*]}. Add them under Settings, Environments, $ENVIRONMENT (docs/go-live.md)."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Bun version comes from "packageManager" in package.json. No `bun install`:
+      # the script imports only Node built-ins and repository files, and skipping the
+      # install keeps package lifecycle scripts out of a job that holds the secret key.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      # The inputs reach the script as env values, never inside the shell command,
+      # and as `--flag=value`, so a name such as `--help` stays a value.
+      - name: Create the company and its owner invitation
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          COMPANY_NAME: ${{ inputs.company_name }}
+          OWNER_PHONE: ${{ inputs.owner_phone }}
+          OWNER_NAME: ${{ inputs.owner_name }}
+        run: >-
+          bun scripts/ops/bootstrap-company.ts
+          "--company-name=$COMPANY_NAME"
+          "--owner-phone=$OWNER_PHONE"
+          "--owner-name=$OWNER_NAME"

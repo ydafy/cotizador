@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 
 import type { AppEnv } from '@/shared/env';
 import { useEnv } from '@/shared/env-context';
+import type { CompanyRole } from '@/shared/supabase/types';
 import { Box, Text } from '@/shared/theme/theme';
 import { AppHeader } from '@/shared/ui/app-header';
+import { Button } from '@/shared/ui/button';
 import { Pill } from '@/shared/ui/pill';
 
 function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
@@ -17,8 +19,23 @@ function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
   );
 }
 
-/** Placeholder home: the brand header and the build's environment. No product feature yet. */
-export function HomeScreen() {
+/**
+ * Home: who is signed in, for which company and with which role. The route
+ * passes `onOpenTeam` only to an owner, so a seller never sees the entry.
+ */
+export function HomeScreen({
+  displayName,
+  companyName,
+  role,
+  onOpenTeam,
+  onSignOut,
+}: {
+  displayName: string;
+  companyName: string;
+  role: CompanyRole;
+  onOpenTeam?: () => void;
+  onSignOut: () => void;
+}) {
   const { t } = useTranslation();
   const { appEnv } = useEnv();
   return (
@@ -28,9 +45,23 @@ export function HomeScreen() {
       <AppHeader>
         <EnvBadge appEnv={appEnv} />
       </AppHeader>
-      <Box padding="l" gap="s">
-        <Text variant="title">{t('home.title')}</Text>
+      <Box padding="l" gap="m">
+        <Box gap="xs">
+          <Text variant="title" accessibilityRole="header">
+            {t('home.greeting', { name: displayName })}
+          </Text>
+          <Text variant="body">{companyName}</Text>
+          <Text variant="label">{t(`roles.${role}`)}</Text>
+        </Box>
         <Text variant="body">{t('home.placeholder')}</Text>
+        {onOpenTeam ? (
+          <Button label={t('home.team')} onPress={onOpenTeam} />
+        ) : null}
+        <Button
+          variant="secondary"
+          label={t('home.signOut')}
+          onPress={onSignOut}
+        />
       </Box>
     </Box>
   );

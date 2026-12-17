@@ -16,8 +16,17 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { fetchMinimumVersion } from '@/features/app-version/lib/fetch-minimum-version';
 import { useMinimumVersion } from '@/features/app-version/hooks/use-minimum-version';
 import { ForceUpdateScreen } from '@/features/app-version/screens/force-update-screen';
+import {
+  SessionProvider,
+  useSession,
+} from '@/features/auth/hooks/session-provider';
+import { AccessCheckFailedScreen } from '@/features/auth/screens/access-check-failed-screen';
+import { NoAccessScreen } from '@/features/auth/screens/no-access-screen';
+import { SessionLoadingScreen } from '@/features/auth/screens/session-loading-screen';
+import { canManageTeam } from '@/features/team/logic/team-rules';
 import { envResult } from '@/shared/env';
 import { EnvProvider } from '@/shared/env-context';
+import { SupabaseProvider } from '@/shared/supabase/supabase-context';
 import { fontAssets } from '@/shared/theme/fonts';
 import { darkTheme, lightTheme, useAppTheme } from '@/shared/theme/theme';
 import { ConfigErrorScreen } from '@/shared/ui/config-error-screen';
@@ -51,7 +60,11 @@ function RootLayout() {
       <ThemeProvider theme={theme}>
         {envResult.ok ? (
           <EnvProvider env={envResult.env}>
-            <VersionGatedStack />
+            <SupabaseProvider>
+              <SessionProvider>
+                <VersionGatedStack />
+              </SessionProvider>
+            </SupabaseProvider>
           </EnvProvider>
         ) : (
           <ConfigErrorScreen invalidVariables={envResult.invalidVariables} />
@@ -62,10 +75,29 @@ function RootLayout() {
 }
 
 function VersionGatedStack() {
-  const theme = useAppTheme();
   const gate = useMinimumVersion(fetchMinimumVersion);
   if (gate?.status === 'update-required') {
     return <ForceUpdateScreen />;
+  }
+  return <AuthGatedStack />;
+}
+
+/**
+ * Signed out, the user reaches only the sign-in routes; a member reaches home,
+ * and an owner also the team. The states between them are full screens, not
+ * routes.
+ */
+function AuthGatedStack() {
+  const theme = useAppTheme();
+  const { state } = useSession();
+  if (state.status === 'loading' || state.status === 'checking') {
+    return <SessionLoadingScreen />;
+  }
+  if (state.status === 'no-membership') {
+    return <NoAccessScreen />;
+  }
+  if (state.status === 'failed') {
+    return <AccessCheckFailedScreen />;
   }
   return (
     <Stack
@@ -73,7 +105,20 @@ function VersionGatedStack() {
         headerShown: false,
         contentStyle: { backgroundColor: theme.colors.background },
       }}
-    />
+    >
+      <Stack.Protected guard={state.status === 'member'}>
+        <Stack.Screen name="index" />
+        <Stack.Protected
+          guard={state.status === 'member' && canManageTeam(state.member.role)}
+        >
+          <Stack.Screen name="team" />
+        </Stack.Protected>
+      </Stack.Protected>
+      <Stack.Protected guard={state.status === 'signed-out'}>
+        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="verify-code" />
+      </Stack.Protected>
+    </Stack>
   );
 }
 

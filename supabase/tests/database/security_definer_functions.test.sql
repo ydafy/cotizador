@@ -36,7 +36,15 @@ create function pg_temp.authenticated_allowlist()
 returns text[]
 language sql
 immutable
-as $$ select array[]::text[] $$;
+as $$
+  select array[
+    -- Takes no argument: the company comes from the newest pending invitation for the
+    -- caller's own confirmed phone. supabase/tests/database/memberships.test.sql calls
+    -- it as a user without an invitation, who gets nothing from a company with pending
+    -- invitations, and as a user of another company, who gets only their own membership.
+    'public.claim_invitation()'
+  ]
+$$;
 
 create function pg_temp.definer_functions_outside_allowlists()
 returns setof text
@@ -106,11 +114,14 @@ select is(
   'the guard reports a SECURITY DEFINER function executable by authenticated'
 );
 
+-- The real entries above plus the probe, so the real functions stay allowlisted.
 create or replace function pg_temp.authenticated_allowlist()
 returns text[]
 language sql
 immutable
-as $$ select array['public.guard_probe_definer_for_authenticated()'] $$;
+as $$
+  select array['public.claim_invitation()', 'public.guard_probe_definer_for_authenticated()']
+$$;
 
 select is(
   array(select * from pg_temp.definer_functions_outside_allowlists()),
