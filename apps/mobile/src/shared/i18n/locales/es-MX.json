@@ -8,8 +8,54 @@
     "production": "Producción"
   },
   "home": {
-    "title": "Inicio",
-    "placeholder": "Pronto vas a poder cotizar desde aquí."
+    "greeting": "Hola, {{name}}",
+    "placeholder": "Pronto vas a poder cotizar desde aquí.",
+    "signOut": "Cerrar sesión"
+  },
+  "roles": {
+    "owner": "Dueño",
+    "seller": "Vendedor"
+  },
+  "auth": {
+    "phone": {
+      "title": "Entra con tu celular",
+      "message": "Te enviamos un código para entrar. Solo entra quien tiene una invitación de su empresa.",
+      "label": "Número de celular",
+      "hint": "Escribe tus 10 dígitos. Si tu número no es de México, empieza con + y la lada de tu país.",
+      "submit": "Enviar código",
+      "sending": "Enviando…",
+      "invalid": "Revisa el número: escribe tus 10 dígitos."
+    },
+    "code": {
+      "title": "Escribe tu código",
+      "sentByWhatsapp": "Te lo enviamos por WhatsApp al {{phone}}.",
+      "sentBySms": "Te lo enviamos por SMS al {{phone}}.",
+      "label": "Código de 6 dígitos",
+      "submit": "Entrar",
+      "checking": "Revisando…",
+      "invalid": "El código tiene 6 dígitos.",
+      "resendIn": "Puedes pedir otro código en {{seconds}} s.",
+      "resend": "Reenviar código",
+      "sendBySms": "Enviar por SMS",
+      "changePhone": "Cambiar número"
+    },
+    "errors": {
+      "notInvited": "Necesitas una invitación vigente para entrar. Pídela al dueño de tu empresa.",
+      "invalidCode": "El código no es correcto o ya venció. Revísalo o pide otro.",
+      "rateLimited": "Pediste demasiados códigos. Espera un minuto e intenta de nuevo.",
+      "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+      "unknown": "Algo salió mal. Intenta de nuevo."
+    },
+    "noAccess": {
+      "title": "Tu cuenta no tiene acceso a ninguna empresa",
+      "message": "Si trabajas en una empresa que usa Cotizador, pídele a su dueño que te invite."
+    },
+    "checkFailed": {
+      "title": "No pudimos revisar tu acceso",
+      "retry": "Reintentar"
+    },
+    "signOut": "Cerrar sesión",
+    "loading": "Cargando"
   },
   "configError": {
     "title": "Falta configurar la app",

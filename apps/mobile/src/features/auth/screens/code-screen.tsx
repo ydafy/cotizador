@@ -1,0 +1,146 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useSupabase } from '@/shared/supabase/supabase-context';
+import { Box, Text } from '@/shared/theme/theme';
+import { Button } from '@/shared/ui/button';
+import { TextField } from '@/shared/ui/text-field';
+
+import { AuthLayout } from '../components/auth-layout';
+import { sendCode, verifyCode } from '../lib/auth-api';
+import { parseCode, secondsUntilResend } from '../logic/otp-code';
+import { formatPhone } from '../logic/phone';
+import type { SendChannel } from '../logic/send-channel';
+
+/**
+ * Sign-in, step 2: the 6-digit code. Android fills it from the SMS, iOS offers
+ * it from the keyboard. Another code, by the same channel or by SMS, can be
+ * asked for 60 s after the last one, as Auth allows. A verified code signs the
+ * user in, and the session provider takes over from there.
+ */
+export function CodeScreen({
+  phone,
+  channel: firstChannel,
+  onChangePhone,
+}: {
+  phone: string;
+  channel: SendChannel;
+  onChangePhone: () => void;
+}) {
+  const { t } = useTranslation();
+  const client = useSupabase();
+  const [channel, setChannel] = useState(firstChannel);
+  const [sentAt, setSentAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+
+  const wait = secondsUntilResend(sentAt, now);
+
+  const verify = async (input: string) => {
+    const code = parseCode(input);
+    if (!code) {
+      setError(t('auth.code.invalid'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    const result = await verifyCode(client, phone, code);
+    setBusy(false);
+    if (!result.ok) {
+      setError(t(`auth.errors.${result.error}`));
+    }
+  };
+
+  const resend = async (next: SendChannel) => {
+    setError(null);
+    setBusy(true);
+    const result = await sendCode(client, phone, next);
+    setBusy(false);
+    if (result.ok) {
+      setChannel(next);
+      setSentAt(Date.now());
+      setValue('');
+    } else {
+      setError(t(`auth.errors.${result.error}`));
+    }
+  };
+
+  const shownPhone = formatPhone(phone);
+  return (
+    <AuthLayout
+      title={t('auth.code.title')}
+      message={
+        channel === 'whatsapp'
+          ? t('auth.code.sentByWhatsapp', { phone: shownPhone })
+          : t('auth.code.sentBySms', { phone: shownPhone })
+      }
+    >
+      <TextField
+        label={t('auth.code.label')}
+        value={value}
+        onChangeText={(text) => {
+          setValue(text);
+          if (parseCode(text)) {
+            void verify(text);
+          }
+        }}
+        error={error}
+        keyboardType="number-pad"
+        autoComplete="sms-otp"
+        textContentType="oneTimeCode"
+        maxLength={6}
+        editable={!busy}
+        autoFocus
+      />
+      <Button
+        label={busy ? t('auth.code.checking') : t('auth.code.submit')}
+        disabled={busy}
+        onPress={() => {
+          void verify(value);
+        }}
+      />
+      <Box gap="s">
+        {wait > 0 ? (
+          <Text variant="caption" accessibilityLiveRegion="polite">
+            {t('auth.code.resendIn', { seconds: wait })}
+          </Text>
+        ) : null}
+        <Button
+          variant="secondary"
+          label={t('auth.code.resend')}
+          disabled={busy || wait > 0}
+          onPress={() => {
+            void resend(channel);
+          }}
+        />
+        {channel === 'whatsapp' ? (
+          <Button
+            variant="secondary"
+            label={t('auth.code.sendBySms')}
+            disabled={busy || wait > 0}
+            onPress={() => {
+              void resend('sms');
+            }}
+          />
+        ) : null}
+        <Button
+          variant="secondary"
+          label={t('auth.code.changePhone')}
+          disabled={busy}
+          onPress={onChangePhone}
+        />
+      </Box>
+    </AuthLayout>
+  );
+}

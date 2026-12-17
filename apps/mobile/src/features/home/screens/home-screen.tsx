@@ -1,3 +1,4 @@
+import type { Database } from '@cotizador/db-types';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
@@ -5,7 +6,10 @@ import type { AppEnv } from '@/shared/env';
 import { useEnv } from '@/shared/env-context';
 import { Box, Text } from '@/shared/theme/theme';
 import { AppHeader } from '@/shared/ui/app-header';
+import { Button } from '@/shared/ui/button';
 import { Pill } from '@/shared/ui/pill';
+
+type CompanyRole = Database['public']['Enums']['company_role'];
 
 function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
   const { t } = useTranslation();
@@ -17,8 +21,18 @@ function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
   );
 }
 
-/** Placeholder home: the brand header and the build's environment. No product feature yet. */
-export function HomeScreen() {
+/** Home: who is signed in, for which company and with which role. No product feature yet. */
+export function HomeScreen({
+  displayName,
+  companyName,
+  role,
+  onSignOut,
+}: {
+  displayName: string;
+  companyName: string;
+  role: CompanyRole;
+  onSignOut: () => void;
+}) {
   const { t } = useTranslation();
   const { appEnv } = useEnv();
   return (
@@ -28,9 +42,20 @@ export function HomeScreen() {
       <AppHeader>
         <EnvBadge appEnv={appEnv} />
       </AppHeader>
-      <Box padding="l" gap="s">
-        <Text variant="title">{t('home.title')}</Text>
+      <Box padding="l" gap="m">
+        <Box gap="xs">
+          <Text variant="title" accessibilityRole="header">
+            {t('home.greeting', { name: displayName })}
+          </Text>
+          <Text variant="body">{companyName}</Text>
+          <Text variant="label">{t(`roles.${role}`)}</Text>
+        </Box>
         <Text variant="body">{t('home.placeholder')}</Text>
+        <Button
+          variant="secondary"
+          label={t('home.signOut')}
+          onPress={onSignOut}
+        />
       </Box>
     </Box>
   );
