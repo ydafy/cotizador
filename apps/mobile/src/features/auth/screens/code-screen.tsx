@@ -12,7 +12,11 @@ import { reportAuthFailure } from '../lib/report-auth-failure';
 import { parseCode, secondsUntilResend } from '../logic/otp-code';
 import { formatPhone } from '../logic/phone';
 import type { SendChannel } from '../logic/send-channel';
-import { createCodeAutoSubmit, createSubmitGuard } from '../logic/submit-guard';
+import {
+  createCodeAutoSubmit,
+  createSubmitGuard,
+  type VerifyOutcome,
+} from '../logic/submit-guard';
 
 /**
  * Sign-in, step 2: the 6-digit code. Android fills it from the SMS, iOS offers
@@ -40,7 +44,7 @@ export function CodeScreen({
   // One request at a time, and a filled code verifies once even when
   // autofill reports it twice.
   const [guard] = useState(createSubmitGuard);
-  const [autoSubmit] = useState(createCodeAutoSubmit);
+  const [autoSubmit] = useState(() => createCodeAutoSubmit(guard));
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -53,20 +57,27 @@ export function CodeScreen({
 
   const wait = secondsUntilResend(sentAt, now);
 
-  const verify = (input: string) =>
+  // Callers run it through the guard.
+  const runVerify = async (code: string): Promise<VerifyOutcome> => {
+    setError(null);
+    setBusy(true);
+    const result = await verifyCode(client, phone, code);
+    setBusy(false);
+    if (result.ok) {
+      return 'done';
+    }
+    reportAuthFailure(result.report);
+    setError(t(`auth.errors.${result.error}`));
+    return result.error === 'network' ? 'retry' : 'done';
+  };
+
+  const verifyTyped = (input: string) =>
     guard.run(async () => {
       const code = parseCode(input);
-      if (!code) {
+      if (code) {
+        await runVerify(code);
+      } else {
         setError(t('auth.code.invalid'));
-        return;
-      }
-      setError(null);
-      setBusy(true);
-      const result = await verifyCode(client, phone, code);
-      setBusy(false);
-      if (!result.ok) {
-        reportAuthFailure(result.report);
-        setError(t(`auth.errors.${result.error}`));
       }
     });
 
@@ -80,7 +91,7 @@ export function CodeScreen({
         setChannel(next);
         setSentAt(Date.now());
         setValue('');
-        autoSubmit.next('');
+        autoSubmit.reset();
       } else {
         reportAuthFailure(result.report);
         setError(t(`auth.errors.${result.error}`));
@@ -102,10 +113,7 @@ export function CodeScreen({
         value={value}
         onChangeText={(text) => {
           setValue(text);
-          const code = autoSubmit.next(text);
-          if (code) {
-            void verify(code);
-          }
+          void autoSubmit.onChange(text, runVerify);
         }}
         error={error}
         keyboardType="number-pad"
@@ -119,7 +127,7 @@ export function CodeScreen({
         label={busy ? t('auth.code.checking') : t('auth.code.submit')}
         disabled={busy}
         onPress={() => {
-          void verify(value);
+          void verifyTyped(value);
         }}
       />
       <Box gap="s">

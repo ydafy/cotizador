@@ -114,6 +114,40 @@ describe('sendFirstCode', () => {
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
   });
 
+  test('a WhatsApp send with no answer goes on by WhatsApp, without an SMS', async () => {
+    const { client, requests } = fakeClient(
+      (_path, _body, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(init.signal?.reason);
+          });
+        }),
+      30,
+    );
+    expect(await sendFirstCode(client, PHONE, 'whatsapp')).toEqual({
+      ok: true,
+      channel: 'whatsapp',
+    });
+    expect(otpChannels(requests)).toEqual(['whatsapp']);
+  });
+
+  test('a rate-limited SMS fallback goes on by WhatsApp', async () => {
+    const { client, requests } = fakeClient((_path, body) =>
+      body.channel === 'whatsapp'
+        ? json(500, { code: 500, error_code: 'unexpected_failure', msg: 'x' })
+        : json(429, {
+            code: 429,
+            error_code: 'over_sms_send_rate_limit',
+            msg: 'For security purposes, you can only request this after 59 seconds.',
+          }),
+    );
+    expect(await sendFirstCode(client, PHONE, 'whatsapp')).toEqual({
+      ok: true,
+      channel: 'whatsapp',
+    });
+    expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
+  });
+
   test('a refused or rate-limited number is not retried', async () => {
     for (const [status, code, error] of [
       [403, 'unknown', 'notInvited'],

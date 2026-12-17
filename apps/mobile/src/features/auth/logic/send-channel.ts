@@ -29,11 +29,12 @@ export const parseSendChannel = (value: unknown): SendChannel | null => {
 };
 
 /**
- * Whether a failed first send is retried once by SMS. A refused number and a
- * rate limit would fail by SMS too; anything else may be WhatsApp alone (S2).
+ * Whether a failed first send is retried once by SMS (S2): only when Auth
+ * answered that WhatsApp failed. A refused number and a rate limit would fail
+ * by SMS too, and a send with no answer may have gone out, so the code screen
+ * offers SMS after 60 s instead.
  */
 export const fallsBackToSms = (
   channel: SendChannel,
   error: AuthErrorKey,
-): boolean =>
-  channel === 'whatsapp' && error !== 'notInvited' && error !== 'rateLimited';
+): boolean => channel === 'whatsapp' && error === 'unknown';

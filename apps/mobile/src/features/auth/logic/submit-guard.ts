@@ -7,6 +7,8 @@ export type GuardedRun<T> = { ran: true; value: T } | { ran: false };
  * a second tap or an Enter fired in the same moment, so the screens keep one
  * guard each and every submit goes through it.
  */
+export type SubmitGuard = ReturnType<typeof createSubmitGuard>;
+
 export function createSubmitGuard() {
   let running = false;
   return {
@@ -24,25 +26,43 @@ export function createSubmitGuard() {
   };
 }
 
+/** How a verify ended: with Auth's answer, or with none (to be tried again). */
+export type VerifyOutcome = 'done' | 'retry';
+
 /**
- * Decides when a code field submits by itself: once per entered code. Android
- * autofill can fire the same change twice; the second one returns null. A new
- * entry (the field changed away from a full code) submits again.
+ * Submits a code field by itself, once per entered code. A code counts as
+ * submitted only when its verify ran and got an answer: one the guard dropped
+ * (another request was in flight) or one with no answer submits again on the
+ * next change. Android autofill can report the same code twice; the guard
+ * drops the second while the first runs. A new entry (the field changed away
+ * from a full code) submits again.
  */
-export function createCodeAutoSubmit() {
+export function createCodeAutoSubmit(guard: SubmitGuard) {
   let submitted: string | null = null;
+  let latest: string | null = null;
   return {
-    next(text: string): string | null {
+    async onChange(
+      text: string,
+      verify: (code: string) => Promise<VerifyOutcome>,
+    ): Promise<void> {
       const code = parseCode(text);
+      latest = code;
       if (!code) {
         submitted = null;
-        return null;
+        return;
       }
       if (code === submitted) {
-        return null;
+        return;
       }
-      submitted = code;
-      return code;
+      const run = await guard.run(() => verify(code));
+      if (run.ran && run.value === 'done' && latest === code) {
+        submitted = code;
+      }
+    },
+    /** Forgets the submitted code, after a new code was sent. */
+    reset() {
+      submitted = null;
+      latest = null;
     },
   };
 }

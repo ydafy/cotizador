@@ -33,10 +33,14 @@ describe('parseSendChannel', () => {
 });
 
 describe('fallsBackToSms', () => {
-  test('a failed WhatsApp send is retried by SMS', () => {
-    for (const error of ['invalidCode', 'network', 'unknown'] as const) {
-      expect(fallsBackToSms('whatsapp', error)).toBe(true);
-    }
+  test('a WhatsApp send that Auth answered with a failure is retried by SMS', () => {
+    expect(fallsBackToSms('whatsapp', 'unknown')).toBe(true);
+  });
+
+  // No answer means the code may have gone out: the code screen offers SMS
+  // after 60 s instead.
+  test('not when the WhatsApp send got no answer', () => {
+    expect(fallsBackToSms('whatsapp', 'network')).toBe(false);
   });
 
   test('not when the number is refused or rate limited, or the send was SMS', () => {
