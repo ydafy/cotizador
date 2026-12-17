@@ -475,17 +475,10 @@ export async function bootstrapCompany(
         );
       }
       // One owner per company for now: adding another owner is a later product
-      // decision, so another phone's active owner or live owner invitation refuses.
-      const owners = await api.select('memberships', {
-        company_id: text(company.id),
-        role: 'owner',
-        status: 'active',
-      });
-      if (owners.length > 0) {
-        return refuse(
-          `${label()} already has an active owner. Adding another owner is not supported yet.`,
-        );
-      }
+      // decision, so another phone's live owner invitation or active owner refuses.
+      // Invitations are read before memberships: a claim turns a pending owner
+      // invitation into an active owner in one transaction, so a claim that commits
+      // between the two reads shows up in the second one.
       const pendingOwners = await api.select('invitations', {
         company_id: text(company.id),
         role: 'owner',
@@ -495,6 +488,16 @@ export async function bootstrapCompany(
       if (otherInvitation) {
         return refuse(
           `${label()} already has a pending owner invitation for another phone, which expires at ${text(otherInvitation.expires_at)}. Adding another owner is not supported yet.`,
+        );
+      }
+      const owners = await api.select('memberships', {
+        company_id: text(company.id),
+        role: 'owner',
+        status: 'active',
+      });
+      if (owners.length > 0) {
+        return refuse(
+          `${label()} already has an active owner. Adding another owner is not supported yet.`,
         );
       }
       out.push(

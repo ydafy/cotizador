@@ -80,3 +80,5 @@ Issue #16, the first step of the walking skeleton in roadmap #14. A company has 
   - The other 8 minors went to #114.
 
   Gates: `test:db` 152, `bun test scripts` 714, mobile 197, `verify:sign-in` 16, `verify:team` 30, harnesses and `bun run check` pass.
+
+- L35 (2026-12-16): `bun run review:local` round 2 (the last) on 7bcc591: 2 findings. Major, fixed test-first (the new unit test failed on the old order, then 87 pass): a claim that committed between the bootstrap's two owner reads could let it add a second owner invitation. The script now reads pending owner invitations before active owners, and a claim moves one into the other in a single transaction, so the second read sees it. Minor, fixed: the pgTAP check of the lock on the existing-membership path used a user who had already claimed in the same transaction; it now uses a member created without a claim. Not shown: that the check fails when that path skips the lock, because that needs a changed function in the database. `bun run test:db` 152 pass.

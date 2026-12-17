@@ -474,6 +474,19 @@ select results_eq(
   'a user of another company gets only their own membership'
 );
 
+-- A member whose membership exists without any claim in this transaction, so only
+-- the claim below can take their lock.
+reset role;
+insert into auth.users (id, phone, phone_confirmed_at)
+values ('0b000000-0000-4000-8000-000000000009', '5215550300099', now());
+insert into public.invitations (company_id, phone_e164, display_name, role, invited_by)
+values ('cb000000-0000-4000-8000-000000000000', '+5215550300099', 'Sin reclamar', 'seller', null);
+insert into public.memberships (company_id, user_id, role, display_name, phone_e164, invitation_id)
+select company_id, '0b000000-0000-4000-8000-000000000009', role, display_name, phone_e164, id
+from public.invitations where phone_e164 = '+5215550300099';
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0b000000-0000-4000-8000-000000000009", "role": "authenticated"}';
+do $$ begin perform public.claim_invitation(); end $$;
 reset role;
 select ok(
   exists (
@@ -481,7 +494,7 @@ select ok(
     where locktype = 'advisory' and pid = pg_backend_pid() and granted
       and objsubid = 2
       and classid = hashtext('public.claim_invitation')::oid
-      and objid = hashtext('0b000000-0000-4000-8000-000000000001')::oid
+      and objid = hashtext('0b000000-0000-4000-8000-000000000009')::oid
   ),
   'a claim that returns an existing membership takes the claim lock first'
 );

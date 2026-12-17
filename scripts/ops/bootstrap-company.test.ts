@@ -621,6 +621,33 @@ describe('a company that already has an owner with another phone', () => {
     status: 'active',
   };
 
+  test('refuses when another phone claims its owner invitation between the owner reads', async () => {
+    const pending = invitation({ id: 'i9', phone_e164: OTHER_PHONE });
+    const { api, tables } = fakeApi({
+      companies: [company],
+      invitations: [pending],
+    });
+    // The claim commits right after the first read filtered by the owner role.
+    let ownerReads = 0;
+    const racing: DataApi = {
+      ...api,
+      async select(table, filters) {
+        const rows = await api.select(table, filters);
+        if (filters.role === 'owner' && ++ownerReads === 1) {
+          pending.status = 'accepted';
+          tables.memberships?.push(otherOwner);
+        }
+        return rows;
+      },
+    };
+    const outcome = await run(racing);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.stderr).toContain(
+      'Adding another owner is not supported yet.',
+    );
+    expect(tables.invitations).toEqual([pending]);
+  });
+
   test('refuses when the company has an active owner', async () => {
     const { api, tables } = fakeApi({
       companies: [company],
