@@ -5,7 +5,7 @@
 -- own role or company. claim_invitation() turns the caller's pending invitation into
 -- their membership, once.
 begin;
-select plan(47);
+select plan(49);
 
 -- Fixtures. The ids are fixed so each role switch can name its user in
 -- `request.jwt.claims` without a query: `ca…`/`cb…` are companies A and B, `0a…` users
@@ -449,6 +449,22 @@ select results_eq(
   'the older invitation of the other company stays pending'
 );
 
+-- Two claims of one user at once must not each take a different company's invitation:
+-- the second would fail on the one-active-membership index instead of returning the
+-- first one's membership. Each claim takes a transaction lock for its caller before it
+-- reads anything, so they run one at a time. pgTAP has one session, so this checks the
+-- lock; the race itself needs two sessions.
+select ok(
+  exists (
+    select 1 from pg_locks
+    where locktype = 'advisory' and pid = pg_backend_pid() and granted
+      and objsubid = 2
+      and classid = hashtext('public.claim_invitation')::oid
+      and objid = hashtext('0c000000-0000-4000-8000-000000000006')::oid
+  ),
+  'a claim holds its caller''s claim lock until the transaction ends'
+);
+
 -- A user of another company claims only their own membership.
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "0b000000-0000-4000-8000-000000000001", "role": "authenticated"}';
@@ -457,6 +473,19 @@ select results_eq(
   $$ select id from fixtures where name = 'company_b' $$,
   'a user of another company gets only their own membership'
 );
+
+reset role;
+select ok(
+  exists (
+    select 1 from pg_locks
+    where locktype = 'advisory' and pid = pg_backend_pid() and granted
+      and objsubid = 2
+      and classid = hashtext('public.claim_invitation')::oid
+      and objid = hashtext('0b000000-0000-4000-8000-000000000001')::oid
+  ),
+  'a claim that returns an existing membership takes the claim lock first'
+);
+set local role authenticated;
 
 -- Re-inviting a removed seller creates a new membership and keeps the removed one.
 set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';

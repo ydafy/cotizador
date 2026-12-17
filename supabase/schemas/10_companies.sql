@@ -348,6 +348,10 @@ execute function private.guard_membership_change();
 -- unexpired invitation for the caller's confirmed phone, creates the membership and
 -- marks the invitation accepted, in one transaction. It takes no argument: the company
 -- comes from the invitation for the caller's own phone, never from the caller.
+-- Claims of one caller run one at a time: each takes a transaction lock for the caller
+-- before it reads anything. Without it, two claims of a phone invited by two companies
+-- could each lock a different invitation, and the second would fail on the
+-- one-active-membership index instead of returning the first one's membership.
 -- SECURITY DEFINER because no client inserts memberships; listed in the authenticated
 -- allowlist of supabase/tests/database/security_definer_functions.test.sql.
 create function public.claim_invitation()
@@ -362,6 +366,11 @@ declare
   invitation public.invitations;
   membership public.memberships;
 begin
+  perform pg_advisory_xact_lock(
+    hashtext('public.claim_invitation'),
+    hashtext(caller::text)
+  );
+
   select m.* into membership
   from public.memberships m
   where m.user_id = caller
