@@ -1,3 +1,4 @@
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { describe, expect, test } from 'bun:test';
 
 import { createAppClient } from '@/shared/supabase/create-app-client';
@@ -268,6 +269,30 @@ describe('signOut', () => {
     expect(storage.data.size).toBe(0);
     expect(events).toContain('SIGNED_OUT');
   });
+
+  test('fails while the session may still be stored after an offline sign-out', async () => {
+    // The store cannot remove the session, and the server cannot be reached.
+    const { client, storage } = fakeClient((path) => {
+      if (path === '/auth/v1/verify') {
+        return json(200, sessionBody());
+      }
+      throw new TypeError('Network request failed');
+    });
+    expect(await verifyCode(client, PHONE, '111111')).toEqual({ ok: true });
+    storage.removeItem = () => Promise.reject(new Error('store unavailable'));
+    // With an expired access token, supabase-js 2.120 answers getSession() with no
+    // session and the refresh error while the session stays in storage
+    // (GoTrueClient __loadSession).
+    client.auth.getSession = () =>
+      Promise.resolve({
+        data: { session: null },
+        error: new AuthRetryableFetchError('Network request failed', 0),
+      });
+
+    const result = await signOut(client);
+    expect(result.ok).toBe(false);
+    expect(storage.data.size).toBeGreaterThan(0);
+  });
 });
 
 describe('resolveMember', () => {
@@ -285,7 +310,44 @@ describe('resolveMember', () => {
     expect(await resolveMember(client)).toMatchObject({
       kind: 'failed',
       error: 'timeout',
+      report: { step: 'load', status: 0 },
     });
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  test('a company read that times out carries a report', async () => {
+    const { client } = fakeClient(
+      (path, _body, init) =>
+        path === '/rest/v1/rpc/claim_invitation'
+          ? json(200, {
+              id: '0d1c2b3a-4f5e-4a7b-8c6d-9e8f7a6b5c4d',
+              company_id: '1d1c2b3a-4f5e-4a7b-8c6d-9e8f7a6b5c4d',
+              user_id: '3a2b1c0d-9e8f-4a7b-8c6d-5e4f3a2b1c0d',
+              role: 'owner',
+              status: 'active',
+              display_name: 'Dueña',
+            })
+          : new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => {
+                reject(init.signal?.reason);
+              });
+            }),
+      30,
+    );
+    expect(await resolveMember(client)).toMatchObject({
+      kind: 'failed',
+      error: 'timeout',
+      report: { step: 'load', status: 0 },
+    });
+  });
+
+  test('a claim that cannot connect carries no report', async () => {
+    const { client } = fakeClient(() => {
+      throw new TypeError('Network request failed');
+    });
+    expect(await resolveMember(client)).toEqual({
+      kind: 'failed',
+      error: 'network',
+    });
   });
 });

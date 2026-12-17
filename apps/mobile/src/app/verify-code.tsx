@@ -5,8 +5,12 @@ import { parseSendChannel } from '@/features/auth/logic/send-channel';
 import { CodeScreen } from '@/features/auth/screens/code-screen';
 
 export default function VerifyCode() {
-  const params = useLocalSearchParams<{ phone?: string; channel?: string }>();
-  const phone = parsePhone(params.phone ?? '');
+  // A parameter repeated in the URL arrives as an array, which both parsers refuse.
+  const params = useLocalSearchParams<{
+    phone?: string | string[];
+    channel?: string | string[];
+  }>();
+  const phone = parsePhone(params.phone);
   const channel = parseSendChannel(params.channel);
   if (!phone.ok || !channel) {
     return <Redirect href="/sign-in" />;

@@ -40,6 +40,18 @@ describe('parsePhone', () => {
       expect(parsePhone(input)).toEqual({ ok: false });
     }
   });
+
+  // A route parameter repeated in the URL (?phone=a&phone=b) arrives as an array.
+  test('refuses a value that is not a string, such as a repeated route parameter', () => {
+    for (const input of [
+      ['+525500000001', '+525500000002'],
+      undefined,
+      null,
+      5512345678,
+    ]) {
+      expect(parsePhone(input)).toEqual({ ok: false });
+    }
+  });
 });
 
 describe('formatPhone', () => {

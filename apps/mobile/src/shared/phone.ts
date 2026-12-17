@@ -11,8 +11,13 @@ export type PhoneResult = { ok: true; e164: string } | { ok: false };
  * Normalizes a typed phone number to E.164. It checks the length for the
  * country, not that the line exists: the local test numbers (+52 55 0000 00NN)
  * are not real lines, and the server's invitation check decides who enters.
+ * Anything but a string, such as a route parameter repeated in the URL, is
+ * refused.
  */
-export const parsePhone = (input: string): PhoneResult => {
+export const parsePhone = (input: unknown): PhoneResult => {
+  if (typeof input !== 'string') {
+    return { ok: false };
+  }
   const phone = parsePhoneNumberFromString(input.trim(), DEFAULT_COUNTRY);
   if (!phone?.isPossible()) {
     return { ok: false };

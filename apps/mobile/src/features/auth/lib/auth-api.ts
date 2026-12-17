@@ -100,6 +100,14 @@ export const verifyCode = (
 
 const unexpectedRow = { message: 'unexpected response row' };
 
+// A failed membership load, with a report under the same policy as every step.
+const loadFailed = (error: unknown, httpStatus?: number): MemberResult => {
+  const { error: key, report } = failure('load', error, httpStatus);
+  return report
+    ? { kind: 'failed', error: key, report }
+    : { kind: 'failed', error: key };
+};
+
 /**
  * The signed-in user's membership: claim_invitation() returns the active one,
  * or turns a pending invitation into it, then the company name is read.
@@ -114,14 +122,10 @@ export const resolveMember = async (
       return { kind: 'no-membership' };
     }
     if (claim.kind === 'failed') {
-      const { error, report } = failure(
-        'load',
+      return loadFailed(
         claimResponse.error ?? unexpectedRow,
         claimResponse.status,
       );
-      return claim.error === 'unknown'
-        ? { kind: 'failed', error, report }
-        : { kind: 'failed', error: claim.error };
     }
     const companyResponse = await client
       .from('companies')
@@ -130,27 +134,17 @@ export const resolveMember = async (
       .single();
     const company = parseCompanyResponse(companyResponse);
     if (!company.ok) {
-      return company.error === 'unknown'
-        ? {
-            kind: 'failed',
-            error: 'unknown',
-            report: describeFailure(
-              'load',
-              companyResponse.error ?? unexpectedRow,
-              companyResponse.status,
-            ),
-          }
-        : { kind: 'failed', error: company.error };
+      return loadFailed(
+        companyResponse.error ?? unexpectedRow,
+        companyResponse.status,
+      );
     }
     return {
       kind: 'member',
       member: { ...claim.membership, companyName: company.name },
     };
   } catch (error) {
-    const { error: key, report } = failure('load', error);
-    return report
-      ? { kind: 'failed', error: key, report }
-      : { kind: 'failed', error: key };
+    return loadFailed(error);
   }
 };
 
@@ -158,7 +152,9 @@ export const resolveMember = async (
  * Signs out on this device only; other devices keep their sessions. With the
  * `local` scope supabase-js removes this device's session before it asks the
  * server to revoke the refresh token, so a failed request (offline) still
- * leaves the device signed out. Fails only if a session is still stored.
+ * leaves the device signed out. Fails if a session is still stored, or may
+ * be: getSession() answers no session with an error when it could not refresh
+ * an expired session that is still in storage.
  */
 export const signOut = async (
   client: AppSupabaseClient,
@@ -166,7 +162,10 @@ export const signOut = async (
   const result = await step('signOut', () =>
     client.auth.signOut({ scope: 'local' }),
   );
-  const { data } = await client.auth.getSession();
+  const { data, error } = await client.auth.getSession();
+  if (error) {
+    return result.ok ? failure('signOut', error) : result;
+  }
   if (!data.session) {
     return { ok: true };
   }

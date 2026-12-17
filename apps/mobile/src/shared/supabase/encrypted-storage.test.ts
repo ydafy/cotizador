@@ -60,6 +60,15 @@ describe('createEncryptedStorage', () => {
     expect(await storage.getItem(KEY)).toBe(SESSION);
   });
 
+  test('returns text outside the basic plane unchanged, such as an emoji', async () => {
+    const { storage } = setUp();
+    const value = JSON.stringify({
+      user_metadata: { display_name: 'Ana 😀 Dueña €' },
+    });
+    await storage.setItem(KEY, value);
+    expect(await storage.getItem(KEY)).toBe(value);
+  });
+
   test('keeps a 256-bit key in the key store and only ciphertext in the value store', async () => {
     const { keys, values, storage } = setUp();
     await storage.setItem(KEY, SESSION);

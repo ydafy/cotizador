@@ -21,6 +21,16 @@ export interface KeyValueStore {
 const KEY_BYTES = 256 / 8;
 const CHECK_BYTES = 8;
 
+// aes-js 3.1.2 decodes UTF-8 without four-byte sequences, so an emoji would come
+// back as other characters. decodeURIComponent reads all valid UTF-8 and throws
+// URIError on invalid bytes, which getItem reads as no session.
+const utf8FromBytes = (bytes: Uint8Array): string =>
+  decodeURIComponent(
+    Array.from(bytes, (byte) => `%${byte.toString(16).padStart(2, '0')}`).join(
+      '',
+    ),
+  );
+
 const cipherFor = (key: Uint8Array) =>
   new aesjs.ModeOfOperation.ctr(key, new aesjs.Counter(1));
 
@@ -73,7 +83,7 @@ export function createEncryptedStorage({
           const bytes = cipherFor(key).decrypt(
             aesjs.utils.hex.toBytes(encrypted),
           );
-          return aesjs.utils.utf8.fromBytes(bytes);
+          return utf8FromBytes(bytes);
         } catch {
           return null;
         }
