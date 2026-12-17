@@ -43,7 +43,7 @@ It is safe to run twice with the same inputs. It looks for a company with exactl
 
 When a run creates the company and then the Data API refuses the invitation, it exits 1 and says that the company exists without it. Run the same command again: it finishes the job.
 
-When a write fails in a way that it may still have committed (the connection broke after the request was sent, or the API answered 5xx or a gateway error), the run exits 1 with `Unknown outcome` instead of `Nothing was changed`. Running the same command again is safe: it reuses the company and does nothing when the invitation exists. A 4xx answer is a refusal before any write, and only that says `Nothing was changed`.
+When a write fails in a way that it may still have committed (the connection broke after the request was sent, or the API answered 5xx, a gateway error, or a proxy's 408 or 499), the run exits 1 with `Unknown outcome` instead of `Nothing was changed`. Running the same command again is safe: it reuses the company and does nothing when the invitation exists. Any other 4xx answer is a refusal before any write, and only that says `Nothing was changed`. A company name or owner name with a control character, such as a line break, is refused, so no printed line can start a GitHub Actions workflow command.
 
 Bad input, a missing secret, and an error from the Data API also exit 1 with a message.
 

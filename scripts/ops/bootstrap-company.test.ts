@@ -71,6 +71,25 @@ describe('parsing the arguments', () => {
     [['--company-name', 'X', '--owner-phone', PHONE], 'Missing --owner-name.'],
     [[...ARGS, '--extra', 'x'], 'Unknown argument: --extra.'],
     [[...ARGS, 'stray'], 'Unknown argument: stray.'],
+    [
+      [...ARGS, `--owner_phone=${PHONE}`],
+      'Unknown argument: --owner_phone=[value hidden].',
+    ],
+    [
+      [
+        '--company-name',
+        'A\n::warning::x',
+        '--owner-phone',
+        PHONE,
+        '--owner-name',
+        'X',
+      ],
+      '--company-name has a control character, such as a line break.',
+    ],
+    [
+      ['--company-name', 'A', '--owner-phone', PHONE, '--owner-name', 'X\ty'],
+      '--owner-name has a control character, such as a line break.',
+    ],
     [[...ARGS, '--owner-name', 'Y'], '--owner-name was given twice.'],
     [['--company-name'], '--company-name needs a value.'],
     [
@@ -731,6 +750,8 @@ describe('the Data API client', () => {
     [409, { message: 'duplicate key' }, true],
     [400, { message: 'bad request' }, true],
     [401, { message: 'Invalid API key' }, true],
+    [408, 'Request Timeout', false],
+    [499, 'Client Closed Request', false],
     [500, { message: 'boom' }, false],
     [502, 'Bad Gateway', false],
     [504, 'Gateway Timeout', false],

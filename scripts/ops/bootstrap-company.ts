@@ -95,6 +95,9 @@ function isRowList(value: unknown): value is Row[] {
   return Array.isArray(value) && value.every(isRow);
 }
 
+// eslint-disable-next-line no-control-regex -- matching control characters is the point.
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
+
 export function parseArgs(argv: string[]): Parsed {
   if (argv.includes('--help')) return { kind: 'help' };
   const values: Partial<Record<Flag, string>> = {};
@@ -103,7 +106,9 @@ export function parseArgs(argv: string[]): Parsed {
     const equals = arg.indexOf('=');
     const name = equals === -1 ? arg : arg.slice(0, equals);
     if (!isFlag(name)) {
-      return { kind: 'error', message: `Unknown argument: ${arg}.` };
+      // The value of an unknown flag can hold the phone, so only its name is echoed.
+      const shown = equals === -1 ? arg : `${name}=[value hidden]`;
+      return { kind: 'error', message: `Unknown argument: ${shown}.` };
     }
     const flag = name;
     let value: string | undefined;
@@ -133,6 +138,14 @@ export function parseArgs(argv: string[]): Parsed {
   if (companyName === '') {
     return { kind: 'error', message: '--company-name is empty.' };
   }
+  // A line break in a name would let a printed line start a GitHub Actions
+  // workflow command, so names with control characters are refused.
+  if (CONTROL_CHARACTER.test(companyName)) {
+    return {
+      kind: 'error',
+      message: '--company-name has a control character, such as a line break.',
+    };
+  }
   if (!PHONE_PATTERN.test(ownerPhone)) {
     return {
       kind: 'error',
@@ -142,6 +155,12 @@ export function parseArgs(argv: string[]): Parsed {
   }
   if (ownerName === '') {
     return { kind: 'error', message: '--owner-name is empty.' };
+  }
+  if (CONTROL_CHARACTER.test(ownerName)) {
+    return {
+      kind: 'error',
+      message: '--owner-name has a control character, such as a line break.',
+    };
   }
   return { kind: 'run', input: { companyName, ownerPhone, ownerName } };
 }
@@ -284,7 +303,10 @@ export function dataApi(connection: Connection, fetchImpl: Fetch): DataApi {
       // after the write committed.
       throw new DataApiError(
         `${table}: ${response.status} ${message}`.trim(),
-        response.status < 500,
+        // A proxy answers 408 or 499 after it may have forwarded the write.
+        response.status < 500 &&
+          response.status !== 408 &&
+          response.status !== 499,
       );
     }
     return body;

@@ -74,9 +74,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Bun version comes from "packageManager" in package.json.
+      # The Bun version comes from "packageManager" in package.json. No `bun install`:
+      # the script imports only Node built-ins and repository files, and skipping the
+      # install keeps package lifecycle scripts out of a job that holds the secret key.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - run: bun install --frozen-lockfile
       # The inputs reach the script as env values, never inside the shell command.
       - name: Create the company and its owner invitation
         env:
