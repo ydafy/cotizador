@@ -22,6 +22,23 @@ const memoryStore = (): KeyValueStore & { data: Map<string, string> } => {
 const randomBytes = (length: number) =>
   crypto.getRandomValues(new Uint8Array(length));
 
+// A store whose writes take the given times, so writes finish out of order:
+// without serializing them, the second key lands while the first value is
+// still being written.
+const delayed = (delays: number[]) => {
+  const store = memoryStore();
+  let call = 0;
+  return {
+    ...store,
+    setItem: async (key: string, value: string) => {
+      const delay = delays[call] ?? 0;
+      call += 1;
+      await Bun.sleep(delay);
+      await store.setItem(key, value);
+    },
+  };
+};
+
 const SESSION = JSON.stringify({
   access_token: 'header.payload.signature',
   refresh_token: 'refresh-token-value',
@@ -48,7 +65,8 @@ describe('createEncryptedStorage', () => {
     await storage.setItem(KEY, SESSION);
     expect(keys.data.get(KEY)).toMatch(/^[0-9a-f]{64}$/);
     const stored = values.data.get(KEY) ?? '';
-    expect(stored).toMatch(/^[0-9a-f]+$/);
+    // The key's check value, then the ciphertext.
+    expect(stored).toMatch(/^[0-9a-f]{16}:[0-9a-f]+$/);
     expect(stored).not.toContain('refresh-token-value');
     expect(stored).not.toBe(SESSION);
   });
@@ -72,6 +90,26 @@ describe('createEncryptedStorage', () => {
     await storage.setItem(KEY, SESSION);
     keys.data.delete(KEY);
     expect(await storage.getItem(KEY)).toBeNull();
+  });
+
+  test('returns null when the key is not the one that encrypted the value', async () => {
+    const { keys, storage } = setUp();
+    await storage.setItem(KEY, SESSION);
+    const firstKey = keys.data.get(KEY) ?? '';
+    await storage.setItem(KEY, SESSION);
+    keys.data.set(KEY, firstKey);
+    expect(await storage.getItem(KEY)).toBeNull();
+  });
+
+  test('overlapping writes end with the last value and its own key', async () => {
+    const keys = delayed([0, 10]);
+    const values = delayed([30, 0]);
+    const storage = createEncryptedStorage({ keys, values, randomBytes });
+    await Promise.all([
+      storage.setItem(KEY, 'first'),
+      storage.setItem(KEY, 'second'),
+    ]);
+    expect(await storage.getItem(KEY)).toBe('second');
   });
 
   test('removes both the ciphertext and its key', async () => {

@@ -2,20 +2,18 @@
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import 'react-native-get-random-values';
 
-import type { Database } from '@cotizador/db-types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 
 import type { Env } from '../env';
 
+import { createAppClient } from './create-app-client';
 import { createEncryptedStorage } from './encrypted-storage';
 import type { AppSupabaseClient } from './types';
 
 /**
  * The one Supabase client, from the validated env (Supabase's Expo guide). The
- * session is encrypted in AsyncStorage under a key kept in SecureStore. The app
- * never reads a session from a URL: sign-in is by phone code only.
+ * session is encrypted in AsyncStorage under a key kept in SecureStore.
  */
 export function createSupabaseClient(env: Env): AppSupabaseClient {
   const storage = createEncryptedStorage({
@@ -27,12 +25,9 @@ export function createSupabaseClient(env: Env): AppSupabaseClient {
     values: AsyncStorage,
     randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
   });
-  return createClient<Database>(env.supabaseUrl, env.supabasePublishableKey, {
-    auth: {
-      storage,
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: false,
-    },
+  return createAppClient({
+    url: env.supabaseUrl,
+    key: env.supabasePublishableKey,
+    storage,
   });
 }

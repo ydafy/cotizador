@@ -8,9 +8,11 @@ import { TextField } from '@/shared/ui/text-field';
 
 import { AuthLayout } from '../components/auth-layout';
 import { sendCode, verifyCode } from '../lib/auth-api';
+import { reportAuthFailure } from '../lib/report-auth-failure';
 import { parseCode, secondsUntilResend } from '../logic/otp-code';
 import { formatPhone } from '../logic/phone';
 import type { SendChannel } from '../logic/send-channel';
+import { createCodeAutoSubmit, createSubmitGuard } from '../logic/submit-guard';
 
 /**
  * Sign-in, step 2: the 6-digit code. Android fills it from the SMS, iOS offers
@@ -35,6 +37,10 @@ export function CodeScreen({
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // One request at a time, and a filled code verifies once even when
+  // autofill reports it twice.
+  const [guard] = useState(createSubmitGuard);
+  const [autoSubmit] = useState(createCodeAutoSubmit);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -47,34 +53,39 @@ export function CodeScreen({
 
   const wait = secondsUntilResend(sentAt, now);
 
-  const verify = async (input: string) => {
-    const code = parseCode(input);
-    if (!code) {
-      setError(t('auth.code.invalid'));
-      return;
-    }
-    setError(null);
-    setBusy(true);
-    const result = await verifyCode(client, phone, code);
-    setBusy(false);
-    if (!result.ok) {
-      setError(t(`auth.errors.${result.error}`));
-    }
-  };
+  const verify = (input: string) =>
+    guard.run(async () => {
+      const code = parseCode(input);
+      if (!code) {
+        setError(t('auth.code.invalid'));
+        return;
+      }
+      setError(null);
+      setBusy(true);
+      const result = await verifyCode(client, phone, code);
+      setBusy(false);
+      if (!result.ok) {
+        reportAuthFailure(result.report);
+        setError(t(`auth.errors.${result.error}`));
+      }
+    });
 
-  const resend = async (next: SendChannel) => {
-    setError(null);
-    setBusy(true);
-    const result = await sendCode(client, phone, next);
-    setBusy(false);
-    if (result.ok) {
-      setChannel(next);
-      setSentAt(Date.now());
-      setValue('');
-    } else {
-      setError(t(`auth.errors.${result.error}`));
-    }
-  };
+  const resend = (next: SendChannel) =>
+    guard.run(async () => {
+      setError(null);
+      setBusy(true);
+      const result = await sendCode(client, phone, next);
+      setBusy(false);
+      if (result.ok) {
+        setChannel(next);
+        setSentAt(Date.now());
+        setValue('');
+        autoSubmit.next('');
+      } else {
+        reportAuthFailure(result.report);
+        setError(t(`auth.errors.${result.error}`));
+      }
+    });
 
   const shownPhone = formatPhone(phone);
   return (
@@ -91,8 +102,9 @@ export function CodeScreen({
         value={value}
         onChangeText={(text) => {
           setValue(text);
-          if (parseCode(text)) {
-            void verify(text);
+          const code = autoSubmit.next(text);
+          if (code) {
+            void verify(code);
           }
         }}
         error={error}

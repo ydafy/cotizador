@@ -1,9 +1,9 @@
-import { Constants, type Database } from '@cotizador/db-types';
+import { Constants } from '@cotizador/db-types';
 import { z } from 'zod';
 
-import { authErrorKey, type AuthErrorKey } from './auth-error';
+import type { CompanyRole } from '@/shared/supabase/types';
 
-export type CompanyRole = Database['public']['Enums']['company_role'];
+import { authErrorKey, type AuthErrorKey } from './auth-error';
 
 export interface Membership {
   id: string;

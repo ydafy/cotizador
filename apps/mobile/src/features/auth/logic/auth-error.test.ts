@@ -65,6 +65,13 @@ describe('authErrorKey', () => {
     ).toBe('network');
   });
 
+  test('signing out has its own step: a 403 there is unknown, a failed fetch is network', () => {
+    expect(authErrorKey('signOut', hookRefusal)).toBe('unknown');
+    expect(
+      authErrorKey('signOut', new TypeError('Network request failed')),
+    ).toBe('network');
+  });
+
   test('anything else is unknown', () => {
     expect(
       authErrorKey(

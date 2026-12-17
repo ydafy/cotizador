@@ -1,4 +1,5 @@
 import type { AuthErrorKey } from './auth-error';
+import type { FailureReport } from './failure-report';
 import type { Membership } from './membership';
 
 export interface Member extends Membership {
@@ -9,14 +10,62 @@ export interface Member extends Membership {
 export type MemberResult =
   | { kind: 'member'; member: Member }
   | { kind: 'no-membership' }
-  | { kind: 'failed'; error: AuthErrorKey };
+  | { kind: 'failed'; error: AuthErrorKey; report?: FailureReport };
 
-/** A membership result and the user and attempt it was resolved for. */
-export interface ResolvedMember {
-  userId: string;
+/**
+ * What the session provider holds. `userId` is undefined until Auth reports
+ * the stored session and null without one. `generation` counts sessions: it
+ * changes on every sign-in and sign-out, so a result resolved for an earlier
+ * session, even of the same user, is never shown. `attempt` counts retries.
+ */
+export interface SessionModel {
+  userId: string | null | undefined;
+  generation: number;
   attempt: number;
-  result: MemberResult;
+  resolved: MemberResult | null;
 }
+
+export type SessionEvent =
+  | { type: 'session'; userId: string | null }
+  | {
+      type: 'resolved';
+      generation: number;
+      attempt: number;
+      result: MemberResult;
+    }
+  | { type: 'retry' };
+
+export const initialSession: SessionModel = {
+  userId: undefined,
+  generation: 0,
+  attempt: 0,
+  resolved: null,
+};
+
+export const sessionReducer = (
+  model: SessionModel,
+  event: SessionEvent,
+): SessionModel => {
+  switch (event.type) {
+    case 'session':
+      // A token refresh reports the same user: nothing changes.
+      return event.userId === model.userId
+        ? model
+        : {
+            userId: event.userId,
+            generation: model.generation + 1,
+            attempt: 0,
+            resolved: null,
+          };
+    case 'resolved':
+      return event.generation === model.generation &&
+        event.attempt === model.attempt
+        ? { ...model, resolved: event.result }
+        : model;
+    default:
+      return { ...model, attempt: model.attempt + 1, resolved: null };
+  }
+};
 
 export type SessionState =
   | { status: 'loading' }
@@ -26,33 +75,26 @@ export type SessionState =
   | { status: 'no-membership' }
   | { status: 'failed'; error: AuthErrorKey };
 
-/**
- * The state the app gates on. `userId` is undefined until Auth reports the
- * stored session and null without one. A resolved membership counts only for
- * the same user and attempt, so a retry or another account never shows a stale
- * result.
- */
-export const sessionState = (
-  userId: string | null | undefined,
-  attempt: number,
-  resolved: ResolvedMember | null,
-): SessionState => {
+/** The state the app gates on. */
+export const sessionState = ({
+  userId,
+  resolved,
+}: SessionModel): SessionState => {
   if (userId === undefined) {
     return { status: 'loading' };
   }
   if (userId === null) {
     return { status: 'signed-out' };
   }
-  if (resolved?.userId !== userId || resolved.attempt !== attempt) {
+  if (!resolved) {
     return { status: 'checking' };
   }
-  const { result } = resolved;
-  switch (result.kind) {
+  switch (resolved.kind) {
     case 'member':
-      return { status: 'member', member: result.member };
+      return { status: 'member', member: resolved.member };
     case 'no-membership':
       return { status: 'no-membership' };
     default:
-      return { status: 'failed', error: result.error };
+      return { status: 'failed', error: resolved.error };
   }
 };

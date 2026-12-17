@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import type { AppEnv } from '@/shared/env';
 
+import type { AuthErrorKey } from './auth-error';
+
 const sendChannel = z.enum(['whatsapp', 'sms']);
 
 export type SendChannel = z.infer<typeof sendChannel>;
@@ -25,3 +27,13 @@ export const parseSendChannel = (value: unknown): SendChannel | null => {
   const parsed = sendChannel.safeParse(value);
   return parsed.success ? parsed.data : null;
 };
+
+/**
+ * Whether a failed first send is retried once by SMS. A refused number and a
+ * rate limit would fail by SMS too; anything else may be WhatsApp alone (S2).
+ */
+export const fallsBackToSms = (
+  channel: SendChannel,
+  error: AuthErrorKey,
+): boolean =>
+  channel === 'whatsapp' && error !== 'notInvited' && error !== 'rateLimited';

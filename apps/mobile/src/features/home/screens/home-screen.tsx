@@ -1,15 +1,13 @@
-import type { Database } from '@cotizador/db-types';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
 import type { AppEnv } from '@/shared/env';
 import { useEnv } from '@/shared/env-context';
+import type { CompanyRole } from '@/shared/supabase/types';
 import { Box, Text } from '@/shared/theme/theme';
 import { AppHeader } from '@/shared/ui/app-header';
 import { Button } from '@/shared/ui/button';
 import { Pill } from '@/shared/ui/pill';
-
-type CompanyRole = Database['public']['Enums']['company_role'];
 
 function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
   const { t } = useTranslation();

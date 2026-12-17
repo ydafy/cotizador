@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
-import { initialChannel, parseSendChannel } from './send-channel';
+import {
+  fallsBackToSms,
+  initialChannel,
+  parseSendChannel,
+} from './send-channel';
 
 describe('initialChannel', () => {
   test('staging and production send by WhatsApp first', () => {
@@ -25,5 +29,19 @@ describe('parseSendChannel', () => {
     for (const value of [undefined, '', 'SMS', 'email', ['sms']]) {
       expect(parseSendChannel(value)).toBeNull();
     }
+  });
+});
+
+describe('fallsBackToSms', () => {
+  test('a failed WhatsApp send is retried by SMS', () => {
+    for (const error of ['invalidCode', 'network', 'unknown'] as const) {
+      expect(fallsBackToSms('whatsapp', error)).toBe(true);
+    }
+  });
+
+  test('not when the number is refused or rate limited, or the send was SMS', () => {
+    expect(fallsBackToSms('whatsapp', 'notInvited')).toBe(false);
+    expect(fallsBackToSms('whatsapp', 'rateLimited')).toBe(false);
+    expect(fallsBackToSms('sms', 'unknown')).toBe(false);
   });
 });

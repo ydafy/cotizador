@@ -4,6 +4,11 @@
  * store (SecureStore) and keeps only the AES-CTR ciphertext in the value store
  * (AsyncStorage). The stores and the random source are injected, so Bun tests
  * run it without native modules.
+ *
+ * Two additions to the guide. The ciphertext carries a check value of its key,
+ * so a key that does not match (a write cut halfway, a restored backup) reads
+ * as no session instead of garbage. Writes run one at a time, so two token
+ * refreshes cannot leave one write's key next to the other's ciphertext.
  */
 import aesjs from 'aes-js';
 
@@ -14,9 +19,19 @@ export interface KeyValueStore {
 }
 
 const KEY_BYTES = 256 / 8;
+const CHECK_BYTES = 8;
 
 const cipherFor = (key: Uint8Array) =>
   new aesjs.ModeOfOperation.ctr(key, new aesjs.Counter(1));
+
+// The key check value: the first bytes of a zero block encrypted with the key.
+// It identifies the key without revealing it.
+const checkValue = (key: Uint8Array) =>
+  aesjs.utils.hex.fromBytes(
+    new aesjs.ModeOfOperation.ecb(key)
+      .encrypt(new Uint8Array(16))
+      .slice(0, CHECK_BYTES),
+  );
 
 export function createEncryptedStorage({
   keys,
@@ -27,30 +42,52 @@ export function createEncryptedStorage({
   values: KeyValueStore;
   randomBytes: (length: number) => Uint8Array;
 }): KeyValueStore {
+  let queue: Promise<unknown> = Promise.resolve();
+  // Runs each operation after the previous one settles, failed or not.
+  const serial = <T>(operation: () => Promise<T>): Promise<T> => {
+    const next = queue.then(operation, operation);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+
   return {
-    async getItem(name) {
-      const encrypted = await values.getItem(name);
-      if (!encrypted) {
-        return null;
-      }
-      const keyHex = await keys.getItem(name);
-      if (!keyHex) {
-        return null;
-      }
-      const bytes = cipherFor(aesjs.utils.hex.toBytes(keyHex)).decrypt(
-        aesjs.utils.hex.toBytes(encrypted),
-      );
-      return aesjs.utils.utf8.fromBytes(bytes);
-    },
-    async setItem(name, value) {
-      const key = randomBytes(KEY_BYTES);
-      const encrypted = cipherFor(key).encrypt(aesjs.utils.utf8.toBytes(value));
-      await keys.setItem(name, aesjs.utils.hex.fromBytes(key));
-      await values.setItem(name, aesjs.utils.hex.fromBytes(encrypted));
-    },
-    async removeItem(name) {
-      await values.removeItem(name);
-      await keys.removeItem(name);
-    },
+    getItem: (name) =>
+      serial(async () => {
+        const stored = await values.getItem(name);
+        const keyHex = stored ? await keys.getItem(name) : null;
+        if (!stored || !keyHex) {
+          return null;
+        }
+        const [check, encrypted] = stored.split(':');
+        const key = aesjs.utils.hex.toBytes(keyHex);
+        if (
+          !encrypted ||
+          key.length !== KEY_BYTES ||
+          check !== checkValue(key)
+        ) {
+          return null;
+        }
+        const bytes = cipherFor(key).decrypt(
+          aesjs.utils.hex.toBytes(encrypted),
+        );
+        return aesjs.utils.utf8.fromBytes(bytes);
+      }),
+    setItem: (name, value) =>
+      serial(async () => {
+        const key = randomBytes(KEY_BYTES);
+        const encrypted = cipherFor(key).encrypt(
+          aesjs.utils.utf8.toBytes(value),
+        );
+        await keys.setItem(name, aesjs.utils.hex.fromBytes(key));
+        await values.setItem(
+          name,
+          `${checkValue(key)}:${aesjs.utils.hex.fromBytes(encrypted)}`,
+        );
+      }),
+    removeItem: (name) =>
+      serial(async () => {
+        await values.removeItem(name);
+        await keys.removeItem(name);
+      }),
   };
 }

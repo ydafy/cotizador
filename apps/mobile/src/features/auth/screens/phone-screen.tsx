@@ -8,9 +8,11 @@ import { Button } from '@/shared/ui/button';
 import { TextField } from '@/shared/ui/text-field';
 
 import { AuthLayout } from '../components/auth-layout';
-import { sendCode } from '../lib/auth-api';
+import { sendFirstCode } from '../lib/auth-api';
+import { reportAuthFailure } from '../lib/report-auth-failure';
 import { parsePhone } from '../logic/phone';
 import { initialChannel, type SendChannel } from '../logic/send-channel';
+import { createSubmitGuard } from '../logic/submit-guard';
 
 /** Sign-in, step 1: the phone number. The code goes by WhatsApp first (S2). */
 export function PhoneScreen({
@@ -24,8 +26,10 @@ export function PhoneScreen({
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // The button and Enter can fire together: one send at a time.
+  const [guard] = useState(createSubmitGuard);
 
-  const submit = async () => {
+  const send = async () => {
     const phone = parsePhone(value);
     if (!phone.ok) {
       setError(t('auth.phone.invalid'));
@@ -33,15 +37,20 @@ export function PhoneScreen({
     }
     setError(null);
     setSending(true);
-    const channel = initialChannel(appEnv);
-    const result = await sendCode(client, phone.e164, channel);
+    const result = await sendFirstCode(
+      client,
+      phone.e164,
+      initialChannel(appEnv),
+    );
     setSending(false);
     if (result.ok) {
-      onCodeSent(phone.e164, channel);
+      onCodeSent(phone.e164, result.channel);
     } else {
+      reportAuthFailure(result.report);
       setError(t(`auth.errors.${result.error}`));
     }
   };
+  const submit = () => guard.run(send);
 
   return (
     <AuthLayout title={t('auth.phone.title')} message={t('auth.phone.message')}>

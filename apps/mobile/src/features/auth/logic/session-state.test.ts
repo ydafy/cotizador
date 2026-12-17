@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
-import { sessionState, type MemberResult } from './session-state';
+import {
+  initialSession,
+  sessionReducer,
+  sessionState,
+  type MemberResult,
+  type SessionEvent,
+  type SessionModel,
+} from './session-state';
 
 const member = {
   id: '6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f',
@@ -10,64 +17,96 @@ const member = {
   displayName: 'Ana Pérez',
   companyName: 'Concretos del Norte',
 };
-const resolved = (userId: string, attempt: number, result: MemberResult) => ({
+
+const run = (...events: SessionEvent[]): SessionModel =>
+  events.reduce(sessionReducer, initialSession);
+
+const signedIn = (userId: string | null): SessionEvent => ({
+  type: 'session',
   userId,
-  attempt,
-  result,
 });
 
-describe('sessionState', () => {
+// The result for the session and attempt the model is on right now.
+const resolvedNow = (model: SessionModel, result: MemberResult) =>
+  sessionReducer(model, {
+    type: 'resolved',
+    generation: model.generation,
+    attempt: model.attempt,
+    result,
+  });
+
+describe('sessionReducer and sessionState', () => {
   test('is loading until Auth reports the stored session', () => {
-    expect(sessionState(undefined, 0, null)).toEqual({ status: 'loading' });
+    expect(sessionState(initialSession)).toEqual({ status: 'loading' });
   });
 
-  test('is signed out without a session, whatever was resolved before', () => {
-    expect(sessionState(null, 0, null)).toEqual({ status: 'signed-out' });
-    expect(
-      sessionState(null, 0, resolved('user-1', 0, { kind: 'member', member })),
-    ).toEqual({ status: 'signed-out' });
+  test('is signed out without a session', () => {
+    expect(sessionState(run(signedIn(null)))).toEqual({
+      status: 'signed-out',
+    });
   });
 
-  test('is checking while the membership of this user and attempt is unresolved', () => {
-    expect(sessionState('user-1', 0, null)).toEqual({ status: 'checking' });
-    // Another user's result, or the previous attempt's, does not count.
+  test('a signed-in user is checking until the membership is resolved', () => {
+    const model = run(signedIn('user-1'));
+    expect(sessionState(model)).toEqual({ status: 'checking' });
     expect(
-      sessionState(
-        'user-2',
-        0,
-        resolved('user-1', 0, { kind: 'member', member }),
-      ),
-    ).toEqual({ status: 'checking' });
-    expect(
-      sessionState(
-        'user-1',
-        1,
-        resolved('user-1', 0, { kind: 'failed', error: 'network' }),
-      ),
-    ).toEqual({ status: 'checking' });
-  });
-
-  test('maps the resolved membership', () => {
-    expect(
-      sessionState(
-        'user-1',
-        0,
-        resolved('user-1', 0, { kind: 'member', member }),
-      ),
+      sessionState(resolvedNow(model, { kind: 'member', member })),
     ).toEqual({ status: 'member', member });
+  });
+
+  test('maps no membership and a failure', () => {
+    const model = run(signedIn('user-1'));
+    expect(sessionState(resolvedNow(model, { kind: 'no-membership' }))).toEqual(
+      { status: 'no-membership' },
+    );
     expect(
-      sessionState(
-        'user-1',
-        0,
-        resolved('user-1', 0, { kind: 'no-membership' }),
-      ),
-    ).toEqual({ status: 'no-membership' });
-    expect(
-      sessionState(
-        'user-1',
-        2,
-        resolved('user-1', 2, { kind: 'failed', error: 'network' }),
-      ),
+      sessionState(resolvedNow(model, { kind: 'failed', error: 'network' })),
     ).toEqual({ status: 'failed', error: 'network' });
+  });
+
+  test('a token refresh for the same user keeps the resolved membership', () => {
+    const model = resolvedNow(run(signedIn('user-1')), {
+      kind: 'member',
+      member,
+    });
+    expect(sessionState(sessionReducer(model, signedIn('user-1')))).toEqual({
+      status: 'member',
+      member,
+    });
+  });
+
+  test('the same user signing in again after sign-out is checked again', () => {
+    const first = resolvedNow(run(signedIn('user-1')), {
+      kind: 'member',
+      member,
+    });
+    const out = sessionReducer(first, signedIn(null));
+    expect(sessionState(out)).toEqual({ status: 'signed-out' });
+    const again = sessionReducer(out, signedIn('user-1'));
+    expect(sessionState(again)).toEqual({ status: 'checking' });
+    expect(again.generation).not.toBe(first.generation);
+  });
+
+  test('a result for an earlier session or attempt is ignored', () => {
+    const first = run(signedIn('user-1'));
+    const again = run(signedIn('user-1'), signedIn(null), signedIn('user-1'));
+    const stale = sessionReducer(again, {
+      type: 'resolved',
+      generation: first.generation,
+      attempt: first.attempt,
+      result: { kind: 'member', member },
+    });
+    expect(sessionState(stale)).toEqual({ status: 'checking' });
+
+    const failed = resolvedNow(first, { kind: 'failed', error: 'network' });
+    const retried = sessionReducer(failed, { type: 'retry' });
+    expect(sessionState(retried)).toEqual({ status: 'checking' });
+    const late = sessionReducer(retried, {
+      type: 'resolved',
+      generation: failed.generation,
+      attempt: failed.attempt,
+      result: { kind: 'member', member },
+    });
+    expect(sessionState(late)).toEqual({ status: 'checking' });
   });
 });

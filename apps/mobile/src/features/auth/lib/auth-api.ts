@@ -1,7 +1,8 @@
 /**
  * The sign-in calls. They take the client as an argument and import nothing
- * from React Native, so scripts/sign-in.harness.ts runs the same functions
- * against the local stack.
+ * from React Native, so Bun tests and scripts/sign-in.harness.ts run the same
+ * functions. A failure the app does not expect carries a report without
+ * personal data, for reportAuthFailure().
  */
 import type { AppSupabaseClient } from '@/shared/supabase/types';
 
@@ -10,11 +11,32 @@ import {
   type AuthErrorKey,
   type AuthStep,
 } from '../logic/auth-error';
+import { describeFailure, type FailureReport } from '../logic/failure-report';
 import { parseClaimResponse, parseCompanyResponse } from '../logic/membership';
-import type { SendChannel } from '../logic/send-channel';
+import { fallsBackToSms, type SendChannel } from '../logic/send-channel';
 import type { MemberResult } from '../logic/session-state';
 
-export type StepResult = { ok: true } | { ok: false; error: AuthErrorKey };
+export type Failure = {
+  ok: false;
+  error: AuthErrorKey;
+  report?: FailureReport;
+};
+export type StepResult = { ok: true } | Failure;
+
+const failure = (
+  step: AuthStep,
+  error: unknown,
+  httpStatus?: number,
+): Failure => {
+  const key = authErrorKey(step, error, httpStatus);
+  return key === 'unknown'
+    ? {
+        ok: false,
+        error: key,
+        report: describeFailure(step, error, httpStatus),
+      }
+    : { ok: false, error: key };
+};
 
 const step = async (
   name: AuthStep,
@@ -22,11 +44,9 @@ const step = async (
 ): Promise<StepResult> => {
   try {
     const { error } = await call();
-    return error
-      ? { ok: false, error: authErrorKey(name, error) }
-      : { ok: true };
+    return error ? failure(name, error) : { ok: true };
   } catch (error) {
-    return { ok: false, error: authErrorKey(name, error) };
+    return failure(name, error);
   }
 };
 
@@ -40,6 +60,26 @@ export const sendCode = (
     client.auth.signInWithOtp({ phone, options: { channel } }),
   );
 
+/**
+ * Sends the first code. When WhatsApp fails for a reason SMS may not share, it
+ * sends once by SMS instead (S2). Returns the channel that delivered it.
+ */
+export const sendFirstCode = async (
+  client: AppSupabaseClient,
+  phone: string,
+  channel: SendChannel,
+): Promise<{ ok: true; channel: SendChannel } | Failure> => {
+  const first = await sendCode(client, phone, channel);
+  if (first.ok) {
+    return { ok: true, channel };
+  }
+  if (!fallsBackToSms(channel, first.error)) {
+    return first;
+  }
+  const sms = await sendCode(client, phone, 'sms');
+  return sms.ok ? { ok: true, channel: 'sms' } : sms;
+};
+
 /** Checks the code. On success the client stores the session and Auth reports SIGNED_IN. */
 export const verifyCode = (
   client: AppSupabaseClient,
@@ -47,6 +87,8 @@ export const verifyCode = (
   token: string,
 ): Promise<StepResult> =>
   step('verify', () => client.auth.verifyOtp({ phone, token, type: 'sms' }));
+
+const unexpectedRow = { message: 'unexpected response row' };
 
 /**
  * The signed-in user's membership: claim_invitation() returns the active one,
@@ -56,32 +98,69 @@ export const resolveMember = async (
   client: AppSupabaseClient,
 ): Promise<MemberResult> => {
   try {
-    const claim = parseClaimResponse(await client.rpc('claim_invitation'));
+    const claimResponse = await client.rpc('claim_invitation');
+    const claim = parseClaimResponse(claimResponse);
     if (claim.kind === 'no-invitation') {
       return { kind: 'no-membership' };
     }
     if (claim.kind === 'failed') {
-      return claim;
+      const { error, report } = failure(
+        'load',
+        claimResponse.error ?? unexpectedRow,
+        claimResponse.status,
+      );
+      return claim.error === 'unknown'
+        ? { kind: 'failed', error, report }
+        : { kind: 'failed', error: claim.error };
     }
-    const company = parseCompanyResponse(
-      await client
-        .from('companies')
-        .select('name')
-        .eq('id', claim.membership.companyId)
-        .single(),
-    );
+    const companyResponse = await client
+      .from('companies')
+      .select('name')
+      .eq('id', claim.membership.companyId)
+      .single();
+    const company = parseCompanyResponse(companyResponse);
     if (!company.ok) {
-      return { kind: 'failed', error: company.error };
+      return company.error === 'unknown'
+        ? {
+            kind: 'failed',
+            error: 'unknown',
+            report: describeFailure(
+              'load',
+              companyResponse.error ?? unexpectedRow,
+              companyResponse.status,
+            ),
+          }
+        : { kind: 'failed', error: company.error };
     }
     return {
       kind: 'member',
       member: { ...claim.membership, companyName: company.name },
     };
   } catch (error) {
-    return { kind: 'failed', error: authErrorKey('load', error) };
+    const { error: key, report } = failure('load', error);
+    return report
+      ? { kind: 'failed', error: key, report }
+      : { kind: 'failed', error: key };
   }
 };
 
-/** Signs out on this device only; other devices keep their sessions. */
-export const signOut = (client: AppSupabaseClient): Promise<StepResult> =>
-  step('load', () => client.auth.signOut({ scope: 'local' }));
+/**
+ * Signs out on this device only; other devices keep their sessions. With the
+ * `local` scope supabase-js removes this device's session before it asks the
+ * server to revoke the refresh token, so a failed request (offline) still
+ * leaves the device signed out. Fails only if a session is still stored.
+ */
+export const signOut = async (
+  client: AppSupabaseClient,
+): Promise<StepResult> => {
+  const result = await step('signOut', () =>
+    client.auth.signOut({ scope: 'local' }),
+  );
+  const { data } = await client.auth.getSession();
+  if (!data.session) {
+    return { ok: true };
+  }
+  return result.ok
+    ? failure('signOut', { message: 'session still stored' })
+    : result;
+};

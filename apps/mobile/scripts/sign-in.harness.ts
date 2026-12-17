@@ -5,19 +5,19 @@
 // database, auth and rest services. It creates its company and invitations as
 // `postgres` and deletes them, the memberships and the auth users in the end,
 // whether the flow held or not.
-import type { Database } from '@cotizador/db-types';
-import { createClient } from '@supabase/supabase-js';
 import { SQL } from 'bun';
 import { z } from 'zod';
 
 import {
   resolveMember,
   sendCode,
+  sendFirstCode,
   signOut,
   verifyCode,
 } from '../src/features/auth/lib/auth-api';
 import { parsePhone } from '../src/features/auth/logic/phone';
 import { initialChannel } from '../src/features/auth/logic/send-channel';
+import { createAppClient } from '../src/shared/supabase/create-app-client';
 import {
   createEncryptedStorage,
   type KeyValueStore,
@@ -99,17 +99,15 @@ const sql = new SQL(db);
 function appClient() {
   const keys = memoryStore();
   const values = memoryStore();
-  const client = createClient<Database>(api, key, {
-    auth: {
-      storage: createEncryptedStorage({
-        keys,
-        values,
-        randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
-      }),
-      autoRefreshToken: false,
-      persistSession: true,
-      detectSessionInUrl: false,
-    },
+  const client = createAppClient({
+    url: api,
+    key,
+    storage: createEncryptedStorage({
+      keys,
+      values,
+      randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
+    }),
+    autoRefreshToken: false,
   });
   return { client, keys, values };
 }
@@ -186,8 +184,13 @@ async function main(): Promise<void> {
     whatsapp,
   );
 
-  const sent = await sendCode(client, seller, channel);
-  check(sent.ok, 'the invited number gets a code by SMS', sent);
+  // The app's first send: WhatsApp, which fails here, then SMS once (S2).
+  const sent = await sendFirstCode(client, seller, 'whatsapp');
+  check(
+    sent.ok && sent.channel === 'sms',
+    'a failed WhatsApp send falls back to SMS and the code is sent',
+    sent,
+  );
 
   const again = await sendCode(client, seller, channel);
   check(

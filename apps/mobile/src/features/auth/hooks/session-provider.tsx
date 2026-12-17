@@ -4,17 +4,19 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useReducer,
   type ReactNode,
 } from 'react';
 
 import { useSupabase } from '@/shared/supabase/supabase-context';
 
 import { resolveMember, signOut } from '../lib/auth-api';
+import { reportAuthFailure } from '../lib/report-auth-failure';
 import {
+  initialSession,
+  sessionReducer,
   sessionState,
   type Member,
-  type ResolvedMember,
   type SessionState,
 } from '../logic/session-state';
 
@@ -34,9 +36,8 @@ const SessionContext = createContext<SessionValue | null>(null);
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useSupabase();
-  const [userId, setUserId] = useState<string | null | undefined>(undefined);
-  const [attempt, setAttempt] = useState(0);
-  const [resolved, setResolved] = useState<ResolvedMember | null>(null);
+  const [model, dispatch] = useReducer(sessionReducer, initialSession);
+  const { userId, generation, attempt } = model;
 
   useEffect(() => {
     // Supabase calls inside this callback can deadlock the client, so it only
@@ -44,7 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user.id ?? null);
+      dispatch({ type: 'session', userId: session?.user.id ?? null });
     });
     return () => {
       subscription.unsubscribe();
@@ -55,30 +56,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     if (userId) {
       void resolveMember(client).then((result) => {
+        if (result.kind === 'failed') {
+          reportAuthFailure(result.report);
+        }
         if (active) {
-          setResolved({ userId, attempt, result });
+          dispatch({ type: 'resolved', generation, attempt, result });
         }
       });
     }
     return () => {
       active = false;
     };
-  }, [client, userId, attempt]);
+  }, [client, userId, generation, attempt]);
 
   const handleSignOut = useCallback(() => {
-    void signOut(client);
+    void signOut(client).then((result) => {
+      if (!result.ok) {
+        reportAuthFailure(result.report);
+      }
+    });
   }, [client]);
   const retry = useCallback(() => {
-    setAttempt((current) => current + 1);
+    dispatch({ type: 'retry' });
   }, []);
 
   const value = useMemo(
-    () => ({
-      state: sessionState(userId, attempt, resolved),
-      signOut: handleSignOut,
-      retry,
-    }),
-    [userId, attempt, resolved, handleSignOut, retry],
+    () => ({ state: sessionState(model), signOut: handleSignOut, retry }),
+    [model, handleSignOut, retry],
   );
 
   return (

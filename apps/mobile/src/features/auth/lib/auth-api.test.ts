@@ -1,0 +1,240 @@
+import { describe, expect, test } from 'bun:test';
+
+import { createAppClient } from '@/shared/supabase/create-app-client';
+import type { KeyValueStore } from '@/shared/supabase/encrypted-storage';
+
+import {
+  resolveMember,
+  sendCode,
+  sendFirstCode,
+  signOut,
+  verifyCode,
+} from './auth-api';
+
+const URL_BASE = 'http://127.0.0.1:54321';
+const PHONE = '+525500000001';
+
+type Handler = (
+  path: string,
+  body: Record<string, unknown>,
+  init: RequestInit | undefined,
+) => Promise<Response> | Response;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+const memoryStore = (): KeyValueStore & { data: Map<string, string> } => {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: async (key) => data.get(key) ?? null,
+    setItem: async (key, value) => {
+      data.set(key, value);
+    },
+    removeItem: async (key) => {
+      data.delete(key);
+    },
+  };
+};
+
+// The app's client with a fake server behind its fetch.
+const fakeClient = (handle: Handler, timeoutMs?: number) => {
+  const storage = memoryStore();
+  const requests: { path: string; body: Record<string, unknown> }[] = [];
+  const client = createAppClient({
+    url: URL_BASE,
+    key: 'sb_publishable_test',
+    storage,
+    autoRefreshToken: false,
+    timeoutMs,
+    fetch: async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : String(input))
+        .pathname;
+      const parsed: unknown =
+        typeof init?.body === 'string' && init.body !== ''
+          ? JSON.parse(init.body)
+          : {};
+      const body =
+        parsed !== null && typeof parsed === 'object'
+          ? Object.fromEntries(Object.entries(parsed))
+          : {};
+      requests.push({ path, body });
+      return handle(path, body, init);
+    },
+  });
+  return { client, storage, requests };
+};
+
+const base64url = (value: unknown) =>
+  Buffer.from(JSON.stringify(value)).toString('base64url');
+
+const sessionBody = () => {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  return {
+    access_token: `${base64url({ alg: 'HS256' })}.${base64url({ sub: 'user-1', exp })}.c2ln`,
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: exp,
+    refresh_token: 'refresh-token',
+    user: {
+      id: '3a2b1c0d-9e8f-4a7b-8c6d-5e4f3a2b1c0d',
+      aud: 'authenticated',
+      role: 'authenticated',
+      phone: PHONE.slice(1),
+      app_metadata: {},
+      user_metadata: {},
+      created_at: '2026-12-16T18:00:00Z',
+    },
+  };
+};
+
+const otpChannels = (
+  requests: { path: string; body: Record<string, unknown> }[],
+) =>
+  requests.filter((r) => r.path === '/auth/v1/otp').map((r) => r.body.channel);
+
+describe('sendFirstCode', () => {
+  test('a failed WhatsApp send is retried once by SMS', async () => {
+    const { client, requests } = fakeClient((path, body) =>
+      body.channel === 'whatsapp'
+        ? json(500, {
+            code: 500,
+            error_code: 'unexpected_failure',
+            msg: 'Twilio error',
+          })
+        : json(200, {}),
+    );
+    expect(await sendFirstCode(client, PHONE, 'whatsapp')).toEqual({
+      ok: true,
+      channel: 'sms',
+    });
+    expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
+  });
+
+  test('a refused or rate-limited number is not retried', async () => {
+    for (const [status, code, error] of [
+      [403, 'unknown', 'notInvited'],
+      [429, 'over_sms_send_rate_limit', 'rateLimited'],
+    ] as const) {
+      const { client, requests } = fakeClient(() =>
+        json(status, { code: status, error_code: code, msg: 'no' }),
+      );
+      const result = await sendFirstCode(client, PHONE, 'whatsapp');
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.error).toBe(error);
+      expect(otpChannels(requests)).toEqual(['whatsapp']);
+    }
+  });
+
+  test('a WhatsApp send that works stays on WhatsApp; an SMS send is never retried', async () => {
+    const sent = fakeClient(() => json(200, {}));
+    expect(await sendFirstCode(sent.client, PHONE, 'whatsapp')).toEqual({
+      ok: true,
+      channel: 'whatsapp',
+    });
+    const failing = fakeClient(() =>
+      json(500, { code: 500, error_code: 'unexpected_failure', msg: 'x' }),
+    );
+    const result = await sendFirstCode(failing.client, PHONE, 'sms');
+    expect(!result.ok && result.error).toBe('unknown');
+    expect(otpChannels(failing.requests)).toEqual(['sms']);
+  });
+});
+
+describe('failure reports', () => {
+  test('an unknown send failure carries a report without the phone', async () => {
+    const { client } = fakeClient(() =>
+      json(500, {
+        code: 500,
+        error_code: 'sms_send_failed',
+        msg: `Error sending sms to ${PHONE.slice(1)}`,
+      }),
+    );
+    const result = await sendCode(client, PHONE, 'sms');
+    expect(result.ok).toBe(false);
+    const report = !result.ok ? result.report : undefined;
+    // Auth answers 500 and supabase-js reports it as a retryable fetch error.
+    expect(report).toMatchObject({
+      step: 'send',
+      status: 500,
+      name: 'AuthRetryableFetchError',
+      message: 'Error sending sms to [number]',
+    });
+    expect(JSON.stringify(report)).not.toContain('5500000001');
+  });
+
+  test('a known failure carries no report', async () => {
+    const { client } = fakeClient(() =>
+      json(403, {
+        code: 403,
+        error_code: 'otp_expired',
+        msg: 'Token has expired or is invalid',
+      }),
+    );
+    expect(await verifyCode(client, PHONE, '000000')).toEqual({
+      ok: false,
+      error: 'invalidCode',
+    });
+  });
+
+  test('an unknown claim failure carries a report without the phone', async () => {
+    const { client } = fakeClient(() =>
+      json(500, {
+        code: 'XX000',
+        message: `failed for ${PHONE}`,
+        details: null,
+        hint: null,
+      }),
+    );
+    const result = await resolveMember(client);
+    expect(result.kind).toBe('failed');
+    const report = result.kind === 'failed' ? result.report : undefined;
+    expect(report).toMatchObject({ step: 'load', status: 500, code: 'XX000' });
+    expect(JSON.stringify(report)).not.toContain('5500000001');
+  });
+});
+
+describe('signOut', () => {
+  test('leaves the device signed out when the server cannot be reached', async () => {
+    const { client, storage } = fakeClient((path) => {
+      if (path === '/auth/v1/verify') {
+        return json(200, sessionBody());
+      }
+      throw new TypeError('Network request failed');
+    });
+    expect(await verifyCode(client, PHONE, '111111')).toEqual({ ok: true });
+    expect((await client.auth.getSession()).data.session).not.toBeNull();
+    const events: string[] = [];
+    client.auth.onAuthStateChange((event) => {
+      events.push(event);
+    });
+
+    expect(await signOut(client)).toEqual({ ok: true });
+    expect((await client.auth.getSession()).data.session).toBeNull();
+    expect(storage.data.size).toBe(0);
+    expect(events).toContain('SIGNED_OUT');
+  });
+});
+
+describe('resolveMember', () => {
+  test('a stalled request ends as a network failure after the timeout', async () => {
+    const { client } = fakeClient(
+      (_path, _body, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(init.signal?.reason);
+          });
+        }),
+      30,
+    );
+    const started = Date.now();
+    expect(await resolveMember(client)).toEqual({
+      kind: 'failed',
+      error: 'network',
+    });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+});

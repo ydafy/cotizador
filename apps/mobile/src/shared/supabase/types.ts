@@ -3,3 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 /** The app's Supabase client, typed by the generated database types. */
 export type AppSupabaseClient = SupabaseClient<Database>;
+
+/** A member's role in their company (public.company_role). */
+export type CompanyRole = Database['public']['Enums']['company_role'];

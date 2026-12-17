@@ -4,8 +4,8 @@ import { z } from 'zod';
 export type AuthErrorKey =
   'notInvited' | 'invalidCode' | 'rateLimited' | 'network' | 'unknown';
 
-/** Asking for a code, checking it, or loading the membership after sign-in. */
-export type AuthStep = 'send' | 'verify' | 'load';
+/** Asking for a code, checking it, loading the membership after sign-in, or signing out. */
+export type AuthStep = 'send' | 'verify' | 'load' | 'signOut';
 
 const RATE_LIMIT_CODES = new Set([
   'over_sms_send_rate_limit',
