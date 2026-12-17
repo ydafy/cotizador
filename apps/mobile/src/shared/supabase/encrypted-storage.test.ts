@@ -121,3 +121,35 @@ describe('createEncryptedStorage', () => {
     expect(await storage.getItem(KEY)).toBeNull();
   });
 });
+
+describe('createEncryptedStorage with unreadable storage', () => {
+  test('returns null when the ciphertext is not hex', async () => {
+    const keys = memoryStore();
+    const values = memoryStore();
+    const storage = createEncryptedStorage({ keys, values, randomBytes });
+    await storage.setItem('session', SESSION);
+    const [check] = (values.data.get('session') ?? '').split(':');
+    values.data.set('session', `${check}:zz!!`);
+    expect(await storage.getItem('session')).toBeNull();
+  });
+
+  test('returns null when the key store cannot be read', async () => {
+    const keys = memoryStore();
+    const values = memoryStore();
+    await createEncryptedStorage({ keys, values, randomBytes }).setItem(
+      'session',
+      SESSION,
+    );
+    const storage = createEncryptedStorage({
+      keys: {
+        ...keys,
+        getItem: async () => {
+          throw new Error('KeyStore unavailable');
+        },
+      },
+      values,
+      randomBytes,
+    });
+    expect(await storage.getItem('session')).toBeNull();
+  });
+});

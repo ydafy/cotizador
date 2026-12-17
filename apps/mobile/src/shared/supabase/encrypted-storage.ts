@@ -51,26 +51,32 @@ export function createEncryptedStorage({
   };
 
   return {
+    // A session that cannot be read is no session: supabase-js never reports the
+    // initial session when getItem throws, which would leave the app loading forever.
     getItem: (name) =>
       serial(async () => {
-        const stored = await values.getItem(name);
-        const keyHex = stored ? await keys.getItem(name) : null;
-        if (!stored || !keyHex) {
+        try {
+          const stored = await values.getItem(name);
+          const keyHex = stored ? await keys.getItem(name) : null;
+          if (!stored || !keyHex) {
+            return null;
+          }
+          const [check, encrypted] = stored.split(':');
+          const key = aesjs.utils.hex.toBytes(keyHex);
+          if (
+            !encrypted ||
+            key.length !== KEY_BYTES ||
+            check !== checkValue(key)
+          ) {
+            return null;
+          }
+          const bytes = cipherFor(key).decrypt(
+            aesjs.utils.hex.toBytes(encrypted),
+          );
+          return aesjs.utils.utf8.fromBytes(bytes);
+        } catch {
           return null;
         }
-        const [check, encrypted] = stored.split(':');
-        const key = aesjs.utils.hex.toBytes(keyHex);
-        if (
-          !encrypted ||
-          key.length !== KEY_BYTES ||
-          check !== checkValue(key)
-        ) {
-          return null;
-        }
-        const bytes = cipherFor(key).decrypt(
-          aesjs.utils.hex.toBytes(encrypted),
-        );
-        return aesjs.utils.utf8.fromBytes(bytes);
       }),
     setItem: (name, value) =>
       serial(async () => {
