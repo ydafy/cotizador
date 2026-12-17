@@ -2676,9 +2676,9 @@ function repositoryStacks(name: string) {
   return { wt, gone, ...fake };
 }
 
-const keptStacks = (wt: string, name: string) => [
-  `[worktree-clean] keep stack m1 (branch main, ${main}): its branch is checked out there`,
-  `[worktree-clean] keep stack w1 (branch feat/${name}, ${wt}): its branch is checked out there`,
+const keptStacks = (wt: string, name: string, mainRuns = false) => [
+  `[worktree-clean] keep stack m1 (branch main, ${main}): its branch is checked out there, ${mainRuns ? 'running: stop it with supabase stack stop --stack m1 when you are done' : 'stopped'}`,
+  `[worktree-clean] keep stack w1 (branch feat/${name}, ${wt}): its branch is checked out there, stopped`,
   `[worktree-clean] keep stack w2 (branch feat/before, ${wt}): running: stop it with supabase stack stop --stack w2, then run this command again`,
   `[worktree-clean] keep stack w3 (branch feat/earlier, ${wt}): running: stop it with supabase stack stop --stack w3, then run this command again`,
 ];
@@ -2698,7 +2698,7 @@ const staleRefusal = (reason: string) => ({
 
 describe('worktree:clean --stale-stacks', () => {
   test(
-    'the plan keeps checked-out and running stacks with a reason and lists the stale ones of this repository',
+    'the plan keeps checked-out and running stacks with a reason, says whether a checked-out one runs, and lists the stale ones of this repository',
     () => {
       const {
         wt,
@@ -2708,11 +2708,14 @@ describe('worktree:clean --stale-stacks', () => {
         log,
       } = repositoryStacks('stale-plan');
       expect(
-        clean(['--stale-stacks'], { ...stacks, FAKE_DOCKER_RUNNING: 'w3' }),
+        clean(['--stale-stacks'], {
+          ...stacks,
+          FAKE_DOCKER_RUNNING: 'w3,m1',
+        }),
       ).toEqual({
         exitCode: 0,
         stdout: [
-          ...keptStacks(wt, 'stale-plan'),
+          ...keptStacks(wt, 'stale-plan', true),
           ...staleSteps(wt, gone, 'stale-plan', false),
           '[worktree-clean] plan only: add --yes to run it',
           '',
@@ -2803,7 +2806,7 @@ describe('worktree:clean --stale-stacks', () => {
       expect(clean(['--stale-stacks', '--yes'], stacks)).toEqual({
         exitCode: 0,
         stdout: [
-          `[worktree-clean] keep stack m1 (branch main, ${main}): its branch is checked out there`,
+          `[worktree-clean] keep stack m1 (branch main, ${main}): its branch is checked out there, stopped`,
           '[worktree-clean] no stale Supabase stacks of this repository',
           '',
         ].join('\n'),
