@@ -65,7 +65,14 @@ function isLocalUrl(value: string): boolean {
   }
 }
 
-export function runDatabaseEnv(status: () => StatusRun): Outcome {
+export interface LocalStack {
+  url: string;
+  key: string;
+}
+
+// Reads and checks this worktree's stack: `bun run db:env` and
+// `bun run worktree:env` both use it, so they refuse with the same messages.
+export function readLocalStack(status: () => StatusRun): LocalStack | Outcome {
   let result: StatusRun;
   try {
     result = status();
@@ -96,6 +103,13 @@ export function runDatabaseEnv(status: () => StatusRun): Outcome {
       `API_URL is not a local address (${url}); nothing was printed.`,
     );
   }
+  return { url, key };
+}
+
+export function runDatabaseEnv(status: () => StatusRun): Outcome {
+  const stack = readLocalStack(status);
+  if ('exitCode' in stack) return stack;
+  const { url, key } = stack;
 
   return {
     exitCode: 0,
