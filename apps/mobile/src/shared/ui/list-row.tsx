@@ -4,7 +4,7 @@ import { Pressable } from 'react-native';
 import { Box, Text } from '@/shared/theme/theme';
 import { Sillar } from '@/shared/ui/sillar';
 
-import { Icon } from './icons';
+import { Icon } from './icon';
 
 /** The artboard's `.item` min-height. */
 const MIN_HEIGHT = 64;

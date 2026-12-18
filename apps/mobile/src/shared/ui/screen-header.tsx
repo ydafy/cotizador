@@ -14,17 +14,23 @@ const ROW_HEIGHT = 48;
 const SIDE_WIDTH = 80;
 const ICON_SIZE = 22;
 
-// The artboard's `#i-back` and `#i-plus` symbols, on a 20 × 20 grid.
+// The artboard's `#i-back`, `#i-plus` and `#i-more` symbols, on a 20 × 20
+// grid. A line is stroked; the three dots of "more" are filled circles.
 const ICON_PATHS = {
-  back: 'M13 4l-6 6 6 6',
-  plus: 'M10 3v14M3 10h14',
+  back: { d: 'M13 4l-6 6 6 6', filled: false },
+  plus: { d: 'M10 3v14M3 10h14', filled: false },
+  more: {
+    d: 'M2.2 10a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0ZM8.2 10a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0ZM14.2 10a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0Z',
+    filled: true,
+  },
 } as const;
 
 export type ScreenHeaderIcon = keyof typeof ICON_PATHS;
 
 /**
  * An icon button for a header slot, in the header text color. The label is
- * what a screen reader says, such as "Regresar" or "Agregar insumo".
+ * what a screen reader says, such as "Regresar", "Agregar insumo" or "Más
+ * acciones".
  */
 export function ScreenHeaderButton({
   icon,
@@ -53,12 +59,16 @@ export function ScreenHeaderButton({
       })}
     >
       <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 20 20">
-        <Path
-          d={ICON_PATHS[icon]}
-          fill="none"
-          stroke={theme.colors.onHeader}
-          strokeWidth={2}
-        />
+        {ICON_PATHS[icon].filled ? (
+          <Path d={ICON_PATHS[icon].d} fill={theme.colors.onHeader} />
+        ) : (
+          <Path
+            d={ICON_PATHS[icon].d}
+            fill="none"
+            stroke={theme.colors.onHeader}
+            strokeWidth={2}
+          />
+        )}
       </Svg>
     </Pressable>
   );

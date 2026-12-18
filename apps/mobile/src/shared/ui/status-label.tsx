@@ -1,7 +1,7 @@
 import { Box, Text } from '@/shared/theme/theme';
 import { Pill } from '@/shared/ui/pill';
 
-import { Icon } from './icons';
+import { Icon } from './icon';
 
 /**
  * How a status reads, as in the artboard's history and list: `strong` is the

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { currentPrice, priceHistory } from './material-prices';
+import { currentPrice, priceHistory } from './dated-prices';
 
 // Example prices from the artboard 01-listas-y-detalle, not partner data.
 const price = (validFrom: string, priceCents: number) => ({

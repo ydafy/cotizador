@@ -1,0 +1,42 @@
+import type { QuantityUnit } from '@cotizador/contracts/materials';
+import { useTranslation } from 'react-i18next';
+
+import { formatDecimalText } from '@/shared/amounts';
+
+import type { MixDesign } from '../logic/mix-design-rows';
+
+/**
+ * The es-MX words for a mix design: its facts with their units ("250
+ * kg/cm²"), a short summary for the list, and a quantity with the unit of its
+ * material ("1,550.5 kg", "205 L"). Numbers stay exact text (ADR 0004).
+ */
+export function useMixDesignLabels() {
+  const { t } = useTranslation();
+  const number = formatDecimalText;
+  return {
+    strength: (mix: Pick<MixDesign, 'strengthKgCm2'>) =>
+      t('mixDesigns.units.strength', { value: number(mix.strengthKgCm2) }),
+    slump: (mix: Pick<MixDesign, 'slumpCm'>) =>
+      t('mixDesigns.units.slump', { value: number(mix.slumpCm) }),
+    maxAggregateSize: (mix: Pick<MixDesign, 'maxAggregateSizeMm'>) =>
+      t('mixDesigns.units.maxAggregateSize', {
+        value: number(mix.maxAggregateSizeMm),
+      }),
+    /** "f'c 250 · Rev. 10 · TMA 19", under a mix design's name. */
+    summary: (
+      mix: Pick<MixDesign, 'strengthKgCm2' | 'slumpCm' | 'maxAggregateSizeMm'>,
+    ) =>
+      t('mixDesigns.summary', {
+        strength: number(mix.strengthKgCm2),
+        slump: number(mix.slumpCm),
+        maxAggregateSize: number(mix.maxAggregateSizeMm),
+      }),
+    /** The short unit of a material's quantities: "kg" or "L". */
+    unit: (unit: QuantityUnit) => t(`mixDesigns.quantityUnits.${unit}`),
+    quantity: (quantity: string, unit: QuantityUnit) =>
+      t('mixDesigns.quantity', {
+        quantity: number(quantity),
+        unit: t(`mixDesigns.quantityUnits.${unit}`),
+      }),
+  };
+}

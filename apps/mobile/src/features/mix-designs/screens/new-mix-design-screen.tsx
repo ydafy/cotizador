@@ -1,0 +1,60 @@
+import { StatusBar } from 'expo-status-bar';
+import { useTranslation } from 'react-i18next';
+
+import { Box } from '@/shared/theme/theme';
+import { ScreenHeader } from '@/shared/ui/screen-header';
+
+import { MixDesignForm } from '../components/mix-design-form';
+import { ReadState } from '../components/read-state';
+import { useMixDesignActions, useMixMaterials } from '../hooks/use-mix-designs';
+import { EMPTY_MIX_DESIGN_FORM } from '../logic/mix-design-form';
+import { pricedMaterialIds } from '../logic/mix-design-rows';
+
+/**
+ * A new mix design (S5), with nothing typed. The form waits for the
+ * company's materials, which its lines pick from.
+ */
+export function NewMixDesignScreen({
+  companyId,
+  onSaved,
+  onCancel,
+  onAddPrice,
+}: {
+  companyId: string;
+  onSaved: (mixDesignId: string) => void;
+  onCancel: () => void;
+  onAddPrice: (materialId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { data, error, refresh } = useMixMaterials(companyId);
+  const actions = useMixDesignActions(companyId);
+  const priced = data
+    ? pricedMaterialIds(data.value.prices, data.today)
+    : new Set<string>();
+
+  return (
+    <Box flex={1} backgroundColor="background">
+      <StatusBar style="light" />
+      <ScreenHeader title={t('mixDesigns.form.newTitle')} onBack={onCancel} />
+      {data ? (
+        <MixDesignForm
+          initialValues={EMPTY_MIX_DESIGN_FORM}
+          materials={data.value.materials}
+          hasPrice={(materialId) => priced.has(materialId)}
+          onSave={(input) => actions.save(null, input)}
+          onSaved={onSaved}
+          onCancel={onCancel}
+          onAddPrice={onAddPrice}
+        />
+      ) : (
+        <Box padding="l">
+          <ReadState
+            error={error}
+            loadingLabel={t('mixDesigns.form.loading')}
+            onRetry={refresh}
+          />
+        </Box>
+      )}
+    </Box>
+  );
+}

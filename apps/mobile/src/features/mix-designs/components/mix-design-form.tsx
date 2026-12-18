@@ -1,0 +1,317 @@
+import type { MixDesignInput } from '@cotizador/contracts/mix-designs';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { ScrollView } from 'react-native';
+
+import { createSubmitGuard } from '@/shared/submit-guard';
+import { Box, Text, useAppTheme } from '@/shared/theme/theme';
+import { ActionMenu } from '@/shared/ui/action-menu';
+import { Button } from '@/shared/ui/button';
+import { FormFooter } from '@/shared/ui/form-footer';
+import { IconButton } from '@/shared/ui/icon-button';
+import { LinkButton } from '@/shared/ui/link-button';
+import { Notice } from '@/shared/ui/notice';
+import { TextField } from '@/shared/ui/text-field';
+import { UnitField } from '@/shared/ui/unit-field';
+import { WarningLine } from '@/shared/ui/warning-line';
+
+import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
+import type { MixDesignFailure } from '../lib/mix-designs-api';
+import type { MixDesignErrorKey } from '../logic/mix-design-error';
+import {
+  mixDesignFieldError,
+  mixDesignFormSchema,
+  type MixDesignFormValues,
+} from '../logic/mix-design-form';
+import { availableMaterials, type MixMaterial } from '../logic/mix-design-rows';
+
+/**
+ * The mix design form (S5): name, f'c, slump, TMA and the lines, each a
+ * material of the company and its quantity per m³ in that material's unit,
+ * one line per material. Parsed with the shared contract (mixDesignInput) and
+ * saved through `onSave` in one transaction. A line whose material has no
+ * price today says so and opens its price form (S12); what was typed stays.
+ * A refusal keeps what was typed. No cost (S8).
+ */
+export function MixDesignForm({
+  initialValues,
+  materials,
+  hasPrice,
+  context,
+  onSave,
+  onSaved,
+  onCancel,
+  onAddPrice,
+}: {
+  initialValues: MixDesignFormValues;
+  /** Every material of the company, to pick from. */
+  materials: readonly MixMaterial[];
+  hasPrice: (materialId: string) => boolean;
+  /** A line above the fields, such as where a copy came from. */
+  context?: string;
+  onSave: (
+    input: MixDesignInput,
+  ) => Promise<{ ok: true; id: string } | MixDesignFailure>;
+  onSaved: (mixDesignId: string) => void;
+  onCancel: () => void;
+  onAddPrice: (materialId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
+  const labels = useMixDesignLabels();
+  const [submitError, setSubmitError] = useState<MixDesignErrorKey | null>(
+    null,
+  );
+  const [picking, setPicking] = useState(false);
+  // The button and Enter can fire together: one save at a time.
+  const [guard] = useState(createSubmitGuard);
+  const { control, handleSubmit, formState } = useForm<
+    MixDesignFormValues,
+    unknown,
+    MixDesignInput
+  >({
+    resolver: zodResolver(mixDesignFormSchema),
+    defaultValues: initialValues,
+  });
+  const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
+  const lines = useWatch({ control, name: 'lines' });
+  const materialsById = new Map(materials.map((m) => [m.id, m]));
+
+  const save = handleSubmit(async (input) => {
+    setSubmitError(null);
+    const result = await onSave(input);
+    if (result.ok) {
+      onSaved(result.id);
+    } else {
+      setSubmitError(result.error);
+    }
+  });
+  const submit = () => {
+    void guard.run(save);
+  };
+
+  const fieldMessage = (message: string | undefined) => {
+    const key = mixDesignFieldError(message);
+    return key ? t(`mixDesigns.form.errors.${key}`) : null;
+  };
+  // A refusal was about the values before this edit.
+  const edited = () => {
+    setSubmitError(null);
+  };
+  const busy = formState.isSubmitting;
+  const linesError = fieldMessage(
+    formState.errors.lines?.root?.message ?? formState.errors.lines?.message,
+  );
+
+  const numberField = (
+    name: 'strength' | 'slump' | 'maxAggregateSize',
+    label: string,
+    suffix: string,
+  ) => (
+    <Box flex={1} minWidth={0}>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field, fieldState }) => (
+          <UnitField
+            label={label}
+            suffix={suffix}
+            value={field.value}
+            onChangeText={(text) => {
+              field.onChange(text);
+              edited();
+            }}
+            onBlur={field.onBlur}
+            error={fieldMessage(fieldState.error?.message)}
+            keyboardType="decimal-pad"
+            editable={!busy}
+          />
+        )}
+      />
+    </Box>
+  );
+
+  return (
+    <Box flex={1}>
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <Box padding="l" gap="l">
+          {context ? <Text variant="caption">{context}</Text> : null}
+          {submitError ? (
+            <Notice
+              title={t('mixDesigns.form.saveFailed')}
+              message={`${t(`mixDesigns.errors.${submitError}`)} ${t('mixDesigns.form.keptHint')}`}
+            />
+          ) : null}
+          <Controller
+            control={control}
+            name="name"
+            render={({ field, fieldState }) => (
+              <TextField
+                label={t('mixDesigns.form.nameLabel')}
+                value={field.value}
+                onChangeText={(text) => {
+                  field.onChange(text);
+                  edited();
+                }}
+                onBlur={field.onBlur}
+                error={fieldMessage(fieldState.error?.message)}
+                autoCapitalize="sentences"
+                editable={!busy}
+              />
+            )}
+          />
+          <Box flexDirection="row" gap="s">
+            {numberField(
+              'strength',
+              t('mixDesigns.form.strengthLabel'),
+              t('mixDesigns.units.strengthUnit'),
+            )}
+            {numberField(
+              'slump',
+              t('mixDesigns.form.slumpLabel'),
+              t('mixDesigns.units.slumpUnit'),
+            )}
+            {numberField(
+              'maxAggregateSize',
+              t('mixDesigns.form.maxAggregateSizeLabel'),
+              t('mixDesigns.units.maxAggregateSizeUnit'),
+            )}
+          </Box>
+          <Text variant="caption">{t('mixDesigns.form.headerHint')}</Text>
+          <Box gap="s">
+            <Text variant="label" accessibilityRole="header">
+              {t('mixDesigns.form.linesTitle')}
+            </Text>
+            {fields.length === 0 ? (
+              <Text variant="body">{t('mixDesigns.form.linesEmpty')}</Text>
+            ) : null}
+            {fields.map((item, index) => {
+              const materialId = lines[index]?.materialId ?? '';
+              const material = materialsById.get(materialId);
+              const name =
+                material?.name ?? t('mixDesigns.form.unknownMaterial');
+              return (
+                <Box
+                  key={item.id}
+                  gap="xs"
+                  paddingVertical="s"
+                  borderTopColor="divider"
+                  borderTopWidth={index === 0 ? 0 : theme.borderWidths.default}
+                >
+                  <Box flexDirection="row" alignItems="center" gap="s">
+                    <Box flex={1} minWidth={0} gap="xs">
+                      <Text variant="body" fontWeight="700">
+                        {name}
+                      </Text>
+                      {hasPrice(materialId) ? null : (
+                        <WarningLine label={t('mixDesigns.noPrice')} />
+                      )}
+                    </Box>
+                    <IconButton
+                      icon="close"
+                      label={t('mixDesigns.form.removeLine', { name })}
+                      onPress={() => {
+                        remove(index);
+                        edited();
+                      }}
+                      disabled={busy}
+                    />
+                  </Box>
+                  {hasPrice(materialId) ? null : (
+                    <Box flexDirection="row">
+                      <LinkButton
+                        label={t('mixDesigns.addPrice')}
+                        accessibilityLabel={t('mixDesigns.addPriceFor', {
+                          name,
+                        })}
+                        onPress={() => {
+                          onAddPrice(materialId);
+                        }}
+                      />
+                    </Box>
+                  )}
+                  <Controller
+                    control={control}
+                    name={`lines.${index}.quantity`}
+                    render={({ field, fieldState }) => (
+                      <UnitField
+                        label={t('mixDesigns.form.quantityLabel', { name })}
+                        suffix={
+                          material ? labels.unit(material.quantityUnit) : ''
+                        }
+                        value={field.value}
+                        onChangeText={(text) => {
+                          field.onChange(text);
+                          edited();
+                        }}
+                        onBlur={field.onBlur}
+                        error={fieldMessage(fieldState.error?.message)}
+                        keyboardType="decimal-pad"
+                        editable={!busy}
+                      />
+                    )}
+                  />
+                </Box>
+              );
+            })}
+            {linesError ? (
+              <Text
+                variant="caption"
+                color="danger"
+                accessibilityLiveRegion="polite"
+              >
+                {linesError}
+              </Text>
+            ) : null}
+            <Button
+              variant="secondary"
+              label={t('mixDesigns.form.addLine')}
+              onPress={() => {
+                setPicking(true);
+              }}
+              disabled={busy}
+            />
+          </Box>
+        </Box>
+      </ScrollView>
+      <FormFooter
+        cancelLabel={t('mixDesigns.form.cancel')}
+        submitLabel={
+          busy ? t('mixDesigns.form.saving') : t('mixDesigns.form.submit')
+        }
+        onCancel={onCancel}
+        onSubmit={submit}
+        busy={busy}
+      />
+      <ActionMenu
+        visible={picking}
+        title={t('mixDesigns.form.pickTitle')}
+        cancelLabel={t('mixDesigns.form.cancel')}
+        emptyMessage={
+          materials.length === 0
+            ? t('mixDesigns.form.pickNoMaterials')
+            : t('mixDesigns.form.pickAllUsed')
+        }
+        items={availableMaterials(
+          materials,
+          lines.map((line) => line.materialId),
+        ).map((material) => ({
+          key: material.id,
+          label: material.name,
+          caption: hasPrice(material.id)
+            ? labels.unit(material.quantityUnit)
+            : `${labels.unit(material.quantityUnit)} · ${t('mixDesigns.noPrice')}`,
+          onPress: () => {
+            append({ materialId: material.id, quantity: '' });
+            edited();
+          },
+        }))}
+        onClose={() => {
+          setPicking(false);
+        }}
+      />
+    </Box>
+  );
+}

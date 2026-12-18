@@ -22,8 +22,8 @@ function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
 /**
  * Home: who is signed in, for which company and with which role, and a new
  * quote for every member the route passes `onNewQuote` to. The route passes
- * `onOpenTeam` and `onOpenMaterials` only to an owner, so a seller never sees
- * those entries.
+ * `onOpenTeam`, `onOpenMaterials`, `onOpenMixDesigns`, and `ownerSection`
+ * only to an owner, so a seller never sees those entries.
  */
 export function HomeScreen({
   displayName,
@@ -32,6 +32,7 @@ export function HomeScreen({
   onNewQuote,
   onOpenTeam,
   onOpenMaterials,
+  onOpenMixDesigns,
   onSignOut,
 }: {
   displayName: string;
@@ -40,6 +41,7 @@ export function HomeScreen({
   onNewQuote?: () => void;
   onOpenTeam?: () => void;
   onOpenMaterials?: () => void;
+  onOpenMixDesigns?: () => void;
   onSignOut: () => void;
 }) {
   const { t } = useTranslation();
@@ -83,6 +85,16 @@ export function HomeScreen({
               testID="home-materials"
             />
             <Text variant="caption">{t('home.materialsHint')}</Text>
+          </Box>
+        ) : null}
+        {onOpenMixDesigns ? (
+          <Box gap="xs">
+            <Button
+              label={t('home.mixDesigns')}
+              onPress={onOpenMixDesigns}
+              testID="home-mix-designs"
+            />
+            <Text variant="caption">{t('home.mixDesignsHint')}</Text>
           </Box>
         ) : null}
         <Button

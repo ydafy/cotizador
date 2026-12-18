@@ -2,14 +2,14 @@ import type { MaterialId } from '@cotizador/contracts/materials';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
+import { currentPrice } from '@/shared/dated-prices';
 import { Box, Text } from '@/shared/theme/theme';
+import { Notice } from '@/shared/ui/notice';
 import { ScreenHeader } from '@/shared/ui/screen-header';
 
-import { Notice } from '../components/notice';
 import { PriceForm } from '../components/price-form';
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import { useMaterial, useMaterialActions } from '../hooks/use-materials';
-import { currentPrice } from '../logic/material-prices';
 import type { MaterialPrice } from '../logic/material-rows';
 
 /**

@@ -4,11 +4,11 @@ import { RefreshControl, ScrollView } from 'react-native';
 
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { Notice } from '@/shared/ui/notice';
 import { ScreenHeader, ScreenHeaderButton } from '@/shared/ui/screen-header';
 
-import { EmptyState } from '../components/empty-state';
 import { MaterialList } from '../components/material-list';
-import { Notice } from '../components/notice';
 import { useMaterials } from '../hooks/use-materials';
 import { materialListItems } from '../logic/material-rows';
 

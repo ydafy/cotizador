@@ -11,7 +11,11 @@ import { ScrollView } from 'react-native';
 
 import { createSubmitGuard } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
+import { ChoiceGroup } from '@/shared/ui/choice-group';
+import { FormFooter } from '@/shared/ui/form-footer';
+import { Notice } from '@/shared/ui/notice';
 import { TextField } from '@/shared/ui/text-field';
+import { UnitField } from '@/shared/ui/unit-field';
 
 import type { MaterialFailure } from '../lib/materials-api';
 import type { MaterialErrorKey } from '../logic/material-error';
@@ -22,11 +26,6 @@ import {
   priceFormSchema,
   type PriceFormValues,
 } from '../logic/price-form';
-
-import { ChoiceGroup } from './choice-group';
-import { FormFooter } from './form-footer';
-import { Notice } from './notice';
-import { UnitField } from './unit-field';
 
 /**
  * The new price form (S4): the price in pesos, the purchase unit (the kg of a

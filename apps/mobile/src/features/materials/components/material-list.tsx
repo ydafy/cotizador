@@ -1,12 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
 import { Box, Text } from '@/shared/theme/theme';
+import { ListRow } from '@/shared/ui/list-row';
+import { StatusLabel } from '@/shared/ui/status-label';
 
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import type { MaterialListItem } from '../logic/material-rows';
-
-import { ListRow } from './list-row';
-import { StatusLabel } from './status-label';
 
 /**
  * The materials, each with its kind (and density) and its current price, or

@@ -12,6 +12,8 @@ const ICONS = {
     { d: 'M10 8v4.5M10 14.5v1.6' },
   ],
   error: [{ d: 'M6 2h8l4 4v8l-4 4H6l-4-4V6z' }, { d: 'M10 6v5M10 13.2v1.6' }],
+  close: [{ d: 'M4.5 4.5l11 11M15.5 4.5l-11 11' }],
+  check: [{ d: 'M4 10.5l4 4 8-9' }],
 } as const;
 
 export type IconName = keyof typeof ICONS;

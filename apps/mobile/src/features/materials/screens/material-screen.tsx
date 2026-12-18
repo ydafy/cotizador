@@ -2,17 +2,17 @@ import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
+import { formatCents, formatDecimalText } from '@/shared/amounts';
+import { priceHistory } from '@/shared/dated-prices';
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
+import { FigureCard } from '@/shared/ui/figure-card';
+import { Notice } from '@/shared/ui/notice';
 import { ScreenHeader } from '@/shared/ui/screen-header';
 
-import { FigureCard } from '../components/figure-card';
-import { Notice } from '../components/notice';
 import { PriceHistory } from '../components/price-history';
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import { useMaterial } from '../hooks/use-materials';
-import { formatCents, formatDecimalText } from '../logic/amounts';
-import { priceHistory } from '../logic/material-prices';
 
 /**
  * One material (S3, S4): its kind and mix unit, the current price for the

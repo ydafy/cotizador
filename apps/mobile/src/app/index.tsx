@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMember } from '@/features/auth/hooks/session-provider';
 import { HomeScreen } from '@/features/home/screens/home-screen';
 import { canManageMaterials } from '@/features/materials/logic/material-rules';
+import { canManageMixDesigns } from '@/features/mix-designs/logic/mix-design-rules';
 import { canManageTeam } from '@/features/team/logic/team-rules';
 
 export default function Index() {
@@ -30,6 +31,13 @@ export default function Index() {
         canManageMaterials(member.role)
           ? () => {
               router.push('/materials');
+            }
+          : undefined
+      }
+      onOpenMixDesigns={
+        canManageMixDesigns(member.role)
+          ? () => {
+              router.push('/mix-designs');
             }
           : undefined
       }

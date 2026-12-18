@@ -5,8 +5,7 @@ import {
   newMaterialPriceInput,
 } from '@cotizador/contracts/materials';
 
-import { createAppClient } from '@/shared/supabase/create-app-client';
-import type { KeyValueStore } from '@/shared/supabase/encrypted-storage';
+import { fakeClient, json } from '@/shared/supabase/fake-postgrest';
 
 import {
   addMaterial,
@@ -15,69 +14,9 @@ import {
   loadMaterials,
 } from './materials-api';
 
-const URL_BASE = 'http://127.0.0.1:54321';
 const COMPANY = '0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a';
 const CEMENT = '6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f';
 const PRICE = '9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d';
-
-interface FakeRequest {
-  method: string;
-  path: string;
-  query: URLSearchParams;
-  headers: Headers;
-  body: unknown;
-  rawBody: string | undefined;
-}
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-
-const memoryStore = (): KeyValueStore => {
-  const data = new Map<string, string>();
-  return {
-    getItem: async (key) => data.get(key) ?? null,
-    setItem: async (key, value) => {
-      data.set(key, value);
-    },
-    removeItem: async (key) => {
-      data.delete(key);
-    },
-  };
-};
-
-// The app's client with a fake PostgREST behind its fetch.
-const fakeClient = (
-  handle: (request: FakeRequest) => Response | Promise<Response>,
-) => {
-  const requests: FakeRequest[] = [];
-  const client = createAppClient({
-    url: URL_BASE,
-    key: 'sb_publishable_test',
-    storage: memoryStore(),
-    autoRefreshToken: false,
-    fetch: async (input, init) => {
-      const url = new URL(input instanceof Request ? input.url : String(input));
-      const rawBody =
-        typeof init?.body === 'string' && init.body !== ''
-          ? init.body
-          : undefined;
-      const request: FakeRequest = {
-        method: init?.method ?? 'GET',
-        path: url.pathname,
-        query: url.searchParams,
-        headers: new Headers(init?.headers),
-        body: rawBody === undefined ? undefined : JSON.parse(rawBody),
-        rawBody,
-      };
-      requests.push(request);
-      return handle(request);
-    },
-  });
-  return { client, requests };
-};
 
 const materialRow = {
   id: CEMENT,

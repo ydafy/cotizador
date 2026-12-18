@@ -13,6 +13,7 @@
     "test": "bun test src",
     "verify:sign-in": "bun scripts/sign-in.harness.ts",
     "verify:team": "bun scripts/team.harness.ts",
+    "verify:mix-designs": "bun scripts/mix-designs.harness.ts",
     "dev": "expo start"
   },
   "dependencies": {

@@ -7,8 +7,8 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
-import { parsePesosToCents, type PesosError } from './amounts';
-import { parseTypedDate, typedDate } from './local-date';
+import { parsePesosToCents, type PesosError } from '@/shared/amounts';
+import { parseTypedDate, typedDate } from '@/shared/local-date';
 
 const fieldErrors = [
   'priceRequired',

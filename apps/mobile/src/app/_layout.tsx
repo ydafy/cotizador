@@ -24,6 +24,7 @@ import { AccessCheckFailedScreen } from '@/features/auth/screens/access-check-fa
 import { NoAccessScreen } from '@/features/auth/screens/no-access-screen';
 import { SessionLoadingScreen } from '@/features/auth/screens/session-loading-screen';
 import { canManageMaterials } from '@/features/materials/logic/material-rules';
+import { canManageMixDesigns } from '@/features/mix-designs/logic/mix-design-rules';
 import { canManageTeam } from '@/features/team/logic/team-rules';
 import { envResult } from '@/shared/env';
 import { EnvProvider } from '@/shared/env-context';
@@ -85,7 +86,7 @@ function VersionGatedStack() {
 
 /**
  * Signed out, the user reaches only the sign-in routes; a member reaches home,
- * and an owner also the team and the materials. The states between them are full screens, not
+ * and an owner also the team, the materials and the mix designs. The states between them are full screens, not
  * routes.
  */
 function AuthGatedStack() {
@@ -124,6 +125,16 @@ function AuthGatedStack() {
           <Stack.Screen name="materials/new" />
           <Stack.Screen name="materials/[id]/index" />
           <Stack.Screen name="materials/[id]/price" />
+        </Stack.Protected>
+        <Stack.Protected
+          guard={
+            state.status === 'member' && canManageMixDesigns(state.member.role)
+          }
+        >
+          <Stack.Screen name="mix-designs/index" />
+          <Stack.Screen name="mix-designs/new" />
+          <Stack.Screen name="mix-designs/[id]/index" />
+          <Stack.Screen name="mix-designs/[id]/edit" />
         </Stack.Protected>
       </Stack.Protected>
       <Stack.Protected guard={state.status === 'signed-out'}>

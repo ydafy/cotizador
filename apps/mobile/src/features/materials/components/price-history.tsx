@@ -1,13 +1,12 @@
 import { useTranslation } from 'react-i18next';
 
+import type { PriceStatus } from '@/shared/dated-prices';
 import { Box, Text } from '@/shared/theme/theme';
+import { HistoryTable } from '@/shared/ui/history-table';
+import { StatusLabel, type StatusTone } from '@/shared/ui/status-label';
 
 import { useMaterialLabels } from '../hooks/use-material-labels';
-import type { PriceStatus } from '../logic/material-prices';
 import type { MaterialPrice } from '../logic/material-rows';
-
-import { HistoryTable } from './history-table';
-import { StatusLabel, type StatusTone } from './status-label';
 
 const TONE: Record<PriceStatus, StatusTone> = {
   scheduled: 'plain',
