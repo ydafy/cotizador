@@ -1,0 +1,399 @@
+-- public.save_mix_design() per role (odd/tasks/costs-mix-designs.md, S2 and S5, T4). It
+-- writes a mix design header and its lines in one call, so a failure leaves neither a
+-- header without its lines nor a half-edited recipe. It runs as the caller (security
+-- invoker), so the RLS policies, grants and triggers of mix_designs and mix_design_lines
+-- decide everything: an owner of the company creates, edits and duplicates; a seller of
+-- the same company, a user of another company, a user with no company, anon and
+-- service_role cannot.
+begin;
+select plan(40);
+
+-- Fixtures, as in mix_design_lines.test.sql: `ca…`/`cb…` are companies A and B, `0a…`
+-- users of company A, `0b…` of company B, and `0c…` a user with no company. `a1…`/`b1…`
+-- are materials of companies A and B. Numbers are examples, not partner data.
+create temp table saved (label text primary key, id uuid not null);
+grant select, insert on saved to authenticated;
+
+insert into public.companies (id, name) values
+  ('ca000000-0000-4000-8000-000000000000', 'Concretos A'),
+  ('cb000000-0000-4000-8000-000000000000', 'Concretos B');
+
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('0a000000-0000-4000-8000-000000000001', '5215550100001', now()),
+  ('0a000000-0000-4000-8000-000000000002', '5215550100002', now()),
+  ('0b000000-0000-4000-8000-000000000001', '5215550100003', now()),
+  ('0c000000-0000-4000-8000-000000000001', '5215550100004', now());
+
+insert into public.invitations (company_id, phone_e164, display_name, role, invited_by)
+values
+  ('ca000000-0000-4000-8000-000000000000', '+5215550100001', 'Dueña A', 'owner', null),
+  (
+    'ca000000-0000-4000-8000-000000000000',
+    '+5215550100002',
+    'Vendedor A',
+    'seller',
+    '0a000000-0000-4000-8000-000000000001'
+  ),
+  ('cb000000-0000-4000-8000-000000000000', '+5215550100003', 'Dueño B', 'owner', null);
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+do $$ begin perform public.claim_invitation(); end $$;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+do $$ begin perform public.claim_invitation(); end $$;
+set local request.jwt.claims to '{"sub": "0b000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+do $$ begin perform public.claim_invitation(); end $$;
+reset role;
+
+-- Materials go in as postgres with fixed ids, so the lines below can name them.
+insert into public.materials (id, company_id, name, kind, quantity_unit) values
+  ('a1000000-0000-4000-8000-000000000001', 'ca000000-0000-4000-8000-000000000000', 'Cemento de ejemplo', 'cement', 'kg'),
+  ('a1000000-0000-4000-8000-000000000002', 'ca000000-0000-4000-8000-000000000000', 'Arena de ejemplo', 'aggregate', 'kg'),
+  ('a1000000-0000-4000-8000-000000000003', 'ca000000-0000-4000-8000-000000000000', 'Agua de ejemplo', 'water', 'l'),
+  ('b1000000-0000-4000-8000-000000000001', 'cb000000-0000-4000-8000-000000000000', 'Cemento de B', 'cement', 'kg');
+
+-- The function and who may call it.
+select has_function(
+  'public', 'save_mix_design',
+  array['uuid', 'uuid', 'text', 'bigint', 'numeric', 'numeric', 'jsonb'],
+  'save_mix_design(company_id, mix_design_id, name, f''c, slump, max aggregate size, lines) exists'
+);
+select is(
+  (select prosecdef from pg_proc where oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)'::regprocedure),
+  false,
+  'save_mix_design runs as the caller, so RLS applies'
+);
+select is(
+  (select proconfig from pg_proc where oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)'::regprocedure),
+  array['search_path=""'],
+  'save_mix_design pins an empty search_path'
+);
+select is(
+  (
+    select count(*)::int
+    from pg_proc p,
+      aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+    where p.oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)'::regprocedure
+      and acl.grantee = 0
+  ),
+  0,
+  'PUBLIC cannot execute save_mix_design'
+);
+select ok(
+  not has_function_privilege('anon', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)', 'execute'),
+  'anon cannot execute save_mix_design'
+);
+select ok(
+  not has_function_privilege('service_role', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)', 'execute'),
+  'service_role cannot execute save_mix_design'
+);
+select ok(
+  has_function_privilege('authenticated', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)', 'execute'),
+  'authenticated executes save_mix_design'
+);
+
+-- Owner of company A: create.
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+
+select lives_ok(
+  $$ insert into saved (label, id)
+     select 'original', public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla de ejemplo', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"},
+         {"material_id": "a1000000-0000-4000-8000-000000000002", "quantity_per_m3": "800.125"}]'
+     ) $$,
+  'an owner creates a mix design with its lines'
+);
+select results_eq(
+  $$ select m.company_id, m.name, m.strength_kg_cm2, m.slump_cm, m.max_aggregate_size_mm, m.archived_at
+     from public.mix_designs m join saved s on s.id = m.id where s.label = 'original' $$,
+  $$ values ('ca000000-0000-4000-8000-000000000000'::uuid, 'Mezcla de ejemplo', 250::bigint, 10::numeric, 19::numeric, null::timestamptz) $$,
+  'the new header holds what the owner sent, not archived'
+);
+select results_eq(
+  $$ select l.material_id, l.quantity_per_m3
+     from public.mix_design_lines l join saved s on s.id = l.mix_design_id
+     where s.label = 'original' order by l.material_id $$,
+  $$ values ('a1000000-0000-4000-8000-000000000001'::uuid, 350::numeric),
+            ('a1000000-0000-4000-8000-000000000002'::uuid, 800.125::numeric) $$,
+  'the new mix design has its lines with exact quantities'
+);
+
+-- Keep the cement line's id, to prove an edit keeps a line it does not remove.
+insert into saved (label, id)
+select 'cement_line', l.id
+from public.mix_design_lines l join saved s on s.id = l.mix_design_id
+where s.label = 'original' and l.material_id = 'a1000000-0000-4000-8000-000000000001';
+
+-- Edit: rename, change the cement quantity, remove the sand, add the water.
+select is(
+  public.save_mix_design(
+    'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
+    'Mezcla editada', 300, 12.5, 9.5,
+    '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "360.5"},
+      {"material_id": "a1000000-0000-4000-8000-000000000003", "quantity_per_m3": "205"}]'
+  ),
+  (select id from saved where label = 'original'),
+  'an owner edits a mix design in place and gets its id back'
+);
+select results_eq(
+  $$ select m.name, m.strength_kg_cm2, m.slump_cm, m.max_aggregate_size_mm
+     from public.mix_designs m join saved s on s.id = m.id where s.label = 'original' $$,
+  $$ values ('Mezcla editada', 300::bigint, 12.5::numeric, 9.5::numeric) $$,
+  'the edit changed the header'
+);
+select results_eq(
+  $$ select l.material_id, l.quantity_per_m3
+     from public.mix_design_lines l join saved s on s.id = l.mix_design_id
+     where s.label = 'original' order by l.material_id $$,
+  $$ values ('a1000000-0000-4000-8000-000000000001'::uuid, 360.5::numeric),
+            ('a1000000-0000-4000-8000-000000000003'::uuid, 205::numeric) $$,
+  'the edit changed a quantity, removed a line and added a line'
+);
+select is(
+  (
+    select l.id from public.mix_design_lines l join saved s on s.id = l.mix_design_id
+    where s.label = 'original' and l.material_id = 'a1000000-0000-4000-8000-000000000001'
+  ),
+  (select id from saved where label = 'cement_line'),
+  'a line the edit keeps is updated in place, not replaced'
+);
+select is(
+  (select count(*)::int from public.mix_designs),
+  1,
+  'an edit creates no other mix design'
+);
+
+-- Duplicate: the owner saves the same lines under a new name, with no id.
+select lives_ok(
+  $$ insert into saved (label, id)
+     select 'copy', public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla editada (copia)', 300, 12.5, 9.5,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "360.5"},
+         {"material_id": "a1000000-0000-4000-8000-000000000003", "quantity_per_m3": "205"}]'
+     ) $$,
+  'an owner duplicates a mix design as a new one'
+);
+select isnt(
+  (select id from saved where label = 'copy'),
+  (select id from saved where label = 'original'),
+  'the duplicate is another mix design'
+);
+select results_eq(
+  $$ select l.material_id, l.quantity_per_m3
+     from public.mix_design_lines l join saved s on s.id = l.mix_design_id
+     where s.label = 'copy' order by l.material_id $$,
+  $$ select l.material_id, l.quantity_per_m3
+     from public.mix_design_lines l join saved s on s.id = l.mix_design_id
+     where s.label = 'original' order by l.material_id $$,
+  'the duplicate has the same lines as the original'
+);
+
+-- A failed save writes nothing.
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla con material ajeno', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"},
+         {"material_id": "b1000000-0000-4000-8000-000000000001", "quantity_per_m3": "10"}]'
+     ) $$,
+  '23503', null,
+  'a new mix design with another company''s material is refused'
+);
+select is_empty(
+  $$ select id from public.mix_designs where name = 'Mezcla con material ajeno' $$,
+  'the refused mix design left no header behind'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
+       'Mezcla a medias', 200, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"},
+         {"material_id": "b1000000-0000-4000-8000-000000000001", "quantity_per_m3": "10"}]'
+     ) $$,
+  '23503', null,
+  'an edit with another company''s material is refused'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla repetida', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"},
+         {"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "10"}]'
+     ) $$,
+  '22023', 'mix_design_duplicate_material',
+  'a new mix design with a material twice is refused'
+);
+select is_empty(
+  $$ select id from public.mix_designs where name = 'Mezcla repetida' $$,
+  'the mix design with a material twice left no header behind'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
+       'Mezcla a medias', 200, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000002", "quantity_per_m3": "1"},
+         {"material_id": "a1000000-0000-4000-8000-000000000002", "quantity_per_m3": "2"}]'
+     ) $$,
+  '22023', 'mix_design_duplicate_material',
+  'an edit with a material twice is refused'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla sin renglones', 250, 10, 19, '[]'
+     ) $$,
+  '22023', 'mix_design_lines_empty',
+  'a mix design without lines is refused'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'MEZCLA EDITADA', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"}]'
+     ) $$,
+  '23505', null,
+  'a name the company already has, in another case, is refused'
+);
+select results_eq(
+  $$ select m.name, m.strength_kg_cm2, l.material_id, l.quantity_per_m3
+     from public.mix_designs m join public.mix_design_lines l on l.mix_design_id = m.id
+     join saved s on s.id = m.id where s.label = 'original' order by l.material_id $$,
+  $$ values ('Mezcla editada', 300::bigint, 'a1000000-0000-4000-8000-000000000001'::uuid, 360.5::numeric),
+            ('Mezcla editada', 300::bigint, 'a1000000-0000-4000-8000-000000000003'::uuid, 205::numeric) $$,
+  'the refused edits left the header and the lines as they were'
+);
+select is(
+  (select count(*)::int from public.mix_designs),
+  2,
+  'the refused saves created no mix design'
+);
+
+-- An archived mix design is edited like any other and stays archived (stamp_mix_design_archive).
+update public.mix_designs set archived_at = now() where id = (select id from saved where label = 'copy');
+select lives_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'copy'),
+       'Mezcla archivada', 300, 12.5, 9.5,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000002", "quantity_per_m3": "780"}]'
+     ) $$,
+  'an owner edits an archived mix design'
+);
+select results_eq(
+  $$ select m.name, m.archived_at = now(), l.material_id, l.quantity_per_m3
+     from public.mix_designs m join public.mix_design_lines l on l.mix_design_id = m.id
+     join saved s on s.id = m.id where s.label = 'copy' $$,
+  $$ values ('Mezcla archivada', true, 'a1000000-0000-4000-8000-000000000002'::uuid, 780::numeric) $$,
+  'the edited archived mix design keeps its archive time and has the new lines'
+);
+
+-- Seller of company A.
+set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Del vendedor', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"}]'
+     ) $$,
+  '42501', 'new row violates row-level security policy for table "mix_designs"',
+  'a seller cannot create a mix design'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
+       'Del vendedor', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"}]'
+     ) $$,
+  'P0002', 'mix_design_not_found',
+  'a seller cannot edit a mix design'
+);
+
+-- Owner of company B, another company.
+set local request.jwt.claims to '{"sub": "0b000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'De la empresa B', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"}]'
+     ) $$,
+  '42501', 'new row violates row-level security policy for table "mix_designs"',
+  'a user of another company cannot create a mix design in company A'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
+       'De la empresa B', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"}]'
+     ) $$,
+  'P0002', 'mix_design_not_found',
+  'a user of another company cannot edit company A''s mix design'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'cb000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
+       'De la empresa B', 250, 10, 19,
+       '[{"material_id": "b1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"}]'
+     ) $$,
+  'P0002', 'mix_design_not_found',
+  'a user of another company cannot edit company A''s mix design through their own company'
+);
+
+-- A signed-in user without a membership.
+set local request.jwt.claims to '{"sub": "0c000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Sin empresa', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"}]'
+     ) $$,
+  '42501', 'new row violates row-level security policy for table "mix_designs"',
+  'a user without a membership cannot create a mix design'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
+       'Sin empresa', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"}]'
+     ) $$,
+  'P0002', 'mix_design_not_found',
+  'a user without a membership cannot edit a mix design'
+);
+
+-- Anonymous and the service role.
+reset role;
+set local role anon;
+set local request.jwt.claims to '{"role": "anon"}';
+
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Anónima', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"}]'
+     ) $$,
+  '42501', 'permission denied for function save_mix_design',
+  'anon cannot save a mix design'
+);
+
+reset role;
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Del servicio', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "350"}]'
+     ) $$,
+  '42501', 'permission denied for function save_mix_design',
+  'service_role cannot save a mix design'
+);
+
+-- Nobody but company A's owner changed company A's mix designs.
+reset role;
+select results_eq(
+  $$ select m.name, l.material_id, l.quantity_per_m3
+     from public.mix_designs m join public.mix_design_lines l on l.mix_design_id = m.id
+     order by m.name, l.material_id $$,
+  $$ values ('Mezcla archivada', 'a1000000-0000-4000-8000-000000000002'::uuid, 780::numeric),
+            ('Mezcla editada', 'a1000000-0000-4000-8000-000000000001'::uuid, 360.5::numeric),
+            ('Mezcla editada', 'a1000000-0000-4000-8000-000000000003'::uuid, 205::numeric) $$,
+  'the refused callers left every mix design and line as company A''s owner saved it'
+);
+
+select * from finish();
+rollback;

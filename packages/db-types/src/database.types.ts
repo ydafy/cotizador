@@ -398,6 +398,18 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      save_mix_design: {
+        Args: {
+          company_id: string;
+          lines: Json;
+          max_aggregate_size_mm: number;
+          mix_design_id: string;
+          name: string;
+          slump_cm: number;
+          strength_kg_cm2: number;
+        };
+        Returns: string;
+      };
     };
     Enums: {
       app_platform: 'android' | 'ios';
