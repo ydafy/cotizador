@@ -149,6 +149,8 @@ describe('control paths', () => {
     'patches/zod@4.0.0.patch',
     'zod@4.0.0.patch',
     'packages/pricing/fixes/zod@4.0.0.patch',
+    // A patch inside our own skills too: patchedDependencies can point there.
+    '.agents/skills/technical-writing/fix.patch',
   ];
   for (const path of controls)
     it(`matches ${path}`, () => expect(isControlPath(path)).toBe(true));
@@ -950,9 +952,19 @@ type Step = { uses?: unknown; with?: unknown };
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const withOf = (step: Step) => (isObject(step.with) ? step.with : {});
+// GitHub resolves action names and input names without regard to case.
+const withOf = (step: Step): Record<string, unknown> =>
+  isObject(step.with)
+    ? Object.fromEntries(
+        Object.entries(step.with).map(([key, value]) => [
+          key.toLowerCase(),
+          value,
+        ]),
+      )
+    : {};
 const isCheckout = (step: Step) =>
-  typeof step.uses === 'string' && step.uses.startsWith('actions/checkout');
+  typeof step.uses === 'string' &&
+  step.uses.toLowerCase().startsWith('actions/checkout');
 
 // Every step of every job of a parsed workflow.
 function workflowSteps(workflow: string): Step[] {
@@ -982,7 +994,9 @@ function checksOutOnlyTheBase(workflow: string): boolean {
     steps.every(
       (step) => step === checkout || !Object.hasOwn(withOf(step), 'ref'),
     ) &&
-    !/pull_request\.head|head_ref|merge_commit_sha|refs\/pull\//.test(workflow)
+    !/pull_request\.head|head_ref|merge_commit_sha|refs\/pull\/|pr\s+checkout/i.test(
+      workflow,
+    )
   );
 }
 
@@ -1006,6 +1020,22 @@ describe('the controls-guard workflow', () => {
     );
     expect(flow).not.toBe(workflow);
     expect(checksOutOnlyTheBase(flow)).toBe(true);
+  });
+
+  it('rejects a case variant of the checkout action or its ref input, and gh pr checkout', () => {
+    // GitHub resolves action names and input names without regard to case.
+    const caseVariant = workflow.replace(
+      '      # The script imports nothing',
+      "      - uses: Actions/Checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          Ref: ${{ format('refs/{0}/{1}/merge', 'pull', github.event.pull_request.number) }}\n      # The script imports nothing",
+    );
+    const prCheckout = workflow.replace(
+      '      # The script imports nothing',
+      '      - run: gh pr checkout ${{ github.event.pull_request.number }}\n      # The script imports nothing',
+    );
+    for (const variant of [caseVariant, prCheckout]) {
+      expect(variant).not.toBe(workflow);
+      expect(checksOutOnlyTheBase(variant)).toBe(false);
+    }
   });
 
   it('rejects a merge ref or merge_commit_sha, in the checkout step or in a second one', () => {

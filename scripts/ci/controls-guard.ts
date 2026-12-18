@@ -153,8 +153,13 @@ const ownSkillGlobs = globs(OWN_SKILLS);
 const matches = (list: Bun.Glob[], path: string) =>
   list.some((glob) => glob.match(path));
 
+// A patch changes dependency code at install time wherever it lives, so the
+// own-skills exclusion below never applies to it.
+const patchGlob = new Bun.Glob('**/*.patch');
+
 export function isControlPath(path: string): boolean {
   if (matches(vendorGlobs, path)) return true;
+  if (patchGlob.match(path)) return true;
   if (matches(ownSkillGlobs, path)) return false;
   return matches(controlGlobs, path);
 }

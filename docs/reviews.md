@@ -110,6 +110,7 @@ The check fails with exit code 2 when GitHub lists fewer changed files than the 
 - The step in `controls-guard.yml` that removes the label is inline shell with no tests. It fails closed: when it cannot read or remove the label, the job fails and the pull request stays blocked.
 - Re-running an old failed run can remove a valid label, because the re-run reuses the old event, such as a push. It fails closed: the check fails, so add the label again.
 - `--pr` accepts any number that `Number()` parses, such as `7.0` or `0x7`. Its only caller is the workflow, which passes the pull request number from the event.
+- A `patchedDependencies` entry can name a file that does not end in `.patch`, and a later edit to that file is not a control. Adding or changing the entry is a control, so the maintainer sees the file name when approving it, and `bun patch` always writes `.patch` files.
 
 When a second maintainer with write access joins, replace the label with a `CODEOWNERS` file that owns the control paths and a ruleset that requires a code owner's review. The label exists because a solo maintainer cannot approve their own pull request.
 
