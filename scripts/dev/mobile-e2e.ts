@@ -332,16 +332,27 @@ async function seedLocal(dbUrl: string): Promise<Seeded> {
   return { company: COMPANY, cleanUp };
 }
 
-function spawn(cmd: string[], options: RunOptions = {}): RunResult {
-  const run = Bun.spawnSync(cmd, {
-    cwd: options.cwd,
-    // The pinned version is on purpose; Maestro's update banner is noise here.
-    env: { ...process.env, MAESTRO_DISABLE_UPDATE_CHECK: 'true' },
-    stdin: 'ignore',
-    stdout: options.stream ? 'inherit' : 'pipe',
-    stderr: options.stream ? 'inherit' : 'pipe',
-    timeout: options.timeoutMs,
-  });
+export function spawn(cmd: string[], options: RunOptions = {}): RunResult {
+  let run: ReturnType<typeof Bun.spawnSync>;
+  try {
+    run = Bun.spawnSync(cmd, {
+      cwd: options.cwd,
+      // The pinned version is on purpose; Maestro's update banner is noise here.
+      env: { ...process.env, MAESTRO_DISABLE_UPDATE_CHECK: 'true' },
+      stdin: 'ignore',
+      stdout: options.stream ? 'inherit' : 'pipe',
+      stderr: options.stream ? 'inherit' : 'pipe',
+      timeout: options.timeoutMs,
+    });
+  } catch (error) {
+    // Bun throws when the command is not on PATH. A failed result lets each
+    // check name the step that installs the tool.
+    return {
+      exitCode: 127,
+      stdout: '',
+      stderr: `could not start ${cmd[0] ?? ''}: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
   return {
     exitCode: run.exitCode ?? 1,
     stdout: run.stdout?.toString() ?? '',

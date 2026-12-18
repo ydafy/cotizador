@@ -8,6 +8,7 @@ import {
   main,
   type Io,
   type RunResult,
+  spawn,
 } from './mobile-e2e';
 
 const KEY = 'sb_publishable_local';
@@ -215,5 +216,15 @@ describe('main usage', () => {
     expect(await main([], fake.io)).toBe(2);
     expect(fake.stderr()).toContain('usage: bun scripts/dev/mobile-e2e.ts');
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe('spawn', () => {
+  it('returns a failed result instead of throwing when the command is not on PATH', () => {
+    const result = spawn(['mobile-e2e-no-such-command']);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain(
+      'could not start mobile-e2e-no-such-command',
+    );
   });
 });
