@@ -47,6 +47,8 @@ jobs:
           fetch-depth: 0
       # The script imports nothing from node_modules, so no install step.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       # Commits and check runs come from the API at run time, so a re-run sees
       # the review that completed after the first run.
       - name: Check the CodeRabbit review

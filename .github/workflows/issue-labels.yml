@@ -2,8 +2,9 @@
 # form answers, the `### Priority` and `### Area` sections of the body
 # (odd/tasks/issue-workflow.md, S6). Issue forms can only add fixed labels, so
 # the dropdown answers need this job. When the body has no matching answer, the
-# script leaves that label group unchanged and comments once with the valid
-# options (docs/findings.md, "Open an issue"). The rules are in
+# script leaves that label group unchanged; it comments once with the valid
+# options only when the group has no label yet (docs/findings.md, "Open an
+# issue"). The rules are in
 # scripts/ci/issue-labels.ts.
 # The issue body is untrusted input. The script reads it through gh as JSON and
 # only applies labels from a fixed table. It is never interpolated into a command.
@@ -40,6 +41,8 @@ jobs:
           sparse-checkout: scripts/ci
       # The script imports nothing from node_modules, so no install step.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       - name: Label from the form answers
         env:
           GH_TOKEN: ${{ github.token }}

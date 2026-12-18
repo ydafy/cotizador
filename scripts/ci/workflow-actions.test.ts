@@ -90,6 +90,23 @@ describe('.github/workflows', () => {
     expect(errors).toEqual([]);
   });
 
+  // Without a version, setup-bun falls back to the latest release when
+  // package.json has no packageManager field, so every step names the file.
+  test('reads the Bun version from package.json in every setup-bun step', () => {
+    const unpinned = readWorkflows().flatMap(({ file, text }) => {
+      const lines = text.split(/\r?\n/);
+      return parseActionUses(text)
+        .filter((use) => use.action === 'oven-sh/setup-bun')
+        .filter(
+          (use) =>
+            lines[use.line]?.trim() !== 'with:' ||
+            lines[use.line + 1]?.trim() !== 'bun-version-file: package.json',
+        )
+        .map((use) => `${file}:${use.line}`);
+    });
+    expect(unpinned).toEqual([]);
+  });
+
   test('uses one commit and tag per action across all workflows', () => {
     const pins = new Map<string, Set<string>>();
     for (const { text } of readWorkflows()) {

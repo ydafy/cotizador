@@ -277,7 +277,7 @@ describe('main', () => {
   it('leaves a group unchanged and comments once when its heading is missing', () => {
     const result = run(['9'], {
       body: formBody(null, 'docs'),
-      labels: ['finding', 'priority:low'],
+      labels: ['finding'],
     });
     expect(result.exitCode).toBe(0);
     expect(result.writes).toEqual([
@@ -348,6 +348,69 @@ describe('main', () => {
     expect(result.writes[1]?.stdin).toContain(
       "- The `### Priority` heading appears more than once. Keep only the form's own heading.",
     );
+  });
+
+  it('ignores a heading inside a fenced code block of another answer', () => {
+    const inner = `### Priority\n\n${HIGH}\n### Area`;
+    for (const evidence of [
+      `\`\`\`text\n${inner}\n\`\`\``,
+      `~~~\n${inner}\n~~~`,
+      // A shorter fence inside a longer one does not close it.
+      `\`\`\`\`md\n\`\`\`\n${inner}\n\`\`\`\n\`\`\`\``,
+      `~~~\n\`\`\`\n${inner}\n~~~`,
+      // A no-break space after a fence does not close it, as in CommonMark.
+      `\`\`\`\n${inner}\n\`\`\` \n### Area\n\`\`\``,
+    ]) {
+      const body = formBody(LOW, 'db').replace('_No response_', evidence);
+      const result = run(['9'], { body });
+      expect(result.exitCode).toBe(0);
+      expect(result.writes).toEqual([
+        {
+          args: ['issue', 'edit', '9', '--add-label', 'priority:low,area:db'],
+          stdin: '',
+        },
+      ]);
+    }
+  });
+
+  it('reads no heading after a fence that never closes, as GitHub renders it', () => {
+    const body = formBody(LOW, 'db').replace(
+      'Something breaks.',
+      'Something breaks.\n```\nlog line\n```not a close',
+    );
+    const result = run(['9'], { body, labels: ['finding', 'priority:low'] });
+    expect(result.exitCode).toBe(0);
+    expect(result.writes).toHaveLength(1);
+    expect(result.writes[0]?.stdin).toContain(
+      '- The `### Area` heading is missing.',
+    );
+  });
+
+  it('does not comment when the issue already has a label in each group it cannot read', () => {
+    const result = run(['9'], {
+      body: formBody(null, 'Dependencies and tooling'),
+      labels: ['finding', 'priority:low', 'area:ci'],
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.writes).toEqual([]);
+    expect(result.stdout).toBe(
+      '#9: priority=unmatched area=unmatched add=[] remove=[]\n' +
+        '#9: kept the labels already set for the answers it could not read\n',
+    );
+  });
+
+  it('comments only on the groups that have no label yet', () => {
+    const result = run(['9'], {
+      body: formBody(null, 'Database'),
+      labels: ['finding', 'priority:low'],
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.writes).toHaveLength(1);
+    const comment = result.writes[0]?.stdin ?? '';
+    expect(comment).toContain(
+      '- The `### Area` answer is not one of the options.',
+    );
+    expect(comment).not.toContain('### Priority');
   });
 
   it('treats an empty answer as not one of the options', () => {
