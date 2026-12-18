@@ -1,0 +1,28 @@
+{
+  "title": "Costos: insumos, precios y mezclas",
+  "brief": "Pantallas del dueño en la app móvil para dar de alta insumos (lista que empieza vacía), sus precios con historial (nunca se editan ni se borran, solo se agrega uno nuevo con fecha) y mezclas por m³ (nombre, f'c, revenimiento, TMA y un renglón por insumo), con duplicar, archivar y aviso de insumo sin precio. Solo el dueño (S2); sin costo por m³ hasta que los socios den la regla de redondeo (S8). Empresa de ejemplo: Concretos del Bajío.",
+  "feature": "odd/tasks/costs-mix-designs.md",
+  "artboards": [
+    {
+      "file": "01-listas-y-detalle.html",
+      "title": "Listas y detalle",
+      "tradeoff": "El más barato de construir y probar: repite el patrón de Equipo (lista → detalle → formulario, una pantalla por acción) y es fácil de encontrar para ediciones sueltas; a cambio, la primera configuración pide muchos toques, no guía el orden y un renglón sin precio solo se arregla saliendo a Insumos.",
+      "width": 1440,
+      "height": 3240
+    },
+    {
+      "file": "02-asistente.html",
+      "title": "Asistente",
+      "tradeoff": "Guía el orden (insumos → precios → mezclas) con progreso visible y deja la planta lista en una sentada, con un resumen de lo que falta; a cambio, son dos caminos que construir y probar (asistente y listas), el asistente se usa casi una sola vez y hay que decidir cómo se retoma si el dueño sale a medias.",
+      "width": 1440,
+      "height": 3240
+    },
+    {
+      "file": "03-receta-al-centro.html",
+      "title": "Receta al centro",
+      "tradeoff": "Sigue el modelo mental del dueño, que piensa en recetas: los insumos y sus precios nacen desde el renglón en una hoja inferior y un renglón sin precio se arregla ahí mismo; a cambio, las hojas encadenadas (insumo → precio) son más difíciles de construir, de probar con lector de pantalla y de recuperar si falla la red, y el catálogo de precios queda a un toque más.",
+      "width": 1440,
+      "height": 3240
+    }
+  ]
+}

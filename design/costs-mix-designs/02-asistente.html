@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>02 · Asistente — Insumos, precios y mezclas</title>
+<style>
+/*SHARED-START*/
+:root{
+  --color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;
+  --color-background:#eae4d3;--color-border:#857c6a;--color-danger:#b3261e;--color-divider:#d6cdb6;--color-focus:#1034a6;
+  --color-header:#1034a6;--color-inverse:#2a2926;--color-on-accent:#fff;--color-on-header:#fff;--color-on-inverse:#f7f4ec;
+  --color-on-inverse-muted:#bdb6a5;--color-success:#1e6b34;--color-surface:#f7f4ec;--color-surface-muted:#e6dfcc;
+  --color-text-muted:#5f594e;--color-text-primary:#2a2926;--color-text-secondary:#4f4b43;--color-warning:#a64b00;
+  --font-family-sans:system-ui,'Segoe UI','Roboto','Helvetica Neue','Arial',sans-serif;
+  --font-family-slab:'Roboto Slab','Rockwell','Georgia',serif;
+  --space-xs:4px;--space-s:8px;--space-m:12px;--space-l:16px;--space-xl:24px;--space-xxl:32px;
+  --chamfer-s:6px;--chamfer-m:8px;--chamfer-l:10px;--chamfer-xl:12px;
+  --border-width-default:1.5px;--border-width-strong:2px;--border-width-focus:3px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1440px;background:var(--color-surface-muted);color:var(--color-text-primary);font:400 15px/1.4 var(--font-family-sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,table{margin:0;padding:0}
+ul,ol{list-style:none}
+:focus-visible{outline:var(--border-width-focus) solid var(--color-focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.num{font-family:var(--font-family-slab);font-variant-numeric:tabular-nums lining-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Board */
+.board-head{padding:var(--space-xxl) 64px var(--space-s);display:flex;flex-direction:column;gap:var(--space-m);max-width:1312px}
+.board-head h1{font:700 34px/1.05 var(--font-family-slab)}
+.brief{font-size:15px;color:var(--color-text-secondary);max-width:960px}
+.trade{--c:var(--chamfer-xl);--edge:var(--color-divider);--fill:var(--color-surface);padding:var(--space-m) var(--space-l);display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xl)}
+.trade h2{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary);margin-bottom:var(--space-xs)}
+.legend{display:flex;gap:var(--space-s);flex-wrap:wrap;align-items:center;font-size:13px;color:var(--color-text-muted)}
+.row{padding:var(--space-xxl) 64px 0}
+.row>h2{font:700 22px/1.15 var(--font-family-slab);margin-bottom:var(--space-l)}
+.frames{display:flex;gap:64px}
+.frame{margin:0;width:390px;flex:none;display:flex;flex-direction:column;gap:var(--space-m)}
+.frame figcaption{min-height:84px;font-size:15px;color:var(--color-text-secondary)}
+.frame figcaption b{display:block;font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-primary);margin-bottom:2px}
+
+/* Phone */
+.phone{position:relative;width:390px;height:780px;border:var(--border-width-strong) solid var(--color-border);border-radius:32px;overflow:hidden;background:var(--color-background);display:flex;flex-direction:column}
+.appbar{flex:none;background:var(--color-header);color:var(--color-on-header);padding:0 var(--space-l) var(--space-m)}
+.sb{height:32px;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 var(--font-family-sans);padding:0 var(--space-s)}
+.ab{display:flex;align-items:center;justify-content:space-between;gap:var(--space-s);min-height:24px}
+.brand{font:700 13px/1 var(--font-family-slab);letter-spacing:.05em}
+.scroll{flex:1;overflow:auto;padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-l)}
+.stack{display:flex;flex-direction:column;gap:var(--space-s)}
+.stack-xs{display:flex;flex-direction:column;gap:var(--space-xs)}
+.title{font:700 17px/1.2 var(--font-family-slab)}
+.heading{font:700 22px/1.15 var(--font-family-slab)}
+.label{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.caption{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.body{font:400 15px/1.4 var(--font-family-sans)}
+.between{display:flex;align-items:center;justify-content:space-between;gap:var(--space-s)}
+
+/* Sillar: chamfered block, edge and fill as two clipped layers (01-sillar.html). */
+.ch{--c:var(--chamfer-m);--bw:var(--border-width-default);--edge:var(--color-border);--fill:var(--color-surface);position:relative;isolation:isolate;background:var(--edge);
+  clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c))}
+.ch::before{--ci:calc(var(--c) - var(--bw) * .586);content:"";position:absolute;inset:var(--bw);z-index:-1;background:var(--fill);
+  clip-path:polygon(var(--ci) 0,calc(100% - var(--ci)) 0,100% var(--ci),100% calc(100% - var(--ci)),calc(100% - var(--ci)) 100%,var(--ci) 100%,0 calc(100% - var(--ci)),0 var(--ci))}
+.ch:focus-visible,.ch.is-focus{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-7px;--edge:var(--color-focus);--bw:var(--border-width-focus)}
+.card{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-s)}
+
+/* Button */
+.btn{--c:var(--chamfer-l);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);min-height:48px;width:100%;border:0;padding:0 var(--space-l);display:flex;align-items:center;justify-content:center;gap:var(--space-s);font:700 16px/1.25 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer;text-decoration:none}
+.btn:active{--fill:var(--color-surface-muted)}
+.btn.primary{--bw:var(--border-width-default);--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.btn.primary:active{--fill:var(--color-accent-pressed)}
+.btn.primary:focus-visible,.btn.primary.is-focus{--edge:var(--color-text-primary);outline-color:var(--color-on-accent)}
+.btn:disabled{--edge:var(--color-divider);--fill:var(--color-surface-muted);color:var(--color-text-muted);cursor:not-allowed}
+.btn.auto{width:auto}
+.btn .i{width:18px;height:18px}
+.link{min-height:44px;background:none;border:0;padding:0;display:inline-flex;align-items:center;gap:var(--space-xs);color:var(--color-accent-text);font:700 15px/1.3 var(--font-family-sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.icon-btn{width:44px;height:44px;flex:none;border:0;background:none;color:var(--color-text-secondary);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.icon-btn .i{width:18px;height:18px}
+
+/* TextField: square, no chamfer */
+.field{display:flex;flex-direction:column;gap:var(--space-xs)}
+.input{min-height:44px;display:flex;align-items:center;gap:var(--space-s);background:var(--color-surface);border:var(--border-width-default) solid var(--color-border);padding:0 var(--space-m)}
+.input input{flex:1;min-width:0;height:41px;border:0;background:none;padding:0;font:400 16px/1.4 var(--font-family-sans);color:var(--color-text-primary)}
+.input input:focus{outline:none}
+.input input::placeholder{color:var(--color-text-muted)}
+.input .affix{font:400 15px/1 var(--font-family-sans);color:var(--color-text-secondary);flex:none}
+.input:focus-within,.input.is-focus{border:var(--border-width-focus) solid var(--color-focus);padding:0 calc(var(--space-m) - 1.5px)}
+.input.is-error{border-color:var(--color-danger)}
+.err{font:400 13px/1.4 var(--font-family-sans);color:var(--color-danger)}
+.hint{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.input .i{width:18px;height:18px;color:var(--color-text-secondary)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-s)}
+
+/* Options (radio group) */
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-s)}
+.opts.two{grid-template-columns:1fr 1fr}
+.opt{--c:var(--chamfer-s);--edge:var(--color-border);--fill:var(--color-surface);min-height:44px;border:0;padding:0 var(--space-s);font:600 14px/1.2 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
+.opt[aria-checked="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.opt[aria-checked="true"]:focus-visible,.opt[aria-checked="true"].is-focus{--edge:var(--color-text-primary);outline-color:var(--color-on-accent)}
+
+/* Pill */
+.pill{display:inline-flex;align-items:center;gap:var(--space-xs);padding:var(--space-xs) var(--space-m);background:var(--color-inverse);color:var(--color-on-inverse);font:600 14px/1.3 var(--font-family-sans);white-space:nowrap}
+.pill.warning{background:var(--color-warning);color:var(--color-on-accent)}
+.pill .i{width:14px;height:14px}
+
+/* List items */
+.list{display:flex;flex-direction:column;gap:var(--space-s)}
+.item{--c:var(--chamfer-xl);--edge:var(--color-border);display:flex;align-items:center;gap:var(--space-m);min-height:64px;padding:var(--space-m);color:inherit;text-decoration:none;width:100%;border:0;text-align:left;font:inherit;cursor:pointer}
+.item-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.item-t b{font-weight:700}
+.item .chev{width:18px;height:18px;flex:none;color:var(--color-text-secondary)}
+.price{font:700 15px/1.3 var(--font-family-slab)}
+
+/* Notices */
+.notice{--c:var(--chamfer-m);--bw:var(--border-width-strong);--edge:var(--color-warning);--fill:var(--color-surface);padding:var(--space-m);display:flex;gap:var(--space-s);align-items:flex-start}
+.notice>.i{width:20px;height:20px;flex:none;color:var(--color-warning);margin-top:1px}
+.notice .t{font-weight:700;color:var(--color-warning)}
+.notice.danger{--edge:var(--color-danger)}
+.notice.danger>.i,.notice.danger .t{color:var(--color-danger)}
+.notice.info{--edge:var(--color-border)}
+.notice.info>.i,.notice.info .t{color:var(--color-text-secondary)}
+.notice-b{display:flex;flex-direction:column;gap:var(--space-xs);flex:1;min-width:0}
+.toast{--c:var(--chamfer-m);--edge:var(--color-inverse);--fill:var(--color-inverse);color:var(--color-on-inverse);padding:var(--space-m);display:flex;gap:var(--space-s);align-items:flex-start}
+.toast .i{width:20px;height:20px;flex:none}
+.warn-line{display:flex;gap:var(--space-xs);align-items:center;font:700 13px/1.3 var(--font-family-sans);color:var(--color-warning)}
+.warn-line .i{width:16px;height:16px;flex:none}
+
+/* Bottom action bar */
+.actions{flex:none;display:flex;gap:var(--space-s);padding:var(--space-m) var(--space-l) var(--space-l);background:var(--color-surface);border-top:var(--border-width-default) solid var(--color-divider)}
+.actions .btn.primary{flex:2}
+.actions .btn{flex:1}
+
+/* Tables */
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-secondary);text-align:left;padding:var(--space-s) var(--space-xs);border-bottom:var(--border-width-default) solid var(--color-border)}
+.tbl td{padding:var(--space-s) var(--space-xs);border-bottom:var(--border-width-default) solid var(--color-divider);vertical-align:top}
+.tbl .r{text-align:right}
+.tbl tr:last-child td{border-bottom:0}
+
+/* Overlays */
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--color-inverse) 60%,transparent);display:flex;padding:var(--space-xl) var(--space-l);z-index:2}
+.scrim.center{align-items:center}
+.scrim.bottom{align-items:flex-end;padding:0}
+.dialog{--c:var(--chamfer-xl);--edge:var(--color-border);width:100%;padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-m)}
+.sheet{width:100%;background:var(--color-border);padding-top:var(--border-width-strong);clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%,0 12px)}
+.sheet-in{background:var(--color-surface);clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 11px,100% 100%,0 100%,0 11px);padding:var(--space-s) var(--space-l) var(--space-l);display:flex;flex-direction:column;gap:var(--space-m);max-height:640px;overflow:auto}
+.grab{width:40px;height:4px;background:var(--color-border);margin:0 auto}
+
+/* Mix lines */
+.line{display:grid;grid-template-columns:1fr 120px 44px;gap:var(--space-s);align-items:center;padding:var(--space-s) 0;border-bottom:var(--border-width-default) solid var(--color-divider)}
+.line:last-child{border-bottom:0}
+.line .nm{display:flex;flex-direction:column;gap:2px;min-width:0}
+.line .nm b{font-weight:700}
+.line .input{padding:0 var(--space-s)}
+.line .input input{text-align:right}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-s)}
+.fact{display:flex;flex-direction:column;gap:2px}
+.fact .v{font:700 17px/1.2 var(--font-family-slab)}
+
+/* Skeleton (static, no motion) */
+.sk{--c:var(--chamfer-xl);--edge:var(--color-divider);--fill:var(--color-surface);height:64px;padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-s);justify-content:center}
+.sk i{display:block;height:12px;background:var(--color-divider)}
+.sk i:first-child{width:60%}.sk i:last-child{width:35%}
+
+/* Progress */
+.progress{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-xs)}
+.progress li{display:flex;flex-direction:column;gap:var(--space-xs);font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.progress li::before{content:"";display:block;height:8px;background:var(--color-border)}
+.progress li.done::before,.progress li.now::before{background:var(--color-accent)}
+.progress li.now{color:var(--color-text-primary)}
+.i{display:inline-block}
+/*SHARED-END*/
+.setup{--c:var(--chamfer-xl);--edge:var(--color-accent-border);--bw:var(--border-width-strong);padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-m)}
+.steps-list{display:flex;flex-direction:column;gap:var(--space-xs);counter-reset:s}
+.steps-list li{counter-increment:s;display:flex;gap:var(--space-s);align-items:baseline}
+.steps-list li::before{content:counter(s);font:700 15px/1 var(--font-family-slab);color:var(--color-accent-text);min-width:16px}
+.mini{display:flex;align-items:center;justify-content:space-between;gap:var(--space-s);padding:var(--space-s) 0;border-bottom:var(--border-width-default) solid var(--color-divider);min-height:44px}
+.mini:last-child{border-bottom:0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-s)}
+.opt[aria-selected="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.opt[aria-selected="true"]:focus-visible{--edge:var(--color-text-primary);outline-color:var(--color-on-accent)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 2.5 18.5 17.5H1.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 8v4.5M10 14.5v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M3 10.5l4.5 4.5L17 5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 20 20"><path d="M3 5h14v12H3zM3 8.5h14M7 3v4M13 3v4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-err" viewBox="0 0 20 20"><path d="M6 2h8l4 4v8l-4 4H6l-4-4V6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 6v5M10 13.2v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 20 20"><path d="M6 2h8l4 4v8l-4 4H6l-4-4V6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5.5M10 5.6v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>
+<main>
+<header class="board-head">
+  <h1>02 · Asistente</h1>
+  <p class="brief">La primera vez, el dueño de Concretos del Bajío configura sus costos con un asistente de 3 pasos (Paso 1 insumos, Paso 2 precios, Paso 3 mezclas) con progreso visible. Después, las ediciones sueltas viven en listas normales dentro de «Costos». Setup L15: un asistente encaja con una configuración que el dueño hace pocas veces.</p>
+  <section class="ch trade" aria-label="Compensación">
+    <div><h2>A favor</h2><p>Guía el orden correcto (sin insumos no hay precios, sin precios no hay mezclas útiles) y deja la planta lista en una sola sentada; el resumen final dice qué falta.</p></div>
+    <div><h2>En contra</h2><p>Son dos caminos que construir y probar (asistente y listas) y el asistente se usa casi una sola vez; si el dueño sale a medias, hay que decidir cómo retoma.</p></div>
+  </section>
+  <p class="legend"><span class="pill">Solo dueño</span> Ningún vendedor ve estas pantallas (S2). <span class="pill">Sin costo por m³</span> No se muestra ni se calcula costo de mezcla (S8).</p>
+</header>
+
+<section class="row" aria-labelledby="r1">
+  <h2 id="r1">Primera vez: arranque y Paso 1, insumos</h2>
+  <div class="frames">
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 1, Inicio del dueño la primera vez">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll">
+          <div class="stack-xs"><h3 class="title">Hola, Ramiro</h3><p class="body">Concretos del Bajío</p><p class="label">Dueño</p></div>
+          <section class="ch setup" aria-labelledby="h1s">
+            <h4 class="title" id="h1s">Configura tus costos</h4>
+            <p class="body">Antes de cotizar, captura lo que usa tu planta. Te toma unos minutos y puedes pausar cuando quieras.</p>
+            <ol class="steps-list"><li>Tus insumos: cemento, arena, grava, agua, aditivos</li><li>El precio de cada uno y desde cuándo aplica</li><li>Tu primera mezcla por m³</li></ol>
+            <button class="ch btn primary is-focus">Empezar configuración</button>
+          </section>
+          <p class="caption">Solo tú, como dueño, ves tus costos. Tus vendedores no.</p>
+          <a class="ch item" href="#"><span class="item-t"><b>Equipo</b><span class="caption">Invita y administra a tus vendedores</span></span><svg class="chev"><use href="#i-chev"/></svg></a>
+          <button class="ch btn">Cerrar sesión</button>
+        </div>
+      </div>
+      <figcaption><b>1 · Inicio, primera vez</b>Mientras no haya insumos, Inicio ofrece el asistente con sus 3 pasos. Foco visible en el botón principal.</figcaption>
+    </figure>
+
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 2, Paso 1 vacío">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll">
+          <ol class="progress" aria-label="Progreso"><li class="now" aria-current="step">1 · Insumos</li><li>2 · Precios</li><li>3 · Mezclas</li></ol>
+          <div class="stack-xs"><h3 class="title">Paso 1 de 3: tus insumos</h3><p class="caption">Aún no tienes insumos. Tu lista empieza vacía: agrega cada material que compras.</p></div>
+          <section class="ch card" aria-labelledby="h2f">
+            <h4 class="label" id="h2f">Agregar insumo</h4>
+            <div class="field"><label class="label" for="f2n">Nombre</label><div class="input is-focus"><input id="f2n" value="Cemento CPC 30R"></div></div>
+            <div class="field"><span class="label" id="f2t">Tipo</span>
+              <div class="opts" role="radiogroup" aria-labelledby="f2t">
+                <button class="ch opt" role="radio" aria-checked="true">Cemento</button><button class="ch opt" role="radio" aria-checked="false">Agregado</button><button class="ch opt" role="radio" aria-checked="false">Agua</button>
+                <button class="ch opt" role="radio" aria-checked="false">Aditivo</button><button class="ch opt" role="radio" aria-checked="false">Fibra</button><button class="ch opt" role="radio" aria-checked="false">Otro</button>
+              </div></div>
+            <div class="field"><span class="label" id="f2u">Unidad en la mezcla</span>
+              <div class="opts two" role="radiogroup" aria-labelledby="f2u"><button class="ch opt" role="radio" aria-checked="true">kg</button><button class="ch opt" role="radio" aria-checked="false">litros</button></div></div>
+            <div class="field"><label class="label" for="f2d">Densidad (opcional)</label><div class="input"><input id="f2d" placeholder="Ej. 1,550" inputmode="decimal"><span class="affix">kg/m³</span></div></div>
+            <button class="ch btn"><svg class="i"><use href="#i-plus"/></svg>Agregar a la lista</button>
+          </section>
+        </div>
+        <div class="actions"><button class="ch btn">Pausar</button><button class="ch btn primary" disabled>Siguiente: precios</button></div>
+      </div>
+      <figcaption><b>2 · Paso 1, lista vacía (S3)</b>El formulario va arriba. «Siguiente» está deshabilitado hasta que agregues el primer insumo, y el texto explica por qué.</figcaption>
+    </figure>
+
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 3, Paso 1 con insumos">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll">
+          <ol class="progress" aria-label="Progreso"><li class="now" aria-current="step">1 · Insumos</li><li>2 · Precios</li><li>3 · Mezclas</li></ol>
+          <div class="stack-xs"><h3 class="title">Paso 1 de 3: tus insumos</h3><p class="caption">6 insumos agregados. Puedes agregar más después.</p></div>
+          <button class="ch btn"><svg class="i"><use href="#i-plus"/></svg>Agregar otro insumo</button>
+          <section class="ch card" aria-labelledby="h3l">
+            <h4 class="label" id="h3l">Agregados hasta ahora</h4>
+            <ul>
+              <li class="mini"><span class="item-t"><b>Cemento CPC 30R</b><span class="caption">Cemento · kg</span></span></li>
+              <li class="mini"><span class="item-t"><b>Cemento CPC 40</b><span class="caption">Cemento · kg</span></span></li>
+              <li class="mini"><span class="item-t"><b>Arena de río</b><span class="caption">Agregado · kg · 1,550 kg/m³</span></span></li>
+              <li class="mini"><span class="item-t"><b>Grava 3/4"</b><span class="caption">Agregado · kg · 1,500 kg/m³</span></span></li>
+              <li class="mini"><span class="item-t"><b>Agua</b><span class="caption">Agua · litros</span></span></li>
+              <li class="mini"><span class="item-t"><b>Aditivo reductor de agua</b><span class="caption">Aditivo · litros</span></span></li>
+            </ul>
+          </section>
+          <div class="ch notice danger" role="alert"><svg class="i"><use href="#i-err"/></svg><div class="notice-b"><p class="t">No se agregó «Arena de río»</p><p class="caption">Ya tienes un insumo con ese nombre. Usa otro, por ejemplo «Arena de mina».</p></div></div>
+        </div>
+        <div class="actions"><button class="ch btn">Pausar</button><button class="ch btn primary">Siguiente: precios</button></div>
+      </div>
+      <figcaption><b>3 · Paso 1 con insumos</b>Lista compacta de lo capturado. Error en contexto: el nombre debe ser único en tu empresa, y el aviso sugiere cómo seguir.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="row" aria-labelledby="r2">
+  <h2 id="r2">Primera vez: Paso 2, precios, y Paso 3, primera mezcla</h2>
+  <div class="frames">
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 4, Paso 2 precios">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll">
+          <ol class="progress" aria-label="Progreso"><li class="done">1 · Insumos ✓</li><li class="now" aria-current="step">2 · Precios</li><li>3 · Mezclas</li></ol>
+          <div class="stack-xs"><h3 class="title">Paso 2 de 3: precios</h3><p class="caption">4 de 6 con precio. Cada precio aplica desde la fecha que pongas.</p></div>
+          <section class="ch card" aria-labelledby="h4a">
+            <div class="between"><h4 class="title" id="h4a">Cemento CPC 40</h4><span class="pill">Capturando</span></div>
+            <div class="field"><label class="label" for="f4p">Precio</label><div class="input is-focus"><span class="affix">$</span><input id="f4p" value="245.00" inputmode="decimal"><span class="affix">MXN</span></div></div>
+            <div class="field"><span class="label" id="f4u">Unidad de compra</span>
+              <div class="opts" role="radiogroup" aria-labelledby="f4u">
+                <button class="ch opt" role="radio" aria-checked="false">kg</button><button class="ch opt" role="radio" aria-checked="false">tonelada</button><button class="ch opt" role="radio" aria-checked="false">m³</button>
+                <button class="ch opt" role="radio" aria-checked="false">litro</button><button class="ch opt" role="radio" aria-checked="true">bulto</button>
+              </div></div>
+            <div class="two-f" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="field"><label class="label" for="f4k">Kg por bulto</label><div class="input"><input id="f4k" value="50"><span class="affix">kg</span></div></div>
+              <div class="field"><label class="label" for="f4d">Aplica desde</label><div class="input"><input id="f4d" value="17 dic 2026"><svg class="i"><use href="#i-cal"/></svg></div></div>
+            </div>
+            <button class="ch btn primary">Guardar y seguir</button>
+          </section>
+          <ul class="ch card" aria-label="Estado de precios">
+            <li class="mini"><span><b>Cemento CPC 30R</b></span><span class="price">$3,450.00 / t</span></li>
+            <li class="mini"><span><b>Arena de río</b></span><span class="price">$420.00 / m³</span></li>
+            <li class="mini"><span><b>Aditivo reductor de agua</b></span><span class="warn-line"><svg class="i"><use href="#i-warn"/></svg>Sin precio · <button class="link">Lo agrego después</button></span></li>
+          </ul>
+        </div>
+        <div class="actions"><button class="ch btn">Atrás</button><button class="ch btn primary">Siguiente: mezclas</button></div>
+      </div>
+      <figcaption><b>4 · Paso 2, un precio a la vez (S4)</b>Precio, unidad de compra (bulto con sus kg) y fecha desde la que aplica. Puedes dejar un insumo sin precio: queda marcado.</figcaption>
+    </figure>
+
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 5, Paso 3 primera mezcla">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll">
+          <ol class="progress" aria-label="Progreso"><li class="done">1 · Insumos ✓</li><li class="done">2 · Precios ✓</li><li class="now" aria-current="step">3 · Mezclas</li></ol>
+          <div class="stack-xs"><h3 class="title">Paso 3 de 3: tu primera mezcla</h3><p class="caption">Cantidades por m³, en la unidad de cada insumo.</p></div>
+          <div class="field"><label class="label" for="f5n">Nombre</label><div class="input"><input id="f5n" value="f'c 250 · Rev. 10 · TMA 19"></div></div>
+          <div class="three">
+            <div class="field"><label class="label" for="f5f">f'c</label><div class="input"><input id="f5f" value="250"><span class="affix">kg/cm²</span></div></div>
+            <div class="field"><label class="label" for="f5r">Rev.</label><div class="input"><input id="f5r" value="10"><span class="affix">cm</span></div></div>
+            <div class="field"><label class="label" for="f5t">TMA</label><div class="input"><input id="f5t" value="19"><span class="affix">mm</span></div></div>
+          </div>
+          <section aria-labelledby="h5l">
+            <h4 class="label" id="h5l">Renglones (cantidad por m³)</h4>
+            <div class="line"><span class="nm"><b>Cemento CPC 30R</b></span><div class="input"><input aria-label="Cemento CPC 30R por m³" value="330"><span class="affix">kg</span></div><button class="icon-btn" aria-label="Quitar Cemento CPC 30R"><svg class="i"><use href="#i-x"/></svg></button></div>
+            <div class="line"><span class="nm"><b>Arena de río</b></span><div class="input"><input aria-label="Arena de río por m³" value="800"><span class="affix">kg</span></div><button class="icon-btn" aria-label="Quitar Arena de río"><svg class="i"><use href="#i-x"/></svg></button></div>
+            <div class="line"><span class="nm"><b>Grava 3/4"</b></span><div class="input"><input aria-label="Grava 3/4 por m³" value="950"><span class="affix">kg</span></div><button class="icon-btn" aria-label="Quitar Grava 3/4"><svg class="i"><use href="#i-x"/></svg></button></div>
+            <div class="line"><span class="nm"><b>Agua</b></span><div class="input"><input aria-label="Agua por m³" value="205"><span class="affix">L</span></div><button class="icon-btn" aria-label="Quitar Agua"><svg class="i"><use href="#i-x"/></svg></button></div>
+            <div class="line"><span class="nm"><b>Aditivo reductor de agua</b><span class="warn-line"><svg class="i"><use href="#i-warn"/></svg>Sin precio todavía</span></span><div class="input"><input aria-label="Aditivo reductor de agua por m³" value="1.6"><span class="affix">L</span></div><button class="icon-btn" aria-label="Quitar Aditivo reductor de agua"><svg class="i"><use href="#i-x"/></svg></button></div>
+          </section>
+          <button class="ch btn"><svg class="i"><use href="#i-plus"/></svg>Agregar renglón</button>
+        </div>
+        <div class="actions"><button class="ch btn">Atrás</button><button class="ch btn primary">Guardar y terminar</button></div>
+      </div>
+      <figcaption><b>5 · Paso 3, primera mezcla (S5)</b>Encabezado mínimo y un renglón por insumo. El aditivo avisa que no tiene precio; no se muestra ningún costo.</figcaption>
+    </figure>
+
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 6, Configuración terminada">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll">
+          <ol class="progress" aria-label="Progreso"><li class="done">1 · Insumos ✓</li><li class="done">2 · Precios ✓</li><li class="done">3 · Mezclas ✓</li></ol>
+          <div class="ch toast" role="status"><svg class="i"><use href="#i-check"/></svg><p>Guardaste tu configuración.</p></div>
+          <section class="ch card" aria-labelledby="h6r">
+            <h4 class="title" id="h6r">Resumen</h4>
+            <ul>
+              <li class="mini"><span>Insumos</span><b class="num">6</b></li>
+              <li class="mini"><span>Insumos con precio vigente</span><b class="num">5</b></li>
+              <li class="mini"><span>Mezclas</span><b class="num">1</b></li>
+            </ul>
+          </section>
+          <div class="ch notice" role="note"><svg class="i"><use href="#i-warn"/></svg><div class="notice-b"><p class="t">Te falta 1 precio</p><p class="body">Aditivo reductor de agua no tiene precio y lo usa «f'c 250 · Rev. 10 · TMA 19».</p><button class="link">Agregar precio ahora</button></div></div>
+          <button class="ch btn primary">Ir a Costos</button>
+          <button class="ch btn">Ir a Inicio</button>
+        </div>
+      </div>
+      <figcaption><b>6 · Terminado y lo que falta</b>Confirma lo guardado con números reales y señala el precio pendiente con su mezcla afectada, con un atajo para resolverlo.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="row" aria-labelledby="r3">
+  <h2 id="r3">Después: ediciones sueltas en listas</h2>
+  <div class="frames">
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 7, Costos cargando">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll" aria-busy="true">
+          <h3 class="title">Costos</h3>
+          <div class="tabs" role="tablist" aria-label="Sección"><button class="ch opt" role="tab" aria-selected="false">Insumos</button><button class="ch opt" role="tab" aria-selected="true">Mezclas</button></div>
+          <button class="ch btn primary"><svg class="i"><use href="#i-plus"/></svg>Nueva mezcla</button>
+          <p class="caption" role="status">Cargando tus mezclas…</p>
+          <div class="ch sk" aria-hidden="true"><i></i><i></i></div>
+          <div class="ch sk" aria-hidden="true"><i></i><i></i></div>
+          <div class="ch sk" aria-hidden="true"><i></i><i></i></div>
+          <button class="ch btn">Regresar</button>
+        </div>
+      </div>
+      <figcaption><b>7 · Costos, cargando</b>Después del asistente, Inicio abre «Costos» con dos pestañas. Mientras carga, dice qué carga y guarda el espacio de la lista.</figcaption>
+    </figure>
+
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 8, Mezclas con acciones">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll">
+          <h3 class="title">Costos</h3>
+          <div class="tabs" role="tablist" aria-label="Sección"><button class="ch opt" role="tab" aria-selected="false">Insumos</button><button class="ch opt" role="tab" aria-selected="true">Mezclas</button></div>
+          <button class="ch btn primary"><svg class="i"><use href="#i-plus"/></svg>Nueva mezcla</button>
+          <section class="ch card" aria-labelledby="h8a">
+            <h4 class="title" id="h8a">f'c 250 · Rev. 10 · TMA 19</h4>
+            <p class="caption">5 insumos por m³</p>
+            <span class="warn-line"><svg class="i"><use href="#i-warn"/></svg>Aditivo reductor de agua sin precio</span>
+            <div class="three"><button class="ch btn">Editar</button><button class="ch btn is-focus">Duplicar</button><button class="ch btn">Archivar</button></div>
+          </section>
+          <section class="ch card" aria-labelledby="h8b">
+            <h4 class="title" id="h8b">f'c 200 · Rev. 14 · TMA 19</h4>
+            <p class="caption">5 insumos por m³</p>
+            <div class="three"><button class="ch btn">Editar</button><button class="ch btn">Duplicar</button><button class="ch btn">Archivar</button></div>
+          </section>
+          <section class="ch card" aria-labelledby="h8c">
+            <h4 class="title" id="h8c">f'c 250 · Rev. 10 · TMA 19 (copia)</h4>
+            <p class="caption">Recién duplicada · cámbiale el nombre</p>
+            <div class="three"><button class="ch btn">Editar</button><button class="ch btn">Duplicar</button><button class="ch btn">Archivar</button></div>
+          </section>
+        </div>
+      </div>
+      <figcaption><b>8 · Mezclas: editar, duplicar, archivar</b>Cada tarjeta lleva sus tres acciones a la vista, sin menú escondido. Duplicar crea «(copia)» con los mismos renglones.</figcaption>
+    </figure>
+
+    <figure class="frame">
+      <div class="phone" role="region" aria-label="Pantalla 9, Insumo con historial y nuevo precio">
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="scroll" aria-hidden="true">
+          <div class="stack-xs"><h3 class="title">Arena de río</h3><p class="caption">Agregado · se mezcla en kg · 1,550 kg/m³</p></div>
+          <section class="ch card"><p class="label">Precio vigente</p><p class="num heading">$420.00</p><p class="body">por m³ · desde el 15 nov 2026</p></section>
+          <table class="tbl"><thead><tr><th>Desde</th><th class="r">Precio</th></tr></thead><tbody>
+            <tr><td>15 nov 2026</td><td class="r num">$420.00 / m³</td></tr><tr><td>1 jul 2026</td><td class="r num">$395.00 / m³</td></tr></tbody></table>
+        </div>
+        <div class="scrim bottom">
+          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="s9t"><div class="sheet-in">
+            <div class="grab" aria-hidden="true"></div>
+            <div class="between"><h4 class="title" id="s9t">Nuevo precio de Arena de río</h4><button class="icon-btn" aria-label="Cerrar"><svg class="i"><use href="#i-x"/></svg></button></div>
+            <div class="field"><label class="label" for="f9p">Precio</label><div class="input"><span class="affix">$</span><input id="f9p" value="445.00"><span class="affix">MXN</span></div></div>
+            <div class="field"><span class="label" id="f9u">Unidad de compra</span>
+              <div class="opts" role="radiogroup" aria-labelledby="f9u"><button class="ch opt" role="radio" aria-checked="false">kg</button><button class="ch opt" role="radio" aria-checked="false">tonelada</button><button class="ch opt" role="radio" aria-checked="true">m³</button>
+                <button class="ch opt" role="radio" aria-checked="false">litro</button><button class="ch opt" role="radio" aria-checked="false">bulto</button></div></div>
+            <div class="field"><label class="label" for="f9d">Aplica desde</label><div class="input"><input id="f9d" value="1 ene 2027"><svg class="i"><use href="#i-cal"/></svg></div></div>
+            <p class="hint">Los precios no se editan ni se borran. Este se agrega al historial.</p>
+            <button class="ch btn primary">Agregar precio</button>
+          </div></div>
+        </div>
+      </div>
+      <figcaption><b>9 · Insumo: historial y nuevo precio</b>Desde la pestaña Insumos, el detalle muestra el vigente y el historial; un precio nuevo se agrega en una hoja sin salir del detalle.</figcaption>
+    </figure>
+  </div>
+</section>
+<div style="height:48px"></div>
+</main>
+</body>
+</html>
