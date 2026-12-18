@@ -17,6 +17,13 @@
 -- A positive numeric is checked as `> 0 and < 'Infinity'`: numeric accepts 'NaN' and
 -- 'Infinity', and NaN sorts above Infinity, so the upper bound rejects both.
 --
+-- Names of materials and mix designs ignore case and surrounding spaces (S11): a name is
+-- stored trimmed, so a name with a leading or trailing space is refused and the app sends
+-- it trimmed, and a unique index on (company_id, lower(name)) refuses a second name that
+-- differs only in case. Refusing instead of trimming in a trigger keeps what the owner
+-- saved equal to what the database stores, and it makes a spaced copy of an existing name
+-- fail like any other duplicate.
+--
 -- Tests per role: supabase/tests/database/materials.test.sql,
 -- material_prices.test.sql, mix_designs.test.sql and mix_design_lines.test.sql. Edge
 -- cases: costs_mix_designs_edges.test.sql.
@@ -35,15 +42,18 @@ create type public.purchase_unit as enum ('kg', 't', 'm3', 'l', 'bag');
 create table public.materials (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies (id),
-  name text not null check (btrim(name) <> ''),
+  name text not null check (btrim(name) <> '')
+    constraint materials_name_trimmed check (name = btrim(name)),
   kind public.material_kind not null,
   quantity_unit public.quantity_unit not null,
   density_kg_per_m3 numeric check (density_kg_per_m3 > 0 and density_kg_per_m3 < 'Infinity'),
   created_at timestamptz not null default now(),
-  unique (company_id, name),
   -- The target of the composite foreign keys below.
   unique (company_id, id)
 );
+
+create unique index materials_company_id_lower_name_key
+on public.materials (company_id, lower(name));
 
 alter table public.materials enable row level security;
 
@@ -106,11 +116,13 @@ grant select on public.current_material_prices to authenticated;
 -- Mix designs: the minimum header (S5, L5). f'c is a whole number of kg/cm², as Mexican
 -- mix designs state it; bigint because `bun run db:lint:migrations` rejects integer. Slump and maximum aggregate size are exact numerics, because
 -- sizes such as 9.5 mm (3/8") and slumps with half centimeters exist. The owner archives
--- a mix design instead of deleting it. The name stays unique among archived ones too.
+-- a mix design instead of deleting it. The name stays unique among archived ones too,
+-- ignoring case.
 create table public.mix_designs (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies (id),
-  name text not null check (btrim(name) <> ''),
+  name text not null check (btrim(name) <> '')
+    constraint mix_designs_name_trimmed check (name = btrim(name)),
   strength_kg_cm2 bigint not null check (strength_kg_cm2 > 0),
   slump_cm numeric not null check (slump_cm > 0 and slump_cm < 'Infinity'),
   max_aggregate_size_mm numeric not null
@@ -118,10 +130,12 @@ create table public.mix_designs (
   -- Stamped by stamp_mix_design_archive(); null while the mix design is in use.
   archived_at timestamptz,
   created_at timestamptz not null default now(),
-  unique (company_id, name),
   -- The target of the composite foreign key below.
   unique (company_id, id)
 );
+
+create unique index mix_designs_company_id_lower_name_key
+on public.mix_designs (company_id, lower(name));
 
 alter table public.mix_designs enable row level security;
 
