@@ -72,12 +72,12 @@ gh pr edit <number> --add-label maintainer-approved
 
 `CONTROL_PATHS` in the script is the full list. It covers:
 
-- CI and hooks: `.github/`, the Git hooks in `.husky/`, `scripts/ci/`, and `scripts/guards/`.
+- CI and hooks: `.github/`, the Git hooks in `.husky/`, `scripts/ci/`, `scripts/guards/`, and every lint-staged config file (`.lintstagedrc*`, `lint-staged.config.*`, and a package.yaml or package.yml file, whose `lint-staged` key lint-staged reads), which names the commands each commit runs.
 - What a required check or hook runs: `scripts/dev/review-local.ts` (the pre-push hook), and `scripts/dev/database-types.ts`, `scripts/verify/run-harnesses.ts` and each `scripts/verify/<name>.harness.ts` (the required `database` job).
 - Review rules: `.coderabbit.yaml`.
 - Lint, type check and format rules: the Oxlint, TypeScript and Prettier configs at any depth, `tooling/`, every `turbo.json` and its JSONC form, `.squawk.toml`, and `playwright.config.ts`.
 - Builds and installs: the EAS workflows in `apps/mobile/.eas/workflows/`, `bunfig.toml`, every `.npmrc` (Bun reads it, and it can change the registry), `renovate.json`, and every `.patch` file at any depth, because `patchedDependencies` can point at a patch anywhere, not only in the root `patches` folder where `bun patch` keeps them.
-- Agent rules: every `AGENTS.md`, `.pi/`, `skills-lock.json`, and the vendor skill `pr-review-discipline`. Our own skills under `.agents/skills/` are not controls.
+- Agent rules: every `AGENTS.md`, every CLAUDE.md and CLAUDE.local.md file, `.pi/`, every .claude folder (Claude Code settings, whose hooks run commands) and .mcp.json file (MCP servers, which start commands), `skills-lock.json`, and the vendor skill `pr-review-discipline`. Our own skills under `.agents/skills/` are not controls, except a file in them that makes a tool run commands or changes installed code: a patch, an .npmrc file, a .claude folder, an .mcp.json file, or a lint-staged config file (`COMMAND_PATHS` in `scripts/ci/controls-guard.ts`).
 
 A `package.json` counts only when one of these fields differs between the base and the head: `scripts`, `lint-staged`, `prettier`, `trustedDependencies` (which dependencies may run install scripts), `overrides`, `resolutions`, or `patchedDependencies`. A dependency update needs no label. The check names the fields that changed, such as `control path: package.json (trustedDependencies changed)`. The old name of a moved file counts too.
 
