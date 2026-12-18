@@ -9,7 +9,7 @@ const VERSION_LITERAL = /'(\d+)\.(\d+)\.(\d+)'/g;
 // A statement that starts by writing app_versions, with or without the schema
 // and the quotes that generated migrations add.
 const WRITES_APP_VERSIONS =
-  /^\s*(?:insert\s+into|update)\s+(?:"?public"?\s*\.\s*)?"?app_versions"?(?![\w"])/i;
+  /^\s*(?:insert\s+into|update(?:\s+only)?)\s+(?:"?public"?\s*\.\s*)?"?app_versions"?(?![\w"])/i;
 const WHERE_CLAUSE = /\bwhere\b[\s\S]*$/i;
 
 const parse = (version: string): [number, number, number] => {
@@ -34,7 +34,8 @@ const isAbove = (
 // a `where` clause do not count. It reads SQL as text: it removes `--` and
 // `/* */` comments and splits statements on `;` without parsing string
 // literals, so a `--` or `;` inside a string can make it fail when nothing is
-// wrong. It never passes a minimum above the app version written as a literal.
+// wrong. It does not read inside a `do $$ ... $$` block, so docs/go-live.md
+// asks for a plain update.
 export function findMinimumsAboveAppVersion(input: {
   appVersion: string;
   sources: SqlSource[];

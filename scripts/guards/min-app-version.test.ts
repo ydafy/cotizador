@@ -26,6 +26,17 @@ describe('minimum app version guard (probes)', () => {
       expect(check('0.1.0', sql)).toEqual([]);
   });
 
+  it('reads an update with ONLY', () => {
+    expect(
+      check(
+        '0.1.0',
+        "UPDATE ONLY public.app_versions SET min_version = '0.2.0';",
+      ),
+    ).toEqual([
+      'm.sql: minimum 0.2.0 is above the app version 0.1.0 (apps/mobile/app.json)',
+    ]);
+  });
+
   it('reads the quoted names that generated migrations use', () => {
     expect(
       check(

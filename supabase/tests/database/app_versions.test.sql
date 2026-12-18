@@ -3,7 +3,7 @@
 -- anon and every signed-in user read both rows, whatever their company, and no client
 -- role writes it. A migration changes the minimum (docs/go-live.md).
 begin;
-select plan(33);
+select plan(37);
 
 -- Fixtures, as in companies.test.sql: `ca…`/`cb…` are companies A and B, `0a…` users
 -- of company A, `0b…` of company B, and `0c…` a user with no company.
@@ -115,6 +115,11 @@ select throws_ok(
   '42501', 'permission denied for table app_versions',
   'anon cannot delete a minimum'
 );
+select throws_ok(
+  $$ truncate public.app_versions $$,
+  '42501', 'permission denied for table app_versions',
+  'anon cannot truncate app_versions'
+);
 
 -- Owner of company A.
 reset role;
@@ -141,6 +146,11 @@ select throws_ok(
   '42501', 'permission denied for table app_versions',
   'an owner cannot delete a minimum'
 );
+select throws_ok(
+  $$ truncate public.app_versions $$,
+  '42501', 'permission denied for table app_versions',
+  'an owner cannot truncate app_versions'
+);
 
 -- Seller of company A.
 set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000002", "role": "authenticated"}';
@@ -165,6 +175,11 @@ select throws_ok(
   '42501', 'permission denied for table app_versions',
   'a seller cannot delete a minimum'
 );
+select throws_ok(
+  $$ truncate public.app_versions $$,
+  '42501', 'permission denied for table app_versions',
+  'a seller cannot truncate app_versions'
+);
 
 -- Owner of company B, another company: the same global rows.
 set local request.jwt.claims to '{"sub": "0b000000-0000-4000-8000-000000000001", "role": "authenticated"}';
@@ -188,6 +203,11 @@ select throws_ok(
   $$ delete from public.app_versions $$,
   '42501', 'permission denied for table app_versions',
   'a user of another company cannot delete a minimum'
+);
+select throws_ok(
+  $$ truncate public.app_versions $$,
+  '42501', 'permission denied for table app_versions',
+  'a user of another company cannot truncate app_versions'
 );
 
 -- A signed-in user without a membership, such as an invited seller before the claim.
