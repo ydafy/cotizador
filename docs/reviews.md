@@ -76,7 +76,7 @@ gh pr edit <number> --add-label maintainer-approved
 - What a required check or hook runs: `scripts/dev/review-local.ts` (the pre-push hook), and `scripts/dev/database-types.ts`, `scripts/verify/run-harnesses.ts` and each `scripts/verify/<name>.harness.ts` (the required `database` job).
 - Review rules: `.coderabbit.yaml`.
 - Lint, type check and format rules: the Oxlint, TypeScript and Prettier configs at any depth, `tooling/`, every `turbo.json` and its JSONC form, `.squawk.toml`, and `playwright.config.ts`.
-- Builds and installs: the EAS workflows in `apps/mobile/.eas/workflows/`, `bunfig.toml`, `renovate.json`, and the root `patches` folder, where `bun patch` keeps the dependency patches.
+- Builds and installs: the EAS workflows in `apps/mobile/.eas/workflows/`, `bunfig.toml`, `renovate.json`, and every `.patch` file at any depth, because `patchedDependencies` can point at a patch anywhere, not only in the root `patches` folder where `bun patch` keeps them.
 - Agent rules: every `AGENTS.md`, `.pi/`, `skills-lock.json`, and the vendor skill `pr-review-discipline`. Our own skills under `.agents/skills/` are not controls.
 
 A `package.json` counts only when one of these fields differs between the base and the head: `scripts`, `lint-staged`, `prettier`, `trustedDependencies` (which dependencies may run install scripts), `overrides`, `resolutions`, or `patchedDependencies`. A dependency update needs no label. The check names the fields that changed, such as `control path: package.json (trustedDependencies changed)`. The old name of a moved file counts too.

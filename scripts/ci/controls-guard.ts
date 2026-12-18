@@ -79,9 +79,10 @@ export const CONTROL_PATHS = [
   // The vendor skill pr-reviewer runs, and its pin.
   'skills-lock.json',
   ...VENDOR_SKILLS,
-  // Bun's patches of dependencies, which `patchedDependencies` applies at
-  // install time.
-  'patches/**',
+  // Patches of dependencies, which `patchedDependencies` applies at install
+  // time. `bun patch` writes them to the root `patches` folder, but the field
+  // can point at a patch file anywhere.
+  '**/*.patch',
 ];
 
 // Patterns that match no tracked file today, kept so a new file of that kind
@@ -93,8 +94,8 @@ export const EMPTY_CONTROL_PATHS: Record<string, string> = {
     'Prettier also reads prettier.config.*; the repository uses .prettierrc.js',
   '**/turbo.jsonc':
     'Turborepo also reads turbo.jsonc; the repository uses turbo.json',
-  'patches/**':
-    '`bun patch --commit` writes patches here; the repository has none yet',
+  '**/*.patch':
+    '`patchedDependencies` applies these patches; the repository has none yet',
 };
 
 // Our own skills are not controls, even their AGENTS.md files.
@@ -134,6 +135,11 @@ const MANIFEST_FIELDS = [
   'resolutions',
   'patchedDependencies',
 ];
+// The changed fields of a package.json side that is not a JSON object: the
+// guard cannot tell what it runs, so it counts as a change.
+export const NOT_A_JSON_OBJECT = 'not-a-json-object';
+// The control fields of a package.json that changed, or NOT_A_JSON_OBJECT.
+export type ManifestChange = string[] | typeof NOT_A_JSON_OBJECT;
 const USAGE = [
   'usage: bun scripts/ci/controls-guard.ts --pr <number>',
   '       bun scripts/ci/controls-guard.ts --input <state.json>',
@@ -178,16 +184,15 @@ function readManifest(
 // The control fields (MANIFEST_FIELDS) of a package.json that differ between
 // the base and the head, compared deeply and without regard to key order.
 // null is a side where the file does not exist, so an added or deleted file
-// counts when the other side has a control field. undefined means a side is
-// not a JSON object, which counts as a change: the guard cannot tell what it
-// runs.
+// counts when the other side has a control field. A side that is not a JSON
+// object gives NOT_A_JSON_OBJECT.
 function changedManifestFields(
   base: string | null,
   head: string | null,
-): string[] | undefined {
+): ManifestChange {
   const before = readManifest(base);
   const after = readManifest(head);
-  if (before === undefined || after === undefined) return undefined;
+  if (before === undefined || after === undefined) return NOT_A_JSON_OBJECT;
   return MANIFEST_FIELDS.filter(
     (field) => !Bun.deepEquals(before[field], after[field]),
   );
@@ -199,7 +204,7 @@ export function manifestControlChanged(
   head: string | null,
 ): boolean {
   const fields = changedManifestFields(base, head);
-  return fields === undefined || fields.length > 0;
+  return fields === NOT_A_JSON_OBJECT || fields.length > 0;
 }
 
 export type GuardState = {
@@ -209,9 +214,9 @@ export type GuardState = {
   labels: string[];
   // The package.json paths whose control fields changed.
   manifestControls?: string[];
-  // The control fields that changed, per path; [] when a side is not a JSON
-  // object. A path missing here gets a generic line.
-  manifestFields?: Record<string, string[]>;
+  // The control fields that changed, per path, or NOT_A_JSON_OBJECT. A path
+  // missing here, or with no field named, gets a generic line.
+  manifestFields?: Record<string, ManifestChange>;
   headSha?: string;
   // Read only when a control changed and the label is on the pull request.
   approval?: Approval;
@@ -277,16 +282,16 @@ const isAfter = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 function controlLine(
   path: string,
   manifests: string[],
-  fields: Record<string, string[]> = {},
+  fields: Record<string, ManifestChange> = {},
 ): string {
   if (!manifests.includes(path) || isControlPath(path))
     return `control path: ${path}`;
   const changed = Object.hasOwn(fields, path) ? fields[path] : undefined;
   const reason =
-    changed === undefined
-      ? 'a control field changed'
-      : changed.length === 0
-        ? 'not a JSON object'
+    changed === NOT_A_JSON_OBJECT
+      ? 'not a JSON object'
+      : changed === undefined || changed.length === 0
+        ? 'a control field changed'
         : `${changed.join(', ')} changed`;
   return `control path: ${path} (${reason})`;
 }
@@ -294,10 +299,13 @@ function controlLine(
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 
-const isStringArrayRecord = (
+const isManifestChangeRecord = (
   value: unknown,
-): value is Record<string, string[]> =>
-  isRecord(value) && Object.values(value).every(isStringArray);
+): value is Record<string, ManifestChange> =>
+  isRecord(value) &&
+  Object.values(value).every(
+    (change) => change === NOT_A_JSON_OBJECT || isStringArray(change),
+  );
 
 // A saved state from --input, checked before it is trusted.
 export function parseGuardState(value: unknown): GuardState {
@@ -313,12 +321,12 @@ export function parseGuardState(value: unknown): GuardState {
     ) ||
     !(
       value.manifestFields === undefined ||
-      isStringArrayRecord(value.manifestFields)
+      isManifestChangeRecord(value.manifestFields)
     ) ||
     !(value.approval === undefined || isApproval(value.approval))
   )
     throw new Error(
-      'the state needs pr (an integer), files and labels (string arrays), and optional manifestControls (a string array), manifestFields (string arrays by path) and approval',
+      `the state needs pr (an integer), files and labels (string arrays), and optional manifestControls (a string array), manifestFields (by path, a string array or "${NOT_A_JSON_OBJECT}") and approval`,
     );
   return {
     pr: value.pr,
@@ -423,9 +431,9 @@ function readManifestControls(
   repo: string,
   pull: PullRequest,
   entries: FileEntry[],
-): { controls: string[]; fields: Record<string, string[]> } {
+): { controls: string[]; fields: Record<string, ManifestChange> } {
   const controls: string[] = [];
-  const fields: Record<string, string[]> = {};
+  const fields: Record<string, ManifestChange> = {};
   for (const { name, previous, status } of entries) {
     const basePath =
       status === 'added' || status === 'copied' ? null : (previous ?? name);
@@ -444,11 +452,11 @@ function readManifestControls(
         ? null
         : readFileAt(gh, repo, headManifest, pull.headSha);
     const changed = changedManifestFields(before, after);
-    if (changed !== undefined && changed.length === 0) continue;
+    if (changed !== NOT_A_JSON_OBJECT && changed.length === 0) continue;
     for (const path of [headManifest, baseManifest])
       if (path !== null && !controls.includes(path)) {
         controls.push(path);
-        fields[path] = changed ?? [];
+        fields[path] = changed;
       }
   }
   return { controls, fields };
