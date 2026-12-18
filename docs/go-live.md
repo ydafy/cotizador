@@ -99,6 +99,16 @@ Vercel:
 - [ ] The minimum supported app version is set, and a force update works on a real device.
 - [ ] OTA updates go through EAS Workflows only.
 
+### Raise the minimum app version
+
+The mobile app reads the minimum supported version for its platform from `public.app_versions` at startup. An installed version below it shows the force-update screen. A row with a null `min_version` sets no minimum, and a failed read lets the app run.
+
+1. Check the version live in the store for that platform, in Google Play Console or App Store Connect. The new minimum must not exceed it, or users have no build to update to.
+2. Write a migration in a pull request that updates the row, for example `update public.app_versions set min_version = '1.2.0' where platform = 'android';`. The value is `major.minor.patch`, and the table's check refuses any other form. Write it as a plain `update` statement, not inside a `do` block or a function: the guard in `scripts/guards/min-app-version.ts` reads migrations as text and fails CI when a minimum exceeds the version in `apps/mobile/app.json`, but it cannot read inside a block.
+3. CI applies the migration to staging and then to production when the pull request merges. Never edit the row on a remote project by hand, in the Dashboard or with SQL.
+
+`bun test scripts` fails when a migration sets a minimum above the version in `apps/mobile/app.json` (`scripts/guards/min-app-version.ts`). It cannot see the store, so step 1 is still a manual check.
+
 ## Verification
 
 - [ ] The maintainer runs the main journeys once on staging, on a real Android phone: the owner publishes a tariff, a seller quotes, a seller asks for approval below the floor, and the owner answers.

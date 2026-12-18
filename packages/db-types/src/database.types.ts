@@ -9,6 +9,22 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      app_versions: {
+        Row: {
+          min_version: string | null;
+          platform: Database['public']['Enums']['app_platform'];
+        };
+        ComputedFields: never;
+        Insert: {
+          min_version?: string | null;
+          platform: Database['public']['Enums']['app_platform'];
+        };
+        Update: {
+          min_version?: string | null;
+          platform?: Database['public']['Enums']['app_platform'];
+        };
+        Relationships: [];
+      };
       companies: {
         Row: {
           created_at: string;
@@ -172,6 +188,7 @@ export type Database = {
       };
     };
     Enums: {
+      app_platform: 'android' | 'ios';
       company_role: 'owner' | 'seller';
       invitation_status: 'pending' | 'accepted' | 'revoked' | 'expired';
       membership_status: 'active' | 'removed';
@@ -302,6 +319,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      app_platform: ['android', 'ios'],
       company_role: ['owner', 'seller'],
       invitation_status: ['pending', 'accepted', 'revoked', 'expired'],
       membership_status: ['active', 'removed'],
