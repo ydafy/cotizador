@@ -1,40 +1,51 @@
 import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+
+import { useSupabase } from '@/shared/supabase/supabase-context';
+import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 import {
   resolveVersionGate,
-  type MinimumVersionFetcher,
   type VersionGate,
 } from '../logic/resolve-version-gate';
 
+/** Reads the minimum supported version of `platform`, or null for none. */
+export type PlatformMinimumFetcher = (
+  client: AppSupabaseClient,
+  platform: string,
+) => Promise<string | null>;
+
 /**
- * Checks the installed version against the minimum from `fetchMinimum` once per
- * mount. Null while checking: the app keeps running meanwhile, and a failed
- * check is reported and lets the app run (fail open).
+ * Checks the installed version against the minimum that `fetchMinimum` reads
+ * for `Platform.OS` with the app's Supabase client, once per mount. Null while
+ * checking: the app keeps running meanwhile, and a failed check is reported and
+ * lets the app run (fail open). Render it inside SupabaseProvider.
  */
 export function useMinimumVersion(
-  fetchMinimum: MinimumVersionFetcher,
+  fetchMinimum: PlatformMinimumFetcher,
 ): VersionGate | null {
+  const client = useSupabase();
   const [gate, setGate] = useState<VersionGate | null>(null);
 
   useEffect(() => {
     let active = true;
-    void resolveVersionGate(Constants.expoConfig?.version, fetchMinimum).then(
-      (result) => {
-        if (!active) {
-          return;
-        }
-        if (result.status === 'supported' && result.error !== undefined) {
-          Sentry.captureException(result.error);
-        }
-        setGate(result);
-      },
-    );
+    void resolveVersionGate(Constants.expoConfig?.version, () =>
+      fetchMinimum(client, Platform.OS),
+    ).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (result.status === 'supported' && result.error !== undefined) {
+        Sentry.captureException(result.error);
+      }
+      setGate(result);
+    });
     return () => {
       active = false;
     };
-  }, [fetchMinimum]);
+  }, [client, fetchMinimum]);
 
   return gate;
 }

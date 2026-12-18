@@ -27,3 +27,4 @@ The pilot runs with one concrete company. The product is meant for more plants l
 - Every new table costs one column, its policies, and four role tests in the same commit.
 - Unique constraints and indexes on company data include `company_id`.
 - Adding a second company needs no schema change.
+- Exception: `public.app_versions` holds global platform configuration with no company data, the minimum supported app version per platform. It has no `company_id`, because the store build is the same for every company and the version gate runs before sign-in ([`odd/tasks/min-app-version.md`](../../odd/tasks/min-app-version.md), S2).
