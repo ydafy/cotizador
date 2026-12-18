@@ -78,6 +78,13 @@ export const CONTROL_PATHS = [
   '**/AGENTS.md',
   // Agent definitions (the pr-reviewer subagent) and harness settings.
   '.pi/**',
+  // Other agents' instructions, and Claude Code settings, whose hooks run
+  // commands.
+  '**/CLAUDE.md',
+  '.claude/**',
+  // lint-staged's own config files, which name the commands every commit runs.
+  '**/.lintstagedrc*',
+  '**/lint-staged.config.*',
   // The vendor skill pr-reviewer runs, and its pin.
   'skills-lock.json',
   ...VENDOR_SKILLS,
@@ -98,6 +105,14 @@ export const EMPTY_CONTROL_PATHS: Record<string, string> = {
     'Turborepo also reads turbo.jsonc; the repository uses turbo.json',
   '**/.npmrc':
     'Bun reads .npmrc, which can change the registry; the repository has none',
+  '**/CLAUDE.md':
+    'other agents read CLAUDE.md like AGENTS.md; the repository has none',
+  '.claude/**':
+    'Claude Code settings can define hooks that run commands; the repository has none',
+  '**/.lintstagedrc*':
+    'lint-staged also reads .lintstagedrc*; the repository uses the lint-staged field of package.json',
+  '**/lint-staged.config.*':
+    'lint-staged also reads lint-staged.config.*; the repository uses the lint-staged field of package.json',
   '**/*.patch':
     '`patchedDependencies` applies these patches; the repository has none yet',
 };

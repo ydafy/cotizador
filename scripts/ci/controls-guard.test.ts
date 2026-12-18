@@ -140,6 +140,13 @@ describe('control paths', () => {
     'AGENTS.md',
     'apps/admin/AGENTS.md',
     '.pi/agents/pr-reviewer.md',
+    // Other agents' instructions and settings, and lint-staged's commands.
+    'CLAUDE.md',
+    'apps/admin/CLAUDE.md',
+    '.claude/settings.json',
+    '.lintstagedrc.json',
+    'apps/mobile/.lintstagedrc.js',
+    'lint-staged.config.mjs',
     // The vendor skill and its pin.
     'skills-lock.json',
     '.agents/skills/pr-review-discipline/SKILL.md',
@@ -190,6 +197,7 @@ describe('control paths', () => {
     // Our own skills, even their AGENTS.md files.
     '.agents/skills/technical-writing/SKILL.md',
     '.agents/skills/engineering-principles/AGENTS.md',
+    '.agents/skills/engineering-principles/CLAUDE.md',
     '.agents/skills/pr-review-discipline-fork/SKILL.md',
     // Left out on purpose (LEFT_OUT).
     '.gitignore',
