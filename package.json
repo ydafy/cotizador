@@ -25,6 +25,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "bun test scripts",
     "test:e2e": "playwright test",
+    "test:mobile-e2e": "bun scripts/dev/mobile-e2e.ts test",
+    "mobile:e2e:build": "bun scripts/dev/mobile-e2e.ts build",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
