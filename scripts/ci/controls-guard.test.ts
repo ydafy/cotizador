@@ -23,8 +23,8 @@ const APPROVED =
   'changes a control path and has the maintainer-approved label\n';
 const ASK = (pr: number) =>
   `waiting for the maintainer's approval: the maintainer reviews this pull request and runs \`gh pr edit ${pr} --add-label maintainer-approved\`\n`;
-const MANIFEST = (path: string) =>
-  `control path: ${path} (scripts or lint-staged changed)`;
+const MANIFEST = (path: string, fields = 'scripts') =>
+  `control path: ${path} (${fields} changed)`;
 
 const roots: string[] = [];
 afterEach(() => {
@@ -144,6 +144,8 @@ describe('control paths', () => {
     '.agents/skills/pr-review-discipline/SKILL.md',
     '.agents/skills/pr-review-discipline/references/six-fold-evaluation.md',
     '.agents/skills/pr-review-discipline/AGENTS.md',
+    // Bun's patches of dependencies (patchedDependencies).
+    'patches/zod@4.0.0.patch',
   ];
   for (const path of controls)
     it(`matches ${path}`, () => expect(isControlPath(path)).toBe(true));
@@ -172,8 +174,9 @@ describe('control paths', () => {
     'apps/mobile/eas.json',
     'apps/mobile/.eas/build.yml',
     'tooling.md',
-    // package.json counts only through its scripts and lint-staged fields.
+    // package.json counts only through its control fields.
     'package.json',
+    'docs/patches/notes.md',
     'apps/admin/package.json',
     'bun.lock',
     // Our own skills, even their AGENTS.md files.
@@ -303,6 +306,22 @@ describe('manifestControlChanged', () => {
     ).toBe(false);
   });
 
+  it('counts a changed supply-chain field: trustedDependencies, overrides, resolutions, patchedDependencies', () => {
+    const fields = {
+      trustedDependencies: ['esbuild'],
+      overrides: { zod: '4.0.0' },
+      resolutions: { zod: '4.0.0' },
+      patchedDependencies: { 'zod@4.0.0': 'patches/zod@4.0.0.patch' },
+    };
+    for (const [field, value] of Object.entries(fields)) {
+      const before = manifest({ name: 'cotizador' });
+      const after = manifest({ name: 'cotizador', [field]: value });
+      expect(manifestControlChanged(before, after)).toBe(true);
+      expect(manifestControlChanged(after, before)).toBe(true);
+      expect(manifestControlChanged(after, after)).toBe(false);
+    }
+  });
+
   it('counts a removed scripts field', () => {
     const head = manifest({
       name: 'cotizador',
@@ -350,6 +369,47 @@ describe('decideGuard', () => {
         ASK(9).trimEnd(),
       ],
     });
+  });
+
+  it('names the manifest fields that changed', () => {
+    const cases: [string[], string][] = [
+      [['prettier'], 'prettier'],
+      [['trustedDependencies'], 'trustedDependencies'],
+      [['scripts', 'overrides'], 'scripts, overrides'],
+      [[], 'not a JSON object'],
+    ];
+    for (const [fields, text] of cases)
+      expect(
+        decideGuard({
+          pr: 9,
+          files: ['apps/admin/package.json'],
+          labels: [],
+          manifestControls: ['apps/admin/package.json'],
+          manifestFields: { 'apps/admin/package.json': fields },
+        }),
+      ).toEqual({
+        exitCode: 1,
+        lines: [
+          text === 'not a JSON object'
+            ? 'control path: apps/admin/package.json (not a JSON object)'
+            : MANIFEST('apps/admin/package.json', text),
+          ASK(9).trimEnd(),
+        ],
+      });
+  });
+
+  it('says a control field changed when the state does not name the fields', () => {
+    expect(
+      decideGuard({
+        pr: 9,
+        files: ['package.json'],
+        labels: [],
+        manifestControls: ['package.json'],
+      }).lines,
+    ).toEqual([
+      'control path: package.json (a control field changed)',
+      ASK(9).trimEnd(),
+    ]);
   });
 });
 
@@ -416,6 +476,7 @@ describe('controls-guard CLI', () => {
       decide({
         files: ['package.json', 'docs/a.md'],
         manifestControls: ['package.json'],
+        manifestFields: { 'package.json': ['scripts'] },
       }),
     ).toEqual({
       exitCode: 1,
@@ -693,7 +754,39 @@ describe('runLive', () => {
       { [`${path}@${BASE}`]: before, [`${path}@${HEAD}`]: after },
     );
     expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
-      MANIFEST(path),
+      MANIFEST(path, 'lint-staged'),
+      ASK(7).trimEnd(),
+    ]);
+  });
+
+  it('fails a package.json whose trustedDependencies changed, naming the field', () => {
+    const after = JSON.stringify({
+      ...JSON.parse(ROOT_BASE),
+      trustedDependencies: ['esbuild'],
+    });
+    const { gh } = fakeGh(
+      { changed_files: 1, labels: [] },
+      [['package.json', null, 'modified']],
+      { [`package.json@${BASE}`]: ROOT_BASE, [`package.json@${HEAD}`]: after },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 1,
+      lines: [
+        MANIFEST('package.json', 'trustedDependencies'),
+        ASK(7).trimEnd(),
+      ],
+      errors: [],
+    });
+  });
+
+  it('fails a package.json it cannot read as a JSON object, saying so', () => {
+    const { gh } = fakeGh(
+      { changed_files: 1, labels: [] },
+      [['package.json', null, 'modified']],
+      { [`package.json@${BASE}`]: ROOT_BASE, [`package.json@${HEAD}`]: '[]' },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
+      'control path: package.json (not a JSON object)',
       ASK(7).trimEnd(),
     ]);
   });
@@ -781,11 +874,48 @@ describe('runLive', () => {
   });
 });
 
+const BASE_REF = '${{ github.event.pull_request.base.sha }}';
+
+// Whether a workflow checks out only the base commit: exactly one
+// actions/checkout step and exactly one `ref:` key, whose value is the base
+// commit.
+function checksOutOnlyTheBase(workflow: string): boolean {
+  const checkouts = workflow.match(/^\s*(?:-\s*)?uses:\s*actions\/checkout@/gm);
+  const refs = [...workflow.matchAll(/^\s*(?:-\s*)?ref:\s*(.*?)\s*$/gm)];
+  return (
+    checkouts?.length === 1 && refs.length === 1 && refs[0]?.[1] === BASE_REF
+  );
+}
+
 describe('the controls-guard workflow', () => {
   const workflow = readFileSync(
     join(REPO_ROOT, '.github', 'workflows', 'controls-guard.yml'),
     'utf8',
   );
+  const extraCheckout = (ref: string) =>
+    workflow.replace(
+      '      # The script imports nothing',
+      `      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n          ref: ${ref}\n      # The script imports nothing`,
+    );
+
+  it('checks out the base commit in one actions/checkout step with one ref', () => {
+    expect(checksOutOnlyTheBase(workflow)).toBe(true);
+  });
+
+  it('rejects a merge ref or merge_commit_sha, in the checkout step or in a second one', () => {
+    const merge = 'refs/pull/1/merge';
+    const mergeSha = '${{ github.event.pull_request.merge_commit_sha }}';
+    const variants = [
+      workflow.replace(`ref: ${BASE_REF}`, `ref: ${merge}`),
+      workflow.replace(`ref: ${BASE_REF}`, `ref: ${mergeSha}`),
+      extraCheckout(merge),
+      extraCheckout(mergeSha),
+    ];
+    for (const variant of variants) {
+      expect(variant).not.toBe(workflow);
+      expect(checksOutOnlyTheBase(variant)).toBe(false);
+    }
+  });
 
   it('runs the base branch copy of the workflow, so a pull request cannot edit its own check', () => {
     expect(workflow).toMatch(/^ {2}pull_request_target:$/m);

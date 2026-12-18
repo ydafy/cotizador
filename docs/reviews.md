@@ -70,7 +70,16 @@ The maintainer adds the label after reviewing the pull request:
 gh pr edit <number> --add-label maintainer-approved
 ```
 
-`CONTROL_PATHS` in the script is the full list. It covers `.github/`, the Git hooks in `.husky/`, `scripts/ci/`, `scripts/guards/`, `scripts/dev/review-local.ts`, `scripts/dev/database-types.ts` and `scripts/verify/run-harnesses.ts` (the required `database` job runs them), `.coderabbit.yaml`, the Oxlint, TypeScript and Prettier configs at any depth, `tooling/`, every `turbo.json` and its JSONC form, `.squawk.toml`, `playwright.config.ts`, the EAS workflows in `apps/mobile/.eas/workflows/`, `bunfig.toml`, `renovate.json`, every `AGENTS.md`, `.pi/`, `skills-lock.json`, and the vendor skill `pr-review-discipline`. Our own skills under `.agents/skills/` are not controls. A `package.json` counts only when its `scripts`, `lint-staged`, or `prettier` field differs between the base and the head, so a dependency update needs no label. The old name of a moved file counts too.
+`CONTROL_PATHS` in the script is the full list. It covers:
+
+- CI and hooks: `.github/`, the Git hooks in `.husky/`, `scripts/ci/`, and `scripts/guards/`.
+- What a required check or hook runs: `scripts/dev/review-local.ts` (the pre-push hook), and `scripts/dev/database-types.ts`, `scripts/verify/run-harnesses.ts` and each `scripts/verify/<name>.harness.ts` (the required `database` job).
+- Review rules: `.coderabbit.yaml`.
+- Lint, type check and format rules: the Oxlint, TypeScript and Prettier configs at any depth, `tooling/`, every `turbo.json` and its JSONC form, `.squawk.toml`, and `playwright.config.ts`.
+- Builds and installs: the EAS workflows in `apps/mobile/.eas/workflows/`, `bunfig.toml`, `renovate.json`, and the root `patches` folder, where `bun patch` keeps the dependency patches.
+- Agent rules: every `AGENTS.md`, `.pi/`, `skills-lock.json`, and the vendor skill `pr-review-discipline`. Our own skills under `.agents/skills/` are not controls.
+
+A `package.json` counts only when one of these fields differs between the base and the head: `scripts`, `lint-staged`, `prettier`, `trustedDependencies` (which dependencies may run install scripts), `overrides`, `resolutions`, or `patchedDependencies`. A dependency update needs no label. The check names the fields that changed, such as `control path: package.json (trustedDependencies changed)`. The old name of a moved file counts too.
 
 A new push revokes the approval. When a pull request opens, gets a push, reopens, or gets a new base branch, the workflow removes the label, and a pull request opened with the label loses it too. The check also accepts the label only when the maintainer added it after GitHub first saw the head commit, measured by the earliest check suite of that commit, and after the latest change of the base branch. That covers a removal run that GitHub dropped from the queue. GitHub may have seen a commit earlier on another branch, so after a force-push back to an earlier head only the removal step revokes the approval. If the check says the label predates the head commit or the base change, remove the label and add it again. A label added while a removal run is still going can be removed by that run; the check then fails, so add the label again.
 
@@ -95,5 +104,13 @@ The check leaves out these paths on purpose:
 - The other files in `scripts/dev/` and `scripts/verify/`. They are developer tools, plus the README and tests of the harness runner. A required check runs them only as tests (`bun test scripts`), never as a gate. A harness file in `scripts/verify/` (named `<name>.harness.ts`) is a control, because the `database` job runs each one.
 
 The check fails with exit code 2 when GitHub lists fewer changed files than the pull request has, such as past its 3000-file limit. The label does not clear that failure: split the pull request until GitHub lists every changed file.
+
+### Accepted limits
+
+- The step in `controls-guard.yml` that removes the label is inline shell with no tests. It fails closed: when it cannot read or remove the label, the job fails and the pull request stays blocked.
+- Re-running an old failed run can remove a valid label, because the re-run reuses the old event, such as a push. It fails closed: the check fails, so add the label again.
+- `--pr` accepts any number that `Number()` parses, such as `7.0` or `0x7`. Its only caller is the workflow, which passes the pull request number from the event.
+
+When a second maintainer with write access joins, replace the label with a `CODEOWNERS` file that owns the control paths and a ruleset that requires a code owner's review. The label exists because a solo maintainer cannot approve their own pull request.
 
 The label stops mistakes, not bad intent. Agents use the maintainer's GitHub token, so GitHub cannot tell who added the label, and the check does not try. Selene #970 tracks a separate identity for agents, which would let the check require the maintainer.
