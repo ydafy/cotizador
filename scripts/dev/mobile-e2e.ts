@@ -17,9 +17,9 @@
 // every flow in apps/mobile/.maestro with a JUnit report, and deletes the
 // seeded rows whether the flows passed or not. It prints no key.
 import { SQL } from 'bun';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
   readLocalStack,
@@ -69,6 +69,8 @@ export interface Io {
   readFile: (path: string) => Promise<string>;
   /** Downloads a URL to a temporary file and returns its path. */
   download: (url: string) => Promise<string>;
+  /** Deletes a file that download returned, with its temporary folder. */
+  discard: (path: string) => Promise<void>;
   seed: (dbUrl: string) => Promise<Seeded>;
   out: (s: string) => void;
   err: (s: string) => void;
@@ -177,7 +179,12 @@ async function build(io: Io): Promise<number> {
     );
   }
   const apk = await io.download(url);
-  const install = io.run(['adb', '-s', device, 'install', '-r', apk]);
+  let install: RunResult;
+  try {
+    install = io.run(['adb', '-s', device, 'install', '-r', apk]);
+  } finally {
+    await io.discard(apk);
+  }
   if (install.exitCode !== 0) {
     return fail(io, `adb install failed.\n${install.stderr.trim()}`);
   }
@@ -376,6 +383,9 @@ if (import.meta.main) {
       run: spawn,
       readFile: async (path) => Bun.file(join(REPO_ROOT, path)).text(),
       download,
+      discard: async (path) => {
+        rmSync(dirname(path), { recursive: true, force: true });
+      },
       seed: seedLocal,
       out: (s) => process.stdout.write(s),
       err: (s) => process.stderr.write(s),

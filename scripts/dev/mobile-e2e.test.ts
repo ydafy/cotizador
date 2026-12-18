@@ -39,6 +39,7 @@ function fakeIo(answers: Answers = {}, easJson = EAS_JSON) {
   const seeded: string[] = [];
   const cleaned: string[] = [];
   const downloaded: string[] = [];
+  const discarded: string[] = [];
   const defaults: Answers = {
     'maestro --version': ok(`${MAESTRO_VERSION}\n`),
     'adb devices': ok('List of devices attached\nemulator-5554\tdevice\n\n'),
@@ -61,6 +62,9 @@ function fakeIo(answers: Answers = {}, easJson = EAS_JSON) {
       downloaded.push(url);
       return 'C:/tmp/e2e.apk';
     },
+    discard: async (path) => {
+      discarded.push(path);
+    },
     seed: async (dbUrl) => {
       seeded.push(dbUrl);
       return {
@@ -79,6 +83,7 @@ function fakeIo(answers: Answers = {}, easJson = EAS_JSON) {
     seeded,
     cleaned,
     downloaded,
+    discarded,
     stdout: () => out.join(''),
     stderr: () => err.join(''),
     lines: () => calls.map((call) => call.cmd.join(' ')),
@@ -123,6 +128,7 @@ describe('main build', () => {
     ]);
     expect(fake.calls[1]?.cwd).toEndWith('mobile');
     expect(fake.downloaded).toEqual(['https://expo.dev/artifacts/eas/app.apk']);
+    expect(fake.discarded).toEqual(['C:/tmp/e2e.apk']);
     expect(fake.stdout()).toContain(`installed ${APP_ID} on emulator-5554`);
   });
 
@@ -226,5 +232,20 @@ describe('spawn', () => {
     expect(result.stderr).toContain(
       'could not start mobile-e2e-no-such-command',
     );
+  });
+});
+
+describe('main build cleanup', () => {
+  it('deletes the downloaded APK when adb install fails', async () => {
+    const fake = fakeIo({
+      'adb -s emulator-5554 install': {
+        exitCode: 1,
+        stdout: '',
+        stderr: 'no space',
+      },
+    });
+    expect(await main(['build'], fake.io)).toBe(1);
+    expect(fake.stderr()).toContain('adb install failed');
+    expect(fake.discarded).toEqual(['C:/tmp/e2e.apk']);
   });
 });
