@@ -293,25 +293,43 @@ async function seedLocal(dbUrl: string): Promise<Seeded> {
       `An auth user or pending invitation for ${phone} exists on the local stack; remove it first, or run bun run db:reset.`,
     );
   }
-  const [company] = await sql`
-    insert into public.companies (name) values (${COMPANY}) returning id`;
-  const companyId: string = company.id;
-  await sql`
-    insert into public.invitations (company_id, phone_e164, display_name, role)
-    values (${companyId}, ${phone}, 'Ana Maestro', 'seller')`;
-  return {
-    company: COMPANY,
-    cleanUp: async () => {
+  let companyId: string | undefined;
+  // Every delete runs even when an earlier one fails, and the first error is
+  // thrown after the connection closes.
+  const cleanUp = async () => {
+    const deletes = companyId
+      ? [
+          () =>
+            sql`delete from public.memberships where company_id = ${companyId}`,
+          () =>
+            sql`delete from public.invitations where company_id = ${companyId}`,
+          () => sql`delete from auth.users where phone = ${phone.slice(1)}`,
+          () => sql`delete from public.companies where id = ${companyId}`,
+        ]
+      : [];
+    const errors: unknown[] = [];
+    for (const run of deletes) {
       try {
-        await sql`delete from public.memberships where company_id = ${companyId}`;
-        await sql`delete from public.invitations where company_id = ${companyId}`;
-        await sql`delete from auth.users where phone = ${phone.slice(1)}`;
-        await sql`delete from public.companies where id = ${companyId}`;
-      } finally {
-        await sql.close();
+        await run();
+      } catch (error) {
+        errors.push(error);
       }
-    },
+    }
+    await sql.close();
+    if (errors.length > 0) throw errors[0];
   };
+  try {
+    const [company] = await sql`
+      insert into public.companies (name) values (${COMPANY}) returning id`;
+    companyId = company.id;
+    await sql`
+      insert into public.invitations (company_id, phone_e164, display_name, role)
+      values (${companyId}, ${phone}, 'Ana Maestro', 'seller')`;
+  } catch (error) {
+    await cleanUp();
+    throw error;
+  }
+  return { company: COMPANY, cleanUp };
 }
 
 function spawn(cmd: string[], options: RunOptions = {}): RunResult {
