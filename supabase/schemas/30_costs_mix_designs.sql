@@ -1,0 +1,337 @@
+-- Materials, their purchase prices, and mix designs (odd/tasks/costs-mix-designs.md,
+-- S2 to S5).
+--
+-- Only an owner of the company reads and writes these tables (S2). A seller, a user of
+-- another company, a user with no company and anon see and write nothing, and no script
+-- needs them, so service_role gets nothing either.
+--
+-- A child row names its company and points to its parent through a composite foreign
+-- key on (company_id, id), so a price or a mix design line never mixes two companies.
+-- Foreign key checks skip RLS, and the composite key holds even then.
+--
+-- Rows are kept forever. Nobody deletes a material or a mix design: a price and a mix
+-- design line point to a material, and a mix design is archived instead (S5). A price
+-- is history and is never edited or deleted (S4). A mix design line is the one row an
+-- owner deletes, because the owner edits a mix in place (S5).
+--
+-- A positive numeric is checked as `> 0 and < 'Infinity'`: numeric accepts 'NaN' and
+-- 'Infinity', and NaN sorts above Infinity, so the upper bound rejects both.
+--
+-- Tests per role: supabase/tests/database/materials.test.sql,
+-- material_prices.test.sql, mix_designs.test.sql and mix_design_lines.test.sql. Edge
+-- cases: costs_mix_designs_edges.test.sql.
+
+create type public.material_kind as enum (
+  'cement', 'aggregate', 'water', 'admixture', 'fiber', 'other'
+);
+
+-- The unit a material's quantities take in a mix design line.
+create type public.quantity_unit as enum ('kg', 'l');
+
+-- The unit a material was bought in. A bag also says how many kg it holds.
+create type public.purchase_unit as enum ('kg', 't', 'm3', 'l', 'bag');
+
+-- Materials. Each company starts with none, and the owner adds every one (S3).
+create table public.materials (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies (id),
+  name text not null check (btrim(name) <> ''),
+  kind public.material_kind not null,
+  quantity_unit public.quantity_unit not null,
+  density_kg_per_m3 numeric check (density_kg_per_m3 > 0 and density_kg_per_m3 < 'Infinity'),
+  created_at timestamptz not null default now(),
+  unique (company_id, name),
+  -- The target of the composite foreign keys below.
+  unique (company_id, id)
+);
+
+alter table public.materials enable row level security;
+
+grant select on public.materials to authenticated;
+grant insert (company_id, name, kind, quantity_unit, density_kg_per_m3)
+on public.materials to authenticated;
+grant update (name, kind, quantity_unit, density_kg_per_m3)
+on public.materials to authenticated;
+
+-- Material prices, appended with the date each takes effect (S4). A date, not a
+-- timestamp: the owner enters the day a price starts, and one price per material and
+-- day is enough. `created_at` and `created_by` record when and who entered it.
+-- `price_cents` may be zero, for a material the plant gets for free, such as water from
+-- its own well; a fake one-cent price would be an invented number.
+create table public.material_prices (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies (id),
+  material_id uuid not null,
+  price_cents bigint not null check (price_cents >= 0),
+  purchase_unit public.purchase_unit not null,
+  bag_kg numeric check (bag_kg > 0 and bag_kg < 'Infinity'),
+  valid_from date not null check (isfinite(valid_from)),
+  created_at timestamptz not null default now(),
+  -- Set by guard_material_price_change() to auth.uid(), as invitations.invited_by.
+  created_by uuid not null references auth.users (id),
+  check ((purchase_unit = 'bag') = (bag_kg is not null)),
+  foreign key (company_id, material_id) references public.materials (company_id, id),
+  unique (company_id, material_id, valid_from)
+);
+
+alter table public.material_prices enable row level security;
+
+grant select on public.material_prices to authenticated;
+grant insert (company_id, material_id, price_cents, purchase_unit, bag_kg, valid_from)
+on public.material_prices to authenticated;
+
+-- The current price of each material: the row with the latest effective date that is
+-- not in the future (S4). A material with only future prices has no row. `current_date`
+-- follows the session time zone, UTC unless the client sets another. security_invoker,
+-- so the RLS of material_prices applies and only an owner sees rows.
+create view public.current_material_prices
+with (security_invoker = true)
+as
+select distinct on (p.material_id)
+  p.id,
+  p.company_id,
+  p.material_id,
+  p.price_cents,
+  p.purchase_unit,
+  p.bag_kg,
+  p.valid_from,
+  p.created_at,
+  p.created_by
+from public.material_prices p
+where p.valid_from <= current_date
+order by p.material_id, p.valid_from desc;
+
+grant select on public.current_material_prices to authenticated;
+
+-- Mix designs: the minimum header (S5, L5). f'c is a whole number of kg/cm², as Mexican
+-- mix designs state it; bigint because `bun run db:lint:migrations` rejects integer. Slump and maximum aggregate size are exact numerics, because
+-- sizes such as 9.5 mm (3/8") and slumps with half centimeters exist. The owner archives
+-- a mix design instead of deleting it. The name stays unique among archived ones too.
+create table public.mix_designs (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies (id),
+  name text not null check (btrim(name) <> ''),
+  strength_kg_cm2 bigint not null check (strength_kg_cm2 > 0),
+  slump_cm numeric not null check (slump_cm > 0 and slump_cm < 'Infinity'),
+  max_aggregate_size_mm numeric not null
+    check (max_aggregate_size_mm > 0 and max_aggregate_size_mm < 'Infinity'),
+  -- Stamped by stamp_mix_design_archive(); null while the mix design is in use.
+  archived_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (company_id, name),
+  -- The target of the composite foreign key below.
+  unique (company_id, id)
+);
+
+alter table public.mix_designs enable row level security;
+
+grant select on public.mix_designs to authenticated;
+grant insert (company_id, name, strength_kg_cm2, slump_cm, max_aggregate_size_mm)
+on public.mix_designs to authenticated;
+grant update (name, strength_kg_cm2, slump_cm, max_aggregate_size_mm, archived_at)
+on public.mix_designs to authenticated;
+
+-- Mix design lines: one material of the same company and its quantity per m³ of
+-- concrete, in the material's `quantity_unit` (S5). A line changes only its quantity.
+-- To use another material, the owner deletes the line and adds another.
+create table public.mix_design_lines (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies (id),
+  mix_design_id uuid not null,
+  material_id uuid not null,
+  quantity_per_m3 numeric not null check (quantity_per_m3 > 0 and quantity_per_m3 < 'Infinity'),
+  created_at timestamptz not null default now(),
+  foreign key (company_id, mix_design_id) references public.mix_designs (company_id, id),
+  foreign key (company_id, material_id) references public.materials (company_id, id),
+  unique (company_id, mix_design_id, material_id)
+);
+
+-- guard_material_unit_change() and the material foreign key look lines up by material.
+create index mix_design_lines_company_id_material_id_idx
+on public.mix_design_lines (company_id, material_id);
+
+alter table public.mix_design_lines enable row level security;
+
+grant select, delete on public.mix_design_lines to authenticated;
+grant insert (company_id, mix_design_id, material_id, quantity_per_m3)
+on public.mix_design_lines to authenticated;
+grant update (quantity_per_m3) on public.mix_design_lines to authenticated;
+
+create policy owners_select_materials
+on public.materials
+for select
+to authenticated
+using (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_insert_materials
+on public.materials
+for insert
+to authenticated
+with check (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_update_materials
+on public.materials
+for update
+to authenticated
+using (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])))
+with check (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_select_material_prices
+on public.material_prices
+for select
+to authenticated
+using (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_insert_material_prices
+on public.material_prices
+for insert
+to authenticated
+with check (
+  company_id in (select private.company_ids_with_role(array['owner']::public.company_role[]))
+  and created_by = (select auth.uid())
+);
+
+create policy owners_select_mix_designs
+on public.mix_designs
+for select
+to authenticated
+using (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_insert_mix_designs
+on public.mix_designs
+for insert
+to authenticated
+with check (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_update_mix_designs
+on public.mix_designs
+for update
+to authenticated
+using (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])))
+with check (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_select_mix_design_lines
+on public.mix_design_lines
+for select
+to authenticated
+using (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_insert_mix_design_lines
+on public.mix_design_lines
+for insert
+to authenticated
+with check (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_update_mix_design_lines
+on public.mix_design_lines
+for update
+to authenticated
+using (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])))
+with check (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+create policy owners_delete_mix_design_lines
+on public.mix_design_lines
+for delete
+to authenticated
+using (company_id in (select private.company_ids_with_role(array['owner']::public.company_role[])));
+
+-- A line's quantity is in its material's unit, so the unit of a material that a line
+-- uses never changes; the owner adds another material instead. The check runs after
+-- the update has locked the material row, and add_mix_design_line_lock() makes a new
+-- line wait for that lock, so a unit change and a new line run one at a time.
+create function private.guard_material_unit_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.quantity_unit is distinct from old.quantity_unit and exists (
+    select 1
+    from public.mix_design_lines l
+    where l.company_id = old.company_id
+      and l.material_id = old.id
+  ) then
+    raise exception 'material_unit_in_use';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger materials_guard_unit_change
+before update on public.materials
+for each row
+execute function private.guard_material_unit_change();
+
+-- Locks the line's material until the transaction ends, so a concurrent unit change
+-- waits and then sees the line. The caller is an owner of the line's company, whom RLS
+-- already let insert it, and who may update that material.
+create function private.add_mix_design_line_lock()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform 1
+  from public.materials m
+  where m.company_id = new.company_id
+    and m.id = new.material_id
+  for share;
+  return new;
+end;
+$$;
+
+create trigger mix_design_lines_lock_material
+before insert on public.mix_design_lines
+for each row
+execute function private.add_mix_design_line_lock();
+
+-- A price is history (S4): an update, a delete or a truncate is refused, also for the
+-- table owner. A superuser can still bypass it by disabling triggers or using replica
+-- mode. On insert it stamps `created_by` with auth.uid(), which no client can send (no column
+-- grant). A column default would do the same, but pg-delta adds a column whose default
+-- calls auth.uid() with a separate `alter table ... add column`, which
+-- `bun run db:lint:migrations` rejects (see guard_invitation_change()).
+create function private.guard_material_price_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_by := auth.uid();
+    return new;
+  end if;
+  raise exception 'material prices are append-only';
+end;
+$$;
+
+create trigger material_prices_guard_change
+before insert or update or delete on public.material_prices
+for each row
+execute function private.guard_material_price_change();
+
+create trigger material_prices_refuse_truncate
+before truncate on public.material_prices
+for each statement
+execute function private.guard_material_price_change();
+
+-- The database stamps the archive time, so a client clock never sets it. Archiving
+-- stamps now(), editing an archived mix design keeps its time, and null restores it.
+create function private.stamp_mix_design_archive()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.archived_at is null then
+    return new;
+  end if;
+  new.archived_at := coalesce(old.archived_at, now());
+  return new;
+end;
+$$;
+
+create trigger mix_designs_stamp_archive
+before update on public.mix_designs
+for each row
+execute function private.stamp_mix_design_archive();
