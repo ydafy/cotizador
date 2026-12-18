@@ -186,13 +186,24 @@ const ownSkillGlobs = globs(OWN_SKILLS);
 const matches = (list: Bun.Glob[], path: string) =>
   list.some((glob) => glob.match(path));
 
-// A patch changes dependency code at install time wherever it lives, so the
-// own-skills exclusion below never applies to it.
-const patchGlob = new Bun.Glob('**/*.patch');
+// Files that make a tool run commands or change installed code, wherever they
+// live. The own-skills exclusion below is for the skills' documents only, so
+// it never applies to these. Each is also in CONTROL_PATHS.
+export const COMMAND_PATHS = [
+  '**/*.patch',
+  '**/.npmrc',
+  '**/.claude/**',
+  '**/.mcp.json',
+  '**/.lintstagedrc*',
+  '**/lint-staged.config.*',
+  '**/package.yaml',
+  '**/package.yml',
+];
+const commandGlobs = globs(COMMAND_PATHS);
 
 export function isControlPath(path: string): boolean {
   if (matches(vendorGlobs, path)) return true;
-  if (patchGlob.match(path)) return true;
+  if (matches(commandGlobs, path)) return true;
   if (matches(ownSkillGlobs, path)) return false;
   return matches(controlGlobs, path);
 }

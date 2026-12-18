@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  COMMAND_PATHS,
   CONTROL_PATHS,
   EMPTY_CONTROL_PATHS,
   LEFT_OUT,
@@ -83,6 +84,12 @@ function isCarvedOut(path: string): boolean {
 }
 
 describe('control paths', () => {
+  it('lists every command path among the control paths too', () => {
+    expect(
+      COMMAND_PATHS.filter((path) => !CONTROL_PATHS.includes(path)),
+    ).toEqual([]);
+  });
+
   const controls = [
     // GitHub settings and workflows.
     '.github/workflows/ci.yml',
@@ -164,6 +171,15 @@ describe('control paths', () => {
     'packages/pricing/fixes/zod@4.0.0.patch',
     // A patch inside our own skills too: patchedDependencies can point there.
     '.agents/skills/technical-writing/fix.patch',
+    // Every other file that runs commands counts inside our own skills too
+    // (COMMAND_PATHS).
+    '.agents/skills/technical-writing/.lintstagedrc.json',
+    '.agents/skills/technical-writing/lint-staged.config.mjs',
+    '.agents/skills/technical-writing/package.yaml',
+    '.agents/skills/technical-writing/package.yml',
+    '.agents/skills/technical-writing/.npmrc',
+    '.agents/skills/technical-writing/.claude/settings.json',
+    '.agents/skills/technical-writing/.mcp.json',
     // Bun reads .npmrc, which can change the registry, at any depth.
     '.npmrc',
     'apps/admin/.npmrc',
