@@ -70,6 +70,8 @@ export const CONTROL_PATHS = [
   'apps/mobile/.eas/workflows/**',
   // Bun settings, such as the minimum age of a package version.
   'bunfig.toml',
+  // npm settings, which Bun also reads, such as the registry it installs from.
+  '**/.npmrc',
   // Renovate's update rules, such as which updates merge on their own.
   'renovate.json',
   // Agent instructions and the rules in them.
@@ -94,6 +96,8 @@ export const EMPTY_CONTROL_PATHS: Record<string, string> = {
     'Prettier also reads prettier.config.*; the repository uses .prettierrc.js',
   '**/turbo.jsonc':
     'Turborepo also reads turbo.jsonc; the repository uses turbo.json',
+  '**/.npmrc':
+    'Bun reads .npmrc, which can change the registry; the repository has none',
   '**/*.patch':
     '`patchedDependencies` applies these patches; the repository has none yet',
 };

@@ -151,6 +151,9 @@ describe('control paths', () => {
     'packages/pricing/fixes/zod@4.0.0.patch',
     // A patch inside our own skills too: patchedDependencies can point there.
     '.agents/skills/technical-writing/fix.patch',
+    // Bun reads .npmrc, which can change the registry, at any depth.
+    '.npmrc',
+    'apps/admin/.npmrc',
   ];
   for (const path of controls)
     it(`matches ${path}`, () => expect(isControlPath(path)).toBe(true));
@@ -994,7 +997,7 @@ function checksOutOnlyTheBase(workflow: string): boolean {
     steps.every(
       (step) => step === checkout || !Object.hasOwn(withOf(step), 'ref'),
     ) &&
-    !/pull_request\.head|head_ref|merge_commit_sha|refs\/pull\/|pr\s+checkout/i.test(
+    !/pull_request\.head|head_ref|merge_commit_sha|refs\/pull\/|\bpull\/[^/\n]+\/(head|merge)\b|pr\s+checkout/i.test(
       workflow,
     )
   );
@@ -1009,6 +1012,12 @@ describe('the controls-guard workflow', () => {
     workflow.replace(
       '      # The script imports nothing',
       `      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n          ref: ${ref}\n      # The script imports nothing`,
+    );
+
+  const fetch = (ref: string) =>
+    workflow.replace(
+      '      # The script imports nothing',
+      `      - run: git fetch origin ${ref}\n      # The script imports nothing`,
     );
 
   it('checks out the base commit in one actions/checkout step with one ref', () => {
@@ -1038,6 +1047,18 @@ describe('the controls-guard workflow', () => {
       'uses: actions/checkout-other@',
     );
     for (const variant of [caseVariant, prCheckout, otherAction]) {
+      expect(variant).not.toBe(workflow);
+      expect(checksOutOnlyTheBase(variant)).toBe(false);
+    }
+  });
+
+  it('rejects a fetch of a pull request ref written without refs/', () => {
+    const variants = [
+      fetch('pull/${{ github.event.pull_request.number }}/head'),
+      fetch('pull/${{ github.event.pull_request.number }}/merge'),
+      fetch('PULL/1/HEAD'),
+    ];
+    for (const variant of variants) {
       expect(variant).not.toBe(workflow);
       expect(checksOutOnlyTheBase(variant)).toBe(false);
     }
