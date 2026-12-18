@@ -6,7 +6,9 @@ import { Button } from '@/shared/ui/button';
 /**
  * The bar under a form (the artboard's `.actions`): cancel on the left and
  * the main action, twice as wide, on the right. It sits above the home
- * indicator. `busy` disables both while the form saves.
+ * indicator. `busy` disables both while the form saves; `submitDisabled`
+ * only the main action, such as a wizard's "Siguiente" before its step is
+ * ready.
  */
 export function FormFooter({
   cancelLabel,
@@ -14,12 +16,14 @@ export function FormFooter({
   onCancel,
   onSubmit,
   busy = false,
+  submitDisabled = false,
 }: {
   cancelLabel: string;
   submitLabel: string;
   onCancel: () => void;
   onSubmit: () => void;
   busy?: boolean;
+  submitDisabled?: boolean;
 }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -45,7 +49,11 @@ export function FormFooter({
         />
       </Box>
       <Box flex={2}>
-        <Button label={submitLabel} onPress={onSubmit} disabled={busy} />
+        <Button
+          label={submitLabel}
+          onPress={onSubmit}
+          disabled={busy || submitDisabled}
+        />
       </Box>
     </Box>
   );

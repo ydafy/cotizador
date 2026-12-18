@@ -5,6 +5,23 @@
   "screenHeader": {
     "back": "Regresar"
   },
+  "dates": {
+    "short": "{{day}} {{month}} {{year}}",
+    "months": {
+      "jan": "ene",
+      "feb": "feb",
+      "mar": "mar",
+      "apr": "abr",
+      "may": "may",
+      "jun": "jun",
+      "jul": "jul",
+      "aug": "ago",
+      "sep": "sep",
+      "oct": "oct",
+      "nov": "nov",
+      "dec": "dic"
+    }
+  },
   "env": {
     "local": "Local",
     "staging": "Pruebas",
@@ -255,21 +272,6 @@
     },
     "priceWithUnit": "{{price}} {{per}}",
     "kindWithDensity": "{{kind}} · {{density}} kg/m³",
-    "date": "{{day}} {{month}} {{year}}",
-    "months": {
-      "jan": "ene",
-      "feb": "feb",
-      "mar": "mar",
-      "apr": "abr",
-      "may": "may",
-      "jun": "jun",
-      "jul": "jul",
-      "aug": "ago",
-      "sep": "sep",
-      "oct": "oct",
-      "nov": "nov",
-      "dec": "dic"
-    },
     "detail": {
       "mixesIn": "{{kind}} · se mezcla en {{unit}}",
       "density": "Densidad: {{density}} kg/m³",
@@ -469,6 +471,81 @@
       "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
       "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
       "unknown": "Algo salió mal. Intenta de nuevo."
+    }
+  },
+  "setup": {
+    "title": "Configura tu planta",
+    "stepOf": "Paso {{step}} de 3",
+    "stepOfNamed": "Paso {{step}} de 3, {{name}}",
+    "stepLabel": "{{step}} · {{name}}",
+    "steps": {
+      "materials": "Insumos",
+      "prices": "Precios",
+      "mixDesigns": "Mezclas"
+    },
+    "exit": "Salir",
+    "back": "Atrás",
+    "next": {
+      "materials": "Siguiente: precios",
+      "prices": "Siguiente: mezclas",
+      "mixDesigns": "Terminar"
+    },
+    "intro": {
+      "materials": {
+        "title": "Tus insumos",
+        "message": "Agrega cada material que compras: cemento, arena, grava, agua y aditivos. Puedes agregar más después."
+      },
+      "prices": {
+        "title": "Precios",
+        "message": "{{priced}} de {{total}} con precio. Toca un insumo para agregar su precio y desde cuándo aplica. Puedes dejar alguno para después."
+      },
+      "mixDesigns": {
+        "title": "Tus mezclas",
+        "message": "Agrega tus mezclas con sus cantidades por m³, en la unidad de cada insumo."
+      }
+    },
+    "waiting": {
+      "materials": "Agrega tu primer insumo para seguir.",
+      "prices": "Agrega tu primer insumo para seguir.",
+      "mixDesigns": "Agrega tu primera mezcla para terminar."
+    },
+    "loading": "Cargando tu configuración…",
+    "loadFailed": "No pudimos cargar tu configuración",
+    "retry": "Reintentar",
+    "errors": {
+      "notAllowed": "No tienes permiso para hacer esto. Si cambió tu rol, vuelve a entrar.",
+      "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+      "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
+      "unknown": "Algo salió mal. Intenta de nuevo."
+    },
+    "done": {
+      "title": "Configuración lista",
+      "message": "Guardaste tu configuración. Puedes cambiarla cuando quieras desde Insumos y Mezclas.",
+      "missingPricesOne": "Te falta 1 precio",
+      "missingPricesMany": "Te faltan {{count}} precios",
+      "addPrices": "Agregar precios",
+      "openMaterials": "Ir a Insumos",
+      "openMixDesigns": "Ir a Mezclas",
+      "home": "Ir a Inicio"
+    },
+    "summary": {
+      "title": "Tu planta",
+      "materials": "Insumos",
+      "withoutPrice": "Sin precio",
+      "mixDesigns": "Mezclas activas",
+      "latestChange": "Último cambio de precio: {{name}}, desde el {{date}}",
+      "noPriceYet": "Aún no tienes precios vigentes."
+    },
+    "card": {
+      "missing": {
+        "materials": "Antes de cotizar, captura lo que usa tu planta: tus insumos, sus precios y tus mezclas por m³. Puedes salir cuando quieras y seguir después.",
+        "pricesOne": "Te falta el precio de 1 insumo.",
+        "pricesMany": "Te faltan los precios de {{count}} insumos.",
+        "mixDesigns": "Te falta tu primera mezcla."
+      },
+      "start": "Empezar configuración",
+      "resume": "Continuar configuración",
+      "ownerOnly": "Solo tú, como dueño, ves tus costos. Tus vendedores no."
     }
   },
   "roles": {

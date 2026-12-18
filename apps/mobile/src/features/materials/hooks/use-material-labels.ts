@@ -1,23 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
 import { formatCents, formatDecimalText } from '@/shared/amounts';
-import { isoDateParts } from '@/shared/local-date';
+import { useDateLabel } from '@/shared/use-date-label';
 import type { Material, MaterialPrice } from '../logic/material-rows';
-
-const MONTH_KEYS = [
-  'jan',
-  'feb',
-  'mar',
-  'apr',
-  'may',
-  'jun',
-  'jul',
-  'aug',
-  'sep',
-  'oct',
-  'nov',
-  'dec',
-] as const;
 
 type PriceUnit = Pick<MaterialPrice, 'purchaseUnit' | 'bagKg'>;
 
@@ -31,6 +16,7 @@ const bagKg = (price: PriceUnit) =>
  */
 export function useMaterialLabels() {
   const { t } = useTranslation();
+  const date = useDateLabel();
 
   const perUnit = (price: PriceUnit) =>
     t(`materials.perUnit.${price.purchaseUnit}`, { bagKg: bagKg(price) });
@@ -66,16 +52,6 @@ export function useMaterialLabels() {
         }),
       }),
     /** "1 dic 2026" for an ISO date. */
-    date: (iso: string) => {
-      const parts = isoDateParts(iso);
-      const month = parts ? MONTH_KEYS[parts.month - 1] : undefined;
-      return parts && month
-        ? t('materials.date', {
-            day: parts.day,
-            month: t(`materials.months.${month}`),
-            year: parts.year,
-          })
-        : iso;
-    },
+    date,
   };
 }
