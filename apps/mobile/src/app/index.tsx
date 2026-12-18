@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 
 import { useMember } from '@/features/auth/hooks/session-provider';
 import { HomeScreen } from '@/features/home/screens/home-screen';
+import { canManageMaterials } from '@/features/materials/logic/material-rules';
 import { canManageTeam } from '@/features/team/logic/team-rules';
 
 export default function Index() {
@@ -25,6 +26,13 @@ export default function Index() {
       onNewQuote={() => {
         router.push('/quote/new');
       }}
+      onOpenMaterials={
+        canManageMaterials(member.role)
+          ? () => {
+              router.push('/materials');
+            }
+          : undefined
+      }
       onSignOut={signOut}
     />
   );

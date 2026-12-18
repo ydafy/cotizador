@@ -1,0 +1,206 @@
+import {
+  PURCHASE_UNITS,
+  type MaterialId,
+  type NewMaterialPriceInput,
+} from '@cotizador/contracts/materials';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { ScrollView } from 'react-native';
+
+import { createSubmitGuard } from '@/shared/submit-guard';
+import { Box, Text } from '@/shared/theme/theme';
+import { TextField } from '@/shared/ui/text-field';
+
+import type { MaterialFailure } from '../lib/materials-api';
+import type { MaterialErrorKey } from '../logic/material-error';
+import type { MaterialPrice } from '../logic/material-rows';
+import {
+  emptyPriceForm,
+  priceFieldError,
+  priceFormSchema,
+  type PriceFormValues,
+} from '../logic/price-form';
+
+import { ChoiceGroup } from './choice-group';
+import { FormFooter } from './form-footer';
+import { Notice } from './notice';
+import { UnitField } from './unit-field';
+
+/**
+ * The new price form (S4): the price in pesos, the purchase unit (the kg of a
+ * bag only for a bag), and the date it applies from, today by default on the
+ * device's calendar. Parsed with the shared contract (newMaterialPriceInput):
+ * the price becomes exact cents and the bag kg stays exact text. A price is
+ * never edited, so the form says so. A refusal keeps what was typed.
+ */
+export function PriceForm({
+  materialId,
+  today,
+  context,
+  onSave,
+  onSaved,
+  onCancel,
+}: {
+  materialId: MaterialId;
+  /** The device's local date, YYYY-MM-DD. */
+  today: string;
+  /** A line above the fields, such as the material and its current price. */
+  context?: string;
+  onSave: (
+    input: NewMaterialPriceInput,
+  ) => Promise<{ ok: true; price: MaterialPrice } | MaterialFailure>;
+  onSaved: (price: MaterialPrice) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [submitError, setSubmitError] = useState<MaterialErrorKey | null>(null);
+  const [guard] = useState(createSubmitGuard);
+  const [schema] = useState(() => priceFormSchema(materialId));
+  const { control, handleSubmit, formState } = useForm<
+    PriceFormValues,
+    unknown,
+    NewMaterialPriceInput
+  >({
+    resolver: zodResolver(schema),
+    defaultValues: emptyPriceForm(today),
+  });
+  const purchaseUnit = useWatch({ control, name: 'purchaseUnit' });
+
+  const save = handleSubmit(async (input) => {
+    setSubmitError(null);
+    const result = await onSave(input);
+    if (result.ok) {
+      onSaved(result.price);
+    } else {
+      setSubmitError(result.error);
+    }
+  });
+  const submit = () => {
+    void guard.run(save);
+  };
+
+  const fieldMessage = (message: string | undefined) => {
+    const key = priceFieldError(message);
+    return key ? t(`materials.priceForm.errors.${key}`) : null;
+  };
+  const edited = () => {
+    setSubmitError(null);
+  };
+  const busy = formState.isSubmitting;
+
+  return (
+    <Box flex={1}>
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <Box padding="l" gap="l">
+          {context ? <Text variant="caption">{context}</Text> : null}
+          {submitError ? (
+            <Notice
+              title={t('materials.priceForm.saveFailed')}
+              message={`${t(`materials.errors.${submitError}`)} ${t('materials.priceForm.keptHint')}`}
+            />
+          ) : null}
+          <Controller
+            control={control}
+            name="price"
+            render={({ field, fieldState }) => (
+              <UnitField
+                label={t('materials.priceForm.priceLabel')}
+                prefix="$"
+                suffix={t('materials.priceForm.currency')}
+                value={field.value}
+                onChangeText={(text) => {
+                  field.onChange(text);
+                  edited();
+                }}
+                onBlur={field.onBlur}
+                error={fieldMessage(fieldState.error?.message)}
+                keyboardType="decimal-pad"
+                editable={!busy}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="purchaseUnit"
+            render={({ field, fieldState }) => (
+              <ChoiceGroup
+                label={t('materials.priceForm.unitLabel')}
+                choices={PURCHASE_UNITS.map((unit) => ({
+                  value: unit,
+                  label: t(`materials.purchaseUnits.${unit}`),
+                }))}
+                value={field.value}
+                onChange={(unit) => {
+                  field.onChange(unit);
+                  edited();
+                }}
+                error={fieldMessage(fieldState.error?.message)}
+                disabled={busy}
+              />
+            )}
+          />
+          {purchaseUnit === 'bag' ? (
+            <Controller
+              control={control}
+              name="bagKg"
+              render={({ field, fieldState }) => (
+                <UnitField
+                  label={t('materials.priceForm.bagKgLabel')}
+                  suffix={t('materials.priceForm.bagKgUnit')}
+                  value={field.value}
+                  onChangeText={(text) => {
+                    field.onChange(text);
+                    edited();
+                  }}
+                  onBlur={field.onBlur}
+                  error={fieldMessage(fieldState.error?.message)}
+                  keyboardType="decimal-pad"
+                  editable={!busy}
+                />
+              )}
+            />
+          ) : null}
+          <Controller
+            control={control}
+            name="validFrom"
+            render={({ field, fieldState }) => (
+              <Box gap="xs">
+                <TextField
+                  label={t('materials.priceForm.dateLabel')}
+                  value={field.value}
+                  onChangeText={(text) => {
+                    field.onChange(text);
+                    edited();
+                  }}
+                  onBlur={field.onBlur}
+                  error={fieldMessage(fieldState.error?.message)}
+                  keyboardType="numbers-and-punctuation"
+                  returnKeyType="done"
+                  onSubmitEditing={submit}
+                  editable={!busy}
+                />
+                <Text variant="caption">
+                  {t('materials.priceForm.dateHint')}
+                </Text>
+              </Box>
+            )}
+          />
+          <Text variant="caption">{t('materials.priceForm.noEditHint')}</Text>
+        </Box>
+      </ScrollView>
+      <FormFooter
+        cancelLabel={t('materials.priceForm.cancel')}
+        submitLabel={
+          busy
+            ? t('materials.priceForm.saving')
+            : t('materials.priceForm.submit')
+        }
+        onCancel={onCancel}
+        onSubmit={submit}
+        busy={busy}
+      />
+    </Box>
+  );
+}

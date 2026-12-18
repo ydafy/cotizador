@@ -1,0 +1,93 @@
+import { z } from 'zod';
+
+import { isRequestTimeout } from '@/shared/supabase/request-timeout';
+
+/** The user message for a failed materials call; each one is a key under materials.errors in es-MX. */
+export type MaterialErrorKey =
+  | 'duplicateName'
+  | 'duplicateDate'
+  | 'notFound'
+  | 'notAllowed'
+  | 'network'
+  | 'timeout'
+  | 'unknown';
+
+/** Listing the materials, reading one, adding a material, or adding a price. */
+export type MaterialStep = 'load' | 'loadOne' | 'addMaterial' | 'addPrice';
+
+/** What the app reports to Sentry about an unexpected materials failure. */
+export interface MaterialFailureReport {
+  step: MaterialStep;
+  status?: number;
+  code?: string;
+}
+
+// PostgrestError has code and message, with the HTTP status on the response;
+// a thrown fetch error has a name and a message.
+const errorShape = z.object({
+  name: z.string().optional(),
+  code: z.string().optional(),
+  message: z.string().optional(),
+});
+
+// Postgres refusals: unique_violation and insufficient_privilege (an RLS
+// policy or a missing grant).
+const UNIQUE_VIOLATION = '23505';
+const INSUFFICIENT_PRIVILEGE = '42501';
+
+/**
+ * Maps a Supabase error to a user message. A unique violation is a material
+ * name the company already has, or a second price for the same material and
+ * day (supabase/schemas/30_costs_mix_designs.sql). A status of 0 is a request
+ * with no answer: `timeout` when the app gave up waiting (it may have reached
+ * the server), `network` when the connection failed.
+ */
+export const materialErrorKey = (
+  step: MaterialStep,
+  error: unknown,
+  httpStatus?: number,
+): MaterialErrorKey => {
+  const parsed = errorShape.safeParse(error);
+  if (!parsed.success) {
+    return 'unknown';
+  }
+  const { name, code, message } = parsed.data;
+  if (httpStatus === 0 && isRequestTimeout(message)) {
+    return 'timeout';
+  }
+  if (
+    httpStatus === 0 ||
+    (name === 'TypeError' && message === 'Network request failed')
+  ) {
+    return 'network';
+  }
+  if (step === 'addMaterial' && code === UNIQUE_VIOLATION) {
+    return 'duplicateName';
+  }
+  if (step === 'addPrice' && code === UNIQUE_VIOLATION) {
+    return 'duplicateDate';
+  }
+  if (code === INSUFFICIENT_PRIVILEGE) {
+    return 'notAllowed';
+  }
+  return 'unknown';
+};
+
+/**
+ * The safe parts of a failure: the step, the HTTP status and the error code.
+ * The message and details are dropped, because a constraint error repeats the
+ * name it refused.
+ */
+export const describeMaterialFailure = (
+  step: MaterialStep,
+  error: unknown,
+  httpStatus?: number,
+): MaterialFailureReport => {
+  const parsed = errorShape.safeParse(error);
+  const code = parsed.success ? parsed.data.code : undefined;
+  return {
+    step,
+    ...(httpStatus !== undefined ? { status: httpStatus } : {}),
+    ...(code ? { code } : {}),
+  };
+};
