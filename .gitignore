@@ -44,3 +44,6 @@ desktop.ini
 # Local agent harness cache
 .atl/
 .codegraph/
+
+# Maestro JUnit report (bun run test:mobile-e2e)
+apps/mobile/.maestro/report.xml

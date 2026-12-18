@@ -1,0 +1,30 @@
+# An invited seller signs in with a test number and sees the company's home.
+# scripts/dev/mobile-e2e.ts seeds the invitation and passes PHONE, CODE and
+# COMPANY. Elements are selected by testID; Maestro waits for them by itself.
+appId: mx.cotizador.app.e2e
+name: An invited seller signs in and sees the home
+tags:
+  - auth
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: phone-input
+- inputText: ${PHONE}
+- tapOn:
+    id: phone-submit
+- extendedWaitUntil:
+    visible:
+      id: code-input
+    timeout: 20000
+- tapOn:
+    id: code-input
+# Six digits submit the code by themselves.
+- inputText: ${CODE}
+- extendedWaitUntil:
+    visible:
+      id: home-greeting
+    timeout: 20000
+- assertVisible:
+    id: home-company
+    text: ${COMPANY}

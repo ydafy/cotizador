@@ -58,6 +58,7 @@ export function PhoneScreen({
     <AuthLayout title={t('auth.phone.title')} message={t('auth.phone.message')}>
       <TextField
         label={t('auth.phone.label')}
+        testID="phone-input"
         value={value}
         onChangeText={(text) => {
           // An error was about the number before this edit.
@@ -78,6 +79,7 @@ export function PhoneScreen({
       <Text variant="caption">{t('auth.phone.hint')}</Text>
       <Button
         label={sending ? t('auth.phone.sending') : t('auth.phone.submit')}
+        testID="phone-submit"
         disabled={sending}
         onPress={() => {
           void submit();

@@ -1,0 +1,4 @@
+# Maestro reads this file as the workspace config, not as a flow. Every other
+# YAML file in this folder is a flow (odd/tasks/mobile-e2e-maestro.md).
+flows:
+  - '*'

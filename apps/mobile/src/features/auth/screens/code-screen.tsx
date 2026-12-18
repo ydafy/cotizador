@@ -118,6 +118,7 @@ export function CodeScreen({
     >
       <TextField
         label={t('auth.code.label')}
+        testID="code-input"
         value={value}
         onChangeText={(text) => {
           // An error was about the code before this edit.
@@ -135,6 +136,7 @@ export function CodeScreen({
       />
       <Button
         label={busy ? t('auth.code.checking') : t('auth.code.submit')}
+        testID="code-submit"
         disabled={busy}
         onPress={() => {
           void verifyTyped(value);
