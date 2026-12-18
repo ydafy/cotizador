@@ -15,11 +15,11 @@ Nothing changes until the maintainer decides. The one exception: the agent opens
 
    ```bash
    gh api repos/ydafy/cotizador/actions/permissions --jq '.enabled'
-   gh api repos/ydafy/cotizador/actions/policies --jq '.policies[] | select(.name == "controls-guard on pull_request_target") | .id' | xargs -I{} gh api repos/ydafy/cotizador/actions/policies/{} --jq '{enforcement, include: .conditions.workflow_path.include, events: [.rules[] | select(.type == "restrict_action_events") | .parameters.allowed_events[]]}'
+   gh api repos/ydafy/cotizador/actions/policies --jq '.policies[] | select(.name == "controls-guard on pull_request_target") | .id' | xargs -I{} gh api repos/ydafy/cotizador/actions/policies/{} --jq '{enforcement, include: .conditions.workflow_path.include, exclude: .conditions.workflow_path.exclude, events: [.rules[] | select(.type == "restrict_action_events") | .parameters.allowed_events[]]}'
    gh api repos/ydafy/cotizador/rules/branches/main --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.context == "controls-guard")'
    ```
 
-   Expected output, in order: `true`; `{"enforcement":"active","events":["pull_request_target"],"include":[".github/workflows/controls-guard.yml"]}`; `{"context":"controls-guard","integration_id":15368}`. Empty output or any other value is a decision for the maintainer. Without the policy the guard never starts and every pull request is blocked. Without the required check, or with another `integration_id`, a pull request that changes a control merges without the label.
+   Expected output, in order: `true`; `{"enforcement":"active","events":["pull_request_target"],"exclude":[],"include":[".github/workflows/controls-guard.yml"]}`; `{"context":"controls-guard","integration_id":15368}`. Empty output or any other value is a decision for the maintainer. Without the policy, or with the guard's workflow in its `exclude` list, the guard never starts and every pull request is blocked. Without the required check, or with another `integration_id`, a pull request that changes a control merges without the label.
 
 A check that cannot run is "Could not check" with the exact blocker. Never fill it from memory.
 

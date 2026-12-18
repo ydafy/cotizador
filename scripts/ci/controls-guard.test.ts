@@ -964,7 +964,7 @@ const withOf = (step: Step): Record<string, unknown> =>
     : {};
 const isCheckout = (step: Step) =>
   typeof step.uses === 'string' &&
-  step.uses.toLowerCase().startsWith('actions/checkout');
+  step.uses.toLowerCase().split('@')[0] === 'actions/checkout';
 
 // Every step of every job of a parsed workflow.
 function workflowSteps(workflow: string): Step[] {
@@ -1032,7 +1032,12 @@ describe('the controls-guard workflow', () => {
       '      # The script imports nothing',
       '      - run: gh pr checkout ${{ github.event.pull_request.number }}\n      # The script imports nothing',
     );
-    for (const variant of [caseVariant, prCheckout]) {
+    // A different action whose name starts with actions/checkout.
+    const otherAction = workflow.replace(
+      'uses: actions/checkout@',
+      'uses: actions/checkout-other@',
+    );
+    for (const variant of [caseVariant, prCheckout, otherAction]) {
       expect(variant).not.toBe(workflow);
       expect(checksOutOnlyTheBase(variant)).toBe(false);
     }
