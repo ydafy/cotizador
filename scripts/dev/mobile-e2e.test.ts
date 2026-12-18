@@ -33,7 +33,7 @@ type Answers = Record<string, RunResult>;
 
 // Answers each command by its longest matching prefix and records every call.
 function fakeIo(answers: Answers = {}, easJson = EAS_JSON) {
-  const calls: { cmd: string[]; cwd?: string }[] = [];
+  const calls: { cmd: string[]; cwd?: string; timeoutMs?: number }[] = [];
   const out: string[] = [];
   const err: string[] = [];
   const seeded: string[] = [];
@@ -50,7 +50,7 @@ function fakeIo(answers: Answers = {}, easJson = EAS_JSON) {
   const all = { ...defaults, ...answers };
   const io: Io = {
     run: (cmd, options) => {
-      calls.push({ cmd, cwd: options?.cwd });
+      calls.push({ cmd, cwd: options?.cwd, timeoutMs: options?.timeoutMs });
       const line = cmd.join(' ');
       const key = Object.keys(all)
         .filter((prefix) => line.startsWith(prefix))
@@ -167,6 +167,8 @@ describe('main test', () => {
     ]);
     expect(fake.cleaned).toHaveLength(1);
     expect(fake.stdout() + fake.stderr()).not.toContain('sb_secret_never');
+    // A hung Maestro is killed, so the seeded rows are still deleted.
+    expect(fake.calls.at(-1)?.timeoutMs).toBe(15 * 60_000);
   });
 
   it('cleans up and fails when a flow fails', async () => {
@@ -247,5 +249,40 @@ describe('main build cleanup', () => {
     expect(await main(['build'], fake.io)).toBe(1);
     expect(fake.stderr()).toContain('adb install failed');
     expect(fake.discarded).toEqual(['C:/tmp/e2e.apk']);
+  });
+});
+
+describe('adb failures', () => {
+  it('names the adb error instead of a missing emulator or app', async () => {
+    const cases: [Answers, string][] = [
+      [
+        {
+          'adb devices': {
+            exitCode: 1,
+            stdout: '',
+            stderr: 'daemon not running',
+          },
+        },
+        'adb devices failed (exit 1): daemon not running',
+      ],
+      [
+        {
+          'adb -s emulator-5554 shell pm list packages': {
+            exitCode: 1,
+            stdout: '',
+            stderr: 'device offline',
+          },
+        },
+        'adb shell pm list packages failed (exit 1): device offline',
+      ],
+    ];
+    for (const [answers, message] of cases) {
+      const fake = fakeIo(answers);
+      expect(await main(['test'], fake.io)).toBe(1);
+      expect(fake.stderr()).toContain(message);
+      expect(fake.stderr()).not.toContain('No Android emulator is running');
+      expect(fake.stderr()).not.toContain('is not installed');
+      expect(fake.seeded).toEqual([]);
+    }
   });
 });

@@ -13,6 +13,7 @@ Today the tests run on your machine. CI comes later (see "Decisions").
    2. Extract it to `C:\maestro`, so that `C:\maestro\bin\maestro.bat` exists.
    3. Add `C:\maestro\bin` to `PATH` under Settings, System, About, Advanced system settings, Environment Variables. Do not use `setx`: it cuts a long `PATH`.
    4. In a new terminal, `maestro --version` prints `2.13.0`.
+4. Sign in to Expo, because the build runs on EAS: run `bunx eas-cli login` in `apps/mobile`, then check that `bunx eas-cli whoami` lists the `unu-mx` account. Where nobody can sign in, such as CI, set `EXPO_TOKEN` to an access token instead.
 
 To move to a newer Maestro, change `MAESTRO_VERSION` and these steps in the same pull request.
 

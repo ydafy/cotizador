@@ -41,6 +41,7 @@ const DEVICE_PORT = '54321';
 const PHONE = { typed: '5500000001', e164: '+525500000001', code: '111111' };
 const COMPANY = 'Maestro e2e';
 const STATUS_TIMEOUT_MS = 60_000;
+const MAESTRO_TIMEOUT_MS = 15 * 60_000;
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 export const USAGE = 'usage: bun scripts/dev/mobile-e2e.ts build|test\n';
@@ -140,7 +141,13 @@ function readStack(io: Io): Stack | string {
 }
 
 function oneEmulator(io: Io): string {
-  const serials = emulators(io.run(['adb', 'devices']).stdout);
+  const devices = io.run(['adb', 'devices']);
+  if (devices.exitCode !== 0) {
+    throw new Error(
+      `adb devices failed (exit ${devices.exitCode}): ${devices.stderr.trim()}`,
+    );
+  }
+  const serials = emulators(devices.stdout);
   if (serials.length === 0) {
     throw new Error(
       'No Android emulator is running. Start one from Android Studio (Device Manager), or run: emulator -avd <name>',
@@ -200,6 +207,12 @@ async function test(io: Io): Promise<number> {
   if (typeof stack === 'string') return fail(io, stack);
   const adb = (...args: string[]) => io.run(['adb', '-s', device, ...args]);
   const installed = adb('shell', 'pm', 'list', 'packages', APP_ID);
+  if (installed.exitCode !== 0) {
+    return fail(
+      io,
+      `adb shell pm list packages failed (exit ${installed.exitCode}): ${installed.stderr.trim()}`,
+    );
+  }
   if (!installed.stdout.split(/\r?\n/).includes(`package:${APP_ID}`)) {
     return fail(
       io,
@@ -253,7 +266,8 @@ async function test(io: Io): Promise<number> {
         '-e',
         `COMPANY=${seeded.company}`,
       ],
-      { stream: true },
+      // A hung Maestro is killed, so the seeded rows are still deleted.
+      { stream: true, timeoutMs: MAESTRO_TIMEOUT_MS },
     );
     if (result.exitCode !== 0) {
       return fail(
