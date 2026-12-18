@@ -24,6 +24,13 @@
 -- saved equal to what the database stores, and it makes a spaced copy of an existing name
 -- fail like any other duplicate.
 --
+-- "Spaces" are the characters JavaScript's String.prototype.trim() removes, which the
+-- app's Zod `.trim()` uses: tab, line feed, vertical tab, form feed, carriage return,
+-- space, no-break space, and the other Unicode spaces and line separators listed in the
+-- btrim() calls below. A plain btrim(name) strips only U+0020, so a name ending in a tab
+-- or a no-break space would pass as a look-alike of an existing one, and a name of only
+-- a tab would pass as not blank.
+--
 -- Tests per role: supabase/tests/database/materials.test.sql,
 -- material_prices.test.sql, mix_designs.test.sql and mix_design_lines.test.sql. Edge
 -- cases: costs_mix_designs_edges.test.sql.
@@ -42,8 +49,13 @@ create type public.purchase_unit as enum ('kg', 't', 'm3', 'l', 'bag');
 create table public.materials (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies (id),
-  name text not null check (btrim(name) <> '')
-    constraint materials_name_trimmed check (name = btrim(name)),
+  name text not null
+    constraint materials_name_check check (
+      btrim(name, E' \t\n\r\f\u000b\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff') <> ''
+    )
+    constraint materials_name_trimmed check (
+      name = btrim(name, E' \t\n\r\f\u000b\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff')
+    ),
   kind public.material_kind not null,
   quantity_unit public.quantity_unit not null,
   density_kg_per_m3 numeric check (density_kg_per_m3 > 0 and density_kg_per_m3 < 'Infinity'),
@@ -121,8 +133,13 @@ grant select on public.current_material_prices to authenticated;
 create table public.mix_designs (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies (id),
-  name text not null check (btrim(name) <> '')
-    constraint mix_designs_name_trimmed check (name = btrim(name)),
+  name text not null
+    constraint mix_designs_name_check check (
+      btrim(name, E' \t\n\r\f\u000b\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff') <> ''
+    )
+    constraint mix_designs_name_trimmed check (
+      name = btrim(name, E' \t\n\r\f\u000b\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff')
+    ),
   strength_kg_cm2 bigint not null check (strength_kg_cm2 > 0),
   slump_cm numeric not null check (slump_cm > 0 and slump_cm < 'Infinity'),
   max_aggregate_size_mm numeric not null
@@ -354,7 +371,9 @@ execute function private.stamp_mix_design_archive();
 -- one, and with an id it edits that one in place, so a failure leaves neither a header
 -- without its lines nor a half-edited recipe. A duplicate is a create with the lines of
 -- another mix design. `lines` is a JSON array of {material_id, quantity_per_m3}, with the
--- quantity as exact text (ADR 0004). An edit updates the quantity of a line it keeps,
+-- quantity as exact text (ADR 0004). It holds at most 50 lines, as the mixDesignInput
+-- contract in packages/contracts, and each line is an object with a string material_id;
+-- anything else is refused by name before any write. An edit updates the quantity of a line it keeps,
 -- adds a new material and deletes a line it no longer lists. Archiving stays a plain
 -- update of archived_at, and an edit leaves archived_at as it is.
 --
@@ -382,6 +401,19 @@ begin
   if jsonb_typeof(save_mix_design.lines) is distinct from 'array'
     or jsonb_array_length(save_mix_design.lines) = 0 then
     raise exception using errcode = '22023', message = 'mix_design_lines_empty';
+  end if;
+
+  if jsonb_array_length(save_mix_design.lines) > 50 then
+    raise exception using errcode = '22023', message = 'mix_design_lines_too_many';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(save_mix_design.lines) line
+    where jsonb_typeof(line) <> 'object'
+      or jsonb_typeof(line -> 'material_id') is distinct from 'string'
+  ) then
+    raise exception using errcode = '22023', message = 'mix_design_line_invalid';
   end if;
 
   if (
@@ -419,9 +451,10 @@ begin
     delete from public.mix_design_lines l
     where l.company_id = save_mix_design.company_id
       and l.mix_design_id = saved_id
-      and l.material_id not in (
-        select (line ->> 'material_id')::uuid
+      and not exists (
+        select 1
         from jsonb_array_elements(save_mix_design.lines) line
+        where (line ->> 'material_id')::uuid = l.material_id
       );
   end if;
 

@@ -21,6 +21,13 @@ const validMix = {
   ],
 };
 
+/** Mix design lines with distinct example material ids. */
+const exampleLines = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    material_id: `6f1c2b0e-8d4a-4c3b-9a5e-${index.toString().padStart(12, '0')}`,
+    quantity_per_m3: '1',
+  }));
+
 describe('mixDesignInput', () => {
   test('parses a mix, trims its name, and normalizes its numbers', () => {
     expect(
@@ -104,6 +111,23 @@ describe('mixDesignInput', () => {
     const id: MaterialId = CEMENT_ID;
     expect(quantity as string).toBe(quantityPerM3.parse('2400') as string);
     expect(id as string).toBe(materialId.parse(CEMENT_ID) as string);
+  });
+
+  test('accepts 50 lines and refuses 51 by name', () => {
+    expect(
+      mixDesignInput.safeParse({ ...validMix, lines: exampleLines(50) })
+        .success,
+    ).toBe(true);
+    const result = mixDesignInput.safeParse({
+      ...validMix,
+      lines: exampleLines(51),
+    });
+    expect(
+      result.error?.issues.map((issue) => ({
+        path: issue.path,
+        message: issue.message,
+      })),
+    ).toEqual([{ path: ['lines'], message: 'mix_design_lines_too_many' }]);
   });
 
   test('treats the same id in another letter case as a duplicate', () => {

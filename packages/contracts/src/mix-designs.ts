@@ -33,6 +33,12 @@ export const mixDesignLineInput = z.object({
 });
 export type MixDesignLineInput = z.infer<typeof mixDesignLineInput>;
 
+/**
+ * The most lines a mix design holds. A real recipe has under a dozen; the cap bounds
+ * what one save sends. public.save_mix_design() refuses more with the same message.
+ */
+export const MIX_DESIGN_MAX_LINES = 50;
+
 /** A mix design header and its lines, at most one line per material. */
 export const mixDesignInput = z.object({
   name: entityName,
@@ -42,6 +48,7 @@ export const mixDesignInput = z.object({
   lines: z
     .array(mixDesignLineInput, { error: 'mix_design_lines_invalid' })
     .min(1, { error: 'mix_design_lines_empty' })
+    .max(MIX_DESIGN_MAX_LINES, { error: 'mix_design_lines_too_many' })
     .superRefine((lines, ctx) => {
       const seen = new Set<string>();
       lines.forEach((line, index) => {

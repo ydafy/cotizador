@@ -6,7 +6,7 @@
 -- the same company, a user of another company, a user with no company, anon and
 -- service_role cannot.
 begin;
-select plan(40);
+select plan(50);
 
 -- Fixtures, as in mix_design_lines.test.sql: `ca…`/`cb…` are companies A and B, `0a…`
 -- users of company A, `0b…` of company B, and `0c…` a user with no company. `a1…`/`b1…`
@@ -243,6 +243,88 @@ select throws_ok(
      ) $$,
   '22023', 'mix_design_lines_empty',
   'a mix design without lines is refused'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla larga', 250, 10, 19,
+       (select jsonb_agg(jsonb_build_object('material_id', gen_random_uuid(), 'quantity_per_m3', '1'))
+        from generate_series(1, 51))
+     ) $$,
+  '22023', 'mix_design_lines_too_many',
+  'a mix design with 51 lines is refused'
+);
+-- Fifty lines pass the cap and reach the foreign key, because the ids name no material.
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla de cincuenta', 250, 10, 19,
+       (select jsonb_agg(jsonb_build_object('material_id', gen_random_uuid(), 'quantity_per_m3', '1'))
+        from generate_series(1, 50))
+     ) $$,
+  '23503', null,
+  'a mix design with 50 lines passes the line cap'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla con renglón nulo', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"}, null]'
+     ) $$,
+  '22023', 'mix_design_line_invalid',
+  'a null line is refused by name'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, 'Mezcla con id numérico', 250, 10, 19,
+       '[{"material_id": 1, "quantity_per_m3": "1"}]'
+     ) $$,
+  '22023', 'mix_design_line_invalid',
+  'a line whose material id is not a string is refused by name'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
+       'Mezcla a medias', 200, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"},
+         {"quantity_per_m3": "1"}]'
+     ) $$,
+  '22023', 'mix_design_line_invalid',
+  'an edit with a line without a material id is refused by name'
+);
+select is(
+  (select count(*)::int from public.mix_design_lines l join saved s on s.id = l.mix_design_id where s.label = 'original'),
+  2,
+  'the refused edit left the lines as they were'
+);
+
+-- Names are compared trimmed of every Unicode space the app's trim removes (S5, S11).
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, E'Mezcla nueva\u00a0', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"}]'
+     ) $$,
+  '23514', null,
+  'a mix design name with a trailing no-break space is refused (S11)'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, E'Mezcla nueva\t', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"}]'
+     ) $$,
+  '23514', null,
+  'a mix design name with a trailing tab is refused (S11)'
+);
+select throws_ok(
+  $$ select public.save_mix_design(
+       'ca000000-0000-4000-8000-000000000000', null, E'\t', 250, 10, 19,
+       '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1"}]'
+     ) $$,
+  '23514', null,
+  'a whitespace-only mix design name is refused (S5)'
+);
+select throws_ok(
+  $$ insert into public.materials (company_id, name, kind, quantity_unit)
+     values ('ca000000-0000-4000-8000-000000000000', E'Cemento de ejemplo\u00a0', 'cement', 'kg') $$,
+  '23514', null,
+  'a material name with a trailing no-break space is refused (S11)'
 );
 select throws_ok(
   $$ select public.save_mix_design(
