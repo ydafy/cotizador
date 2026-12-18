@@ -373,7 +373,10 @@ execute function private.stamp_mix_design_archive();
 -- another mix design. `lines` is a JSON array of {material_id, quantity_per_m3}, with the
 -- quantity as exact text (ADR 0004). It holds at most 50 lines, as the mixDesignInput
 -- contract in packages/contracts, and each line is an object with a string material_id;
--- anything else is refused by name before any write. An edit updates the quantity of a line it keeps,
+-- an empty array, too many lines, a malformed line, or a repeated material is refused by
+-- name before any write. A material_id that is not a uuid, or a missing, non-numeric, or
+-- non-positive quantity fails on its cast or check instead, and the save still writes
+-- nothing. An edit updates the quantity of a line it keeps,
 -- adds a new material and deletes a line it no longer lists. Archiving stays a plain
 -- update of archived_at, and an edit leaves archived_at as it is.
 --
