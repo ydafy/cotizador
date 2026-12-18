@@ -110,6 +110,53 @@ describe('minimum app version guard (probes)', () => {
     ]);
   });
 
+  it('keeps a comment marker inside a string as string content', () => {
+    const update =
+      "update public.app_versions set min_version = '2.0.0' where platform = 'android';";
+    for (const comment of [
+      "comment on table public.app_versions is 'Global versions -- one row per platform';",
+      "comment on table public.app_versions is 'Global versions, one row per platform';",
+    ])
+      expect(check('1.0.0', `${comment}\n${update}`)).toEqual([
+        'm.sql: minimum 2.0.0 is above the app version 1.0.0 (apps/mobile/app.json)',
+      ]);
+  });
+
+  it('reads a dollar-quoted minimum', () => {
+    for (const literal of ['$$2.0.0$$', '$v$2.0.0$v$'])
+      expect(
+        check(
+          '1.0.0',
+          `update public.app_versions set min_version = ${literal} where platform = 'android';`,
+        ),
+      ).toEqual([
+        'm.sql: minimum 2.0.0 is above the app version 1.0.0 (apps/mobile/app.json)',
+      ]);
+    expect(
+      check(
+        '1.0.0',
+        "update public.app_versions set min_version = $$1.0.0$$ where platform = 'android';",
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not split a statement on a semicolon inside a string', () => {
+    expect(
+      check(
+        '1.0.0',
+        "insert into public.releases (note) values ('a; update public.app_versions set min_version = ''9.0.0''');",
+      ),
+    ).toEqual([]);
+    expect(
+      check(
+        '1.0.0',
+        "insert into public.app_versions (platform, min_version, note) values ('android', '2.0.0', 'x; y');",
+      ),
+    ).toEqual([
+      'm.sql: minimum 2.0.0 is above the app version 1.0.0 (apps/mobile/app.json)',
+    ]);
+  });
+
   it('ignores versions in statements about other tables and in comments', () => {
     expect(
       check(

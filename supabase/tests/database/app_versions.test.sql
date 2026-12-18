@@ -5,6 +5,13 @@
 begin;
 select plan(37);
 
+-- Fixture rows, so the test depends on no migration's value: one row per platform
+-- with no minimum. The rollback at the end keeps the deployed minimums.
+insert into public.app_versions (platform, min_version) values
+  ('android', null),
+  ('ios', null)
+on conflict (platform) do update set min_version = excluded.min_version;
+
 -- Fixtures, as in companies.test.sql: `ca…`/`cb…` are companies A and B, `0a…` users
 -- of company A, `0b…` of company B, and `0c…` a user with no company.
 insert into public.companies (id, name) values
@@ -38,8 +45,7 @@ set local request.jwt.claims to '{"sub": "0b000000-0000-4000-8000-000000000001",
 do $$ begin perform public.claim_invitation(); end $$;
 reset role;
 
--- The migration creates one row per platform with no minimum, so every version runs.
--- Each read below expects these rows.
+-- Each read below expects the fixture rows: one per platform with no minimum.
 create temp table expected_rows as
 select * from (values ('android', null::text), ('ios', null::text)) as v (platform, min_version);
 grant select on expected_rows to anon, authenticated;
@@ -240,7 +246,7 @@ select throws_ok(
   'service_role cannot change a minimum'
 );
 
--- A row nobody changed: every refusal above left both rows as the migration wrote them.
+-- A row nobody changed: every refusal above left both fixture rows as they were.
 reset role;
 select results_eq(
   'select platform::text, min_version from public.app_versions order by platform',
