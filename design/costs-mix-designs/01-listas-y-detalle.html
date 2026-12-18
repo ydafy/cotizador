@@ -44,10 +44,16 @@ ul,ol{list-style:none}
 
 /* Phone */
 .phone{position:relative;width:390px;height:780px;border:var(--border-width-strong) solid var(--color-border);border-radius:32px;overflow:hidden;background:var(--color-background);display:flex;flex-direction:column}
-.appbar{flex:none;background:var(--color-header);color:var(--color-on-header);padding:0 var(--space-l) var(--space-m)}
-.sb{height:32px;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 var(--font-family-sans);padding:0 var(--space-s)}
-.ab{display:flex;align-items:center;justify-content:space-between;gap:var(--space-s);min-height:24px}
-.brand{font:700 13px/1 var(--font-family-slab);letter-spacing:.05em}
+.appbar{flex:none;background:var(--color-header);color:var(--color-on-header);padding:0 var(--space-xs) var(--space-xs)}
+.sb{height:32px;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 var(--font-family-sans);padding:0 var(--space-l)}
+/* ScreenHeader: left slot (back), centered title, right slot (contextual action). */
+.hdr{display:grid;grid-template-columns:80px minmax(0,1fr) 80px;align-items:center;min-height:48px}
+.hdr-l{display:flex;justify-content:flex-start}
+.hdr-r{display:flex;justify-content:flex-end}
+.hdr-t{font:700 17px/1.2 var(--font-family-slab);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr-btn{min-width:44px;min-height:44px;border:0;background:none;padding:0 var(--space-s);color:var(--color-on-header);display:flex;align-items:center;justify-content:center;font:700 16px/1.25 var(--font-family-sans);cursor:pointer}
+.hdr-btn .i{width:22px;height:22px}
+.hdr-btn:focus-visible{outline-color:var(--color-on-header);outline-offset:-3px}
 .scroll{flex:1;overflow:auto;padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-l)}
 .stack{display:flex;flex-direction:column;gap:var(--space-s)}
 .stack-xs{display:flex;flex-direction:column;gap:var(--space-xs)}
@@ -177,6 +183,8 @@ ul,ol{list-style:none}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 2.5 18.5 17.5H1.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 8v4.5M10 14.5v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M13 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1.8" fill="currentColor"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/><circle cx="16" cy="10" r="1.8" fill="currentColor"/></symbol>
   <symbol id="i-chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
   <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2"/></symbol>
   <symbol id="i-check" viewBox="0 0 20 20"><path d="M3 10.5l4.5 4.5L17 5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
@@ -201,7 +209,7 @@ ul,ol{list-style:none}
   <div class="frames">
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 1, Inicio del dueño">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr"><span class="hdr-l"></span><h3 class="hdr-t">Inicio</h3><span class="hdr-r"></span></div></div>
         <div class="scroll">
           <div class="stack-xs"><h3 class="title">Hola, Ramiro</h3><p class="body">Concretos del Bajío</p><p class="label">Dueño</p></div>
           <section class="stack" aria-labelledby="h1c">
@@ -222,16 +230,14 @@ ul,ol{list-style:none}
 
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 2, Insumos vacío">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr"><span class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i"><use href="#i-back"/></svg></button></span><h3 class="hdr-t">Insumos</h3><span class="hdr-r"><button class="hdr-btn" aria-label="Agregar insumo"><svg class="i"><use href="#i-plus"/></svg></button></span></div></div>
         <div class="scroll">
-          <div class="stack-xs"><h3 class="title">Insumos</h3><p class="caption">Concretos del Bajío</p></div>
           <section class="ch card" aria-labelledby="h2e">
             <h4 class="title" id="h2e">Aún no tienes insumos</h4>
             <p class="body">Agrega cada material que compras: cemento, arena, grava, agua y aditivos. Después le pones su precio.</p>
             <p class="caption">Tu lista empieza vacía para que quede igual a tu planta.</p>
             <button class="ch btn primary"><svg class="i"><use href="#i-plus"/></svg>Agregar insumo</button>
           </section>
-          <button class="ch btn">Regresar</button>
         </div>
       </div>
       <figcaption><b>2 · Insumos, estado vacío (S3)</b>La lista empieza vacía: el sistema no precarga materiales. Dice qué va aquí y da la primera acción.</figcaption>
@@ -239,9 +245,8 @@ ul,ol{list-style:none}
 
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 3, Nuevo insumo">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr"><span class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i"><use href="#i-back"/></svg></button></span><h3 class="hdr-t">Nuevo insumo</h3><span class="hdr-r"></span></div></div>
         <div class="scroll">
-          <h3 class="title">Nuevo insumo</h3>
           <div class="field"><label class="label" for="f3n">Nombre</label><div class="input"><input id="f3n" value="Arena de río"></div></div>
           <div class="field"><span class="label" id="f3t">Tipo</span>
             <div class="opts" role="radiogroup" aria-labelledby="f3t">
@@ -266,9 +271,9 @@ ul,ol{list-style:none}
   <div class="frames">
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 4, Lista de insumos">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr"><span class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i"><use href="#i-back"/></svg></button></span><h3 class="hdr-t">Insumos</h3><span class="hdr-r"><button class="hdr-btn" aria-label="Agregar insumo"><svg class="i"><use href="#i-plus"/></svg></button></span></div></div>
         <div class="scroll">
-          <div class="between"><h3 class="title">Insumos</h3><span class="caption">6 insumos</span></div>
+          <p class="caption">6 insumos</p>
           <div class="ch notice danger" role="status"><svg class="i"><use href="#i-err"/></svg><div class="notice-b"><p class="t">No pudimos actualizar la lista</p><p class="caption">Revisa tu conexión. Ves lo que cargaste a las 9:32.</p><button class="link">Reintentar</button></div></div>
           <button class="ch btn primary"><svg class="i"><use href="#i-plus"/></svg>Agregar insumo</button>
           <ul class="list">
@@ -286,9 +291,9 @@ ul,ol{list-style:none}
 
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 5, Detalle de Cemento CPC 30R">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr"><span class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i"><use href="#i-back"/></svg></button></span><h3 class="hdr-t">Cemento CPC 30R</h3><span class="hdr-r"></span></div></div>
         <div class="scroll">
-          <div class="stack-xs"><h3 class="title">Cemento CPC 30R</h3><p class="caption">Cemento · se mezcla en kg</p></div>
+          <p class="caption">Cemento · se mezcla en kg</p>
           <section class="ch card" aria-labelledby="h5v">
             <h4 class="label" id="h5v">Precio vigente</h4>
             <p class="num heading">$3,450.00</p>
@@ -308,7 +313,6 @@ ul,ol{list-style:none}
             </table>
             <p class="caption">Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha.</p>
           </section>
-          <button class="ch btn">Regresar</button>
         </div>
       </div>
       <figcaption><b>5 · Detalle del insumo e historial (S4)</b>Vigente es el de fecha más reciente que no está en el futuro; el del 1 ene 2027 queda programado. Sin botones de editar o borrar.</figcaption>
@@ -316,9 +320,9 @@ ul,ol{list-style:none}
 
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 6, Nuevo precio">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr"><span class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i"><use href="#i-back"/></svg></button></span><h3 class="hdr-t">Nuevo precio</h3><span class="hdr-r"></span></div></div>
         <div class="scroll">
-          <div class="stack-xs"><h3 class="title">Nuevo precio</h3><p class="caption">Cemento CPC 40 · hoy $245.00 por bulto de 50 kg</p></div>
+          <p class="caption">Cemento CPC 40 · hoy $245.00 por bulto de 50 kg</p>
           <div class="ch notice danger" role="alert"><svg class="i"><use href="#i-err"/></svg><div class="notice-b"><p class="t">No se guardó el precio</p><p class="caption">Revisa tu conexión y vuelve a intentar. Lo que capturaste sigue aquí.</p></div></div>
           <div class="field"><label class="label" for="f6p">Precio</label><div class="input"><span class="affix">$</span><input id="f6p" value="252.00" inputmode="decimal"><span class="affix">MXN</span></div></div>
           <div class="field"><span class="label" id="f6u">Unidad de compra</span>
@@ -342,9 +346,9 @@ ul,ol{list-style:none}
   <div class="frames">
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 7, Lista de mezclas">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr"><span class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i"><use href="#i-back"/></svg></button></span><h3 class="hdr-t">Mezclas</h3><span class="hdr-r"><button class="hdr-btn" aria-label="Nueva mezcla"><svg class="i"><use href="#i-plus"/></svg></button></span></div></div>
         <div class="scroll">
-          <div class="between"><h3 class="title">Mezclas</h3><span class="caption">3 activas</span></div>
+          <p class="caption">3 activas</p>
           <div class="ch toast" role="status"><svg class="i"><use href="#i-check"/></svg><p>Archivaste «f'c 150 · Rev. 10 · TMA 19». Ya no aparece en esta lista; no se borró.</p></div>
           <button class="ch btn primary"><svg class="i"><use href="#i-plus"/></svg>Nueva mezcla</button>
           <ul class="list">
@@ -352,7 +356,6 @@ ul,ol{list-style:none}
             <li><a class="ch item" href="#"><span class="item-t"><b>f'c 200 · Rev. 14 · TMA 19</b><span class="caption">5 insumos por m³</span></span><svg class="chev"><use href="#i-chev"/></svg></a></li>
             <li><a class="ch item" href="#"><span class="item-t"><b>f'c 300 · Rev. 12 · TMA 19</b><span class="caption">4 insumos por m³</span></span><svg class="chev"><use href="#i-chev"/></svg></a></li>
           </ul>
-          <button class="ch btn">Regresar</button>
         </div>
       </div>
       <figcaption><b>7 · Lista de mezclas</b>Confirmación tras archivar. La mezcla con un insumo sin precio lo avisa con ícono y texto. Ningún monto por m³ (S8).</figcaption>
@@ -360,13 +363,12 @@ ul,ol{list-style:none}
 
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 8, Detalle de mezcla con confirmación de archivar">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr" aria-hidden="true"><span class="hdr-l"><button class="hdr-btn" aria-label="Regresar" tabindex="-1"><svg class="i"><use href="#i-back"/></svg></button></span><h3 class="hdr-t">f'c 250 · Rev. 10 · TMA 19</h3><span class="hdr-r"><button class="hdr-btn" aria-label="Más acciones" aria-haspopup="menu" tabindex="-1"><svg class="i"><use href="#i-more"/></svg></button></span></div></div>
         <div class="scroll" aria-hidden="true">
-          <h3 class="title">f'c 250 · Rev. 10 · TMA 19</h3>
           <div class="facts"><div class="fact"><span class="caption">f'c</span><span class="v">250 kg/cm²</span></div><div class="fact"><span class="caption">Revenimiento</span><span class="v">10 cm</span></div><div class="fact"><span class="caption">TMA</span><span class="v">19 mm</span></div></div>
           <table class="tbl"><thead><tr><th>Insumo</th><th class="r">Por m³</th></tr></thead><tbody>
             <tr><td>Cemento CPC 30R</td><td class="r num">330 kg</td></tr><tr><td>Arena de río</td><td class="r num">800 kg</td></tr><tr><td>Grava 3/4"</td><td class="r num">950 kg</td></tr><tr><td>Agua</td><td class="r num">205 L</td></tr><tr><td>Aditivo reductor de agua</td><td class="r num">1.6 L</td></tr></tbody></table>
-          <div class="three"><button class="ch btn" tabindex="-1">Editar</button><button class="ch btn" tabindex="-1">Duplicar</button><button class="ch btn" tabindex="-1">Archivar</button></div>
+          <button class="ch btn" tabindex="-1">Editar</button>
         </div>
         <div class="scrim center">
           <div class="ch dialog" role="alertdialog" aria-modal="true" aria-labelledby="d8t" aria-describedby="d8d">
@@ -377,14 +379,14 @@ ul,ol{list-style:none}
           </div>
         </div>
       </div>
-      <figcaption><b>8 · Detalle de la mezcla y archivar (S5)</b>Detalle: f'c, revenimiento, TMA y renglones. Archivar pide confirmación y dice la consecuencia; el foco empieza en Cancelar.</figcaption>
+      <figcaption><b>8 · Detalle de la mezcla y archivar (S5)</b>Detalle: f'c, revenimiento, TMA y renglones. Duplicar y Archivar van en el menú ⋯ del encabezado. Archivar pide confirmación y dice la consecuencia; el foco empieza en Cancelar.</figcaption>
     </figure>
 
     <figure class="frame">
       <div class="phone" role="region" aria-label="Pantalla 9, Mezcla duplicada en edición">
-        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="ab"><span class="brand">Cotizador</span></div></div>
+        <div class="appbar"><div class="sb"><span>9:41</span><span>5G</span></div><div class="hdr"><span class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i"><use href="#i-back"/></svg></button></span><h3 class="hdr-t">Nueva mezcla (copia)</h3><span class="hdr-r"></span></div></div>
         <div class="scroll">
-          <div class="stack-xs"><h3 class="title">Nueva mezcla (copia)</h3><p class="caption">Copiamos los 5 renglones de «f'c 250 · Rev. 10 · TMA 19». Ponle otro nombre: debe ser único.</p></div>
+          <div class="stack-xs"><p class="caption">Copiamos los 5 renglones de «f'c 250 · Rev. 10 · TMA 19». Ponle otro nombre: debe ser único.</p></div>
           <div class="field"><label class="label" for="f9n">Nombre</label><div class="input is-focus"><input id="f9n" value="f'c 250 · Rev. 14 · TMA 19"></div></div>
           <div class="three">
             <div class="field"><label class="label" for="f9f">f'c</label><div class="input"><input id="f9f" value="250" inputmode="numeric"><span class="affix">kg/cm²</span></div></div>
