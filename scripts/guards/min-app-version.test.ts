@@ -14,6 +14,29 @@ const check = (appVersion: string, sql: string, path = 'm.sql') =>
   findMinimumsAboveAppVersion({ appVersion, sources: [{ path, sql }] });
 
 describe('minimum app version guard (probes)', () => {
+  it('reads only what a write to app_versions sets', () => {
+    for (const sql of [
+      // reads app_versions but writes another table
+      "insert into public.other select platform from public.app_versions where min_version = '9.0.0';",
+      // a version in the where clause is not a minimum
+      "update public.app_versions set min_version = null where min_version = '9.0.0';",
+      // block comments are not SQL
+      "/* update public.app_versions set min_version = '9.0.0'; */ select 1;",
+    ])
+      expect(check('0.1.0', sql)).toEqual([]);
+  });
+
+  it('reads the quoted names that generated migrations use', () => {
+    expect(
+      check(
+        '0.1.0',
+        `INSERT INTO "public"."app_versions" (platform, min_version) VALUES ('ios', '0.2.0');`,
+      ),
+    ).toEqual([
+      'm.sql: minimum 0.2.0 is above the app version 0.1.0 (apps/mobile/app.json)',
+    ]);
+  });
+
   it('reports a minimum above the app version, with its file', () => {
     expect(
       check(

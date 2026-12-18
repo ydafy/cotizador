@@ -6,7 +6,11 @@
 export type SqlSource = { path: string; sql: string };
 
 const VERSION_LITERAL = /'(\d+)\.(\d+)\.(\d+)'/g;
-const WRITES_APP_VERSIONS = /\b(insert|update)\b[\s\S]*\bapp_versions\b/i;
+// A statement that starts by writing app_versions, with or without the schema
+// and the quotes that generated migrations add.
+const WRITES_APP_VERSIONS =
+  /^\s*(?:insert\s+into|update)\s+(?:"?public"?\s*\.\s*)?"?app_versions"?(?![\w"])/i;
+const WHERE_CLAUSE = /\bwhere\b[\s\S]*$/i;
 
 const parse = (version: string): [number, number, number] => {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version.trim());
@@ -25,8 +29,12 @@ const isAbove = (
   return false;
 };
 
-// Every `'major.minor.patch'` literal in a statement that inserts into or
-// updates app_versions, after removing line comments.
+// Every `'major.minor.patch'` literal that a statement starting with
+// `insert into app_versions` or `update app_versions` sets, so the literals of
+// a `where` clause do not count. It reads SQL as text: it removes `--` and
+// `/* */` comments and splits statements on `;` without parsing string
+// literals, so a `--` or `;` inside a string can make it fail when nothing is
+// wrong. It never passes a minimum above the app version written as a literal.
 export function findMinimumsAboveAppVersion(input: {
   appVersion: string;
   sources: SqlSource[];
@@ -34,12 +42,16 @@ export function findMinimumsAboveAppVersion(input: {
   const appVersion = parse(input.appVersion);
   const problems: string[] = [];
   for (const source of input.sources) {
-    const statements = source.sql.replace(/--[^\n]*/g, '').split(';');
+    const statements = source.sql
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/--[^\n]*/g, '')
+      .split(';');
     for (const statement of statements) {
       if (!WRITES_APP_VERSIONS.test(statement)) continue;
-      for (const [, major, minor, patch] of statement.matchAll(
-        VERSION_LITERAL,
-      )) {
+      const written = /^\s*update/i.test(statement)
+        ? statement.replace(WHERE_CLAUSE, '')
+        : statement;
+      for (const [, major, minor, patch] of written.matchAll(VERSION_LITERAL)) {
         const minimum: [number, number, number] = [
           Number(major),
           Number(minor),
