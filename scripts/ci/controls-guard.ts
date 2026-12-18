@@ -29,8 +29,8 @@ import { parseArgs } from 'node:util';
 const VENDOR_SKILLS = ['.agents/skills/pr-review-discipline/**'];
 
 // Changing any of these paths changes a control. Globs as Bun.Glob reads them.
-// A package.json counts only through its `scripts` and `lint-staged` fields
-// (manifestControlChanged), so it is not here.
+// A package.json counts only through its control fields (MANIFEST_FIELDS), so
+// it is not here.
 export const CONTROL_PATHS = [
   // Workflows, templates and every other GitHub setting in the repository.
   '.github/**',
@@ -70,6 +70,8 @@ export const CONTROL_PATHS = [
   'apps/mobile/.eas/workflows/**',
   // Bun settings, such as the minimum age of a package version.
   'bunfig.toml',
+  // npm settings, which Bun also reads, such as the registry it installs from.
+  '**/.npmrc',
   // Renovate's update rules, such as which updates merge on their own.
   'renovate.json',
   // Agent instructions and the rules in them.
@@ -79,6 +81,10 @@ export const CONTROL_PATHS = [
   // The vendor skill pr-reviewer runs, and its pin.
   'skills-lock.json',
   ...VENDOR_SKILLS,
+  // Patches of dependencies, which `patchedDependencies` applies at install
+  // time. `bun patch` writes them to the root `patches` folder, but the field
+  // can point at a patch file anywhere.
+  '**/*.patch',
 ];
 
 // Patterns that match no tracked file today, kept so a new file of that kind
@@ -90,6 +96,10 @@ export const EMPTY_CONTROL_PATHS: Record<string, string> = {
     'Prettier also reads prettier.config.*; the repository uses .prettierrc.js',
   '**/turbo.jsonc':
     'Turborepo also reads turbo.jsonc; the repository uses turbo.json',
+  '**/.npmrc':
+    'Bun reads .npmrc, which can change the registry; the repository has none',
+  '**/*.patch':
+    '`patchedDependencies` applies these patches; the repository has none yet',
 };
 
 // Our own skills are not controls, even their AGENTS.md files.
@@ -115,8 +125,25 @@ export const LEFT_OUT: Record<string, string> = {
 const LABEL = 'maintainer-approved';
 const NO_CONTROL = 'no control path changed: no maintainer approval needed';
 const APPROVED = `changes a control path and has the ${LABEL} label`;
-// `prettier` is a Prettier config, which Prettier reads before its config files.
-const MANIFEST_FIELDS = ['scripts', 'lint-staged', 'prettier'];
+// The package.json fields that are controls. `prettier` is a Prettier config,
+// which Prettier reads before its config files. The others decide what an
+// install runs and fetches: `trustedDependencies` lets a dependency run its
+// lifecycle scripts, `overrides` and `resolutions` replace a dependency's
+// version, and `patchedDependencies` patches its code.
+const MANIFEST_FIELDS = [
+  'scripts',
+  'lint-staged',
+  'prettier',
+  'trustedDependencies',
+  'overrides',
+  'resolutions',
+  'patchedDependencies',
+];
+// The changed fields of a package.json side that is not a JSON object: the
+// guard cannot tell what it runs, so it counts as a change.
+export const NOT_A_JSON_OBJECT = 'not-a-json-object';
+// The control fields of a package.json that changed, or NOT_A_JSON_OBJECT.
+export type ManifestChange = string[] | typeof NOT_A_JSON_OBJECT;
 const USAGE = [
   'usage: bun scripts/ci/controls-guard.ts --pr <number>',
   '       bun scripts/ci/controls-guard.ts --input <state.json>',
@@ -130,8 +157,13 @@ const ownSkillGlobs = globs(OWN_SKILLS);
 const matches = (list: Bun.Glob[], path: string) =>
   list.some((glob) => glob.match(path));
 
+// A patch changes dependency code at install time wherever it lives, so the
+// own-skills exclusion below never applies to it.
+const patchGlob = new Bun.Glob('**/*.patch');
+
 export function isControlPath(path: string): boolean {
   if (matches(vendorGlobs, path)) return true;
+  if (patchGlob.match(path)) return true;
   if (matches(ownSkillGlobs, path)) return false;
   return matches(controlGlobs, path);
 }
@@ -158,22 +190,30 @@ function readManifest(
   }
 }
 
-// Whether a package.json change touches a control: its `scripts` or
-// `lint-staged` field differs between the base and the head, compared deeply
-// and without regard to key order. null is a side where the file does not
-// exist, so an added or deleted file counts when the other side has either
-// field. A side that is not a JSON object counts as a change: the guard cannot
-// tell what it runs.
+// The control fields (MANIFEST_FIELDS) of a package.json that differ between
+// the base and the head, compared deeply and without regard to key order.
+// null is a side where the file does not exist, so an added or deleted file
+// counts when the other side has a control field. A side that is not a JSON
+// object gives NOT_A_JSON_OBJECT.
+function changedManifestFields(
+  base: string | null,
+  head: string | null,
+): ManifestChange {
+  const before = readManifest(base);
+  const after = readManifest(head);
+  if (before === undefined || after === undefined) return NOT_A_JSON_OBJECT;
+  return MANIFEST_FIELDS.filter(
+    (field) => !Bun.deepEquals(before[field], after[field]),
+  );
+}
+
+// Whether a package.json change touches a control (changedManifestFields).
 export function manifestControlChanged(
   base: string | null,
   head: string | null,
 ): boolean {
-  const before = readManifest(base);
-  const after = readManifest(head);
-  if (before === undefined || after === undefined) return true;
-  return MANIFEST_FIELDS.some(
-    (field) => !Bun.deepEquals(before[field], after[field]),
-  );
+  const fields = changedManifestFields(base, head);
+  return fields === NOT_A_JSON_OBJECT || fields.length > 0;
 }
 
 export type GuardState = {
@@ -181,8 +221,11 @@ export type GuardState = {
   // Paths the pull request changes, old and new names of a move.
   files: string[];
   labels: string[];
-  // The package.json paths whose `scripts` or `lint-staged` changed.
+  // The package.json paths whose control fields changed.
   manifestControls?: string[];
+  // The control fields that changed, per path, or NOT_A_JSON_OBJECT. A path
+  // missing here, or with no field named, gets a generic line.
+  manifestFields?: Record<string, ManifestChange>;
   headSha?: string;
   // Read only when a control changed and the label is on the pull request.
   approval?: Approval;
@@ -209,8 +252,10 @@ export function decideGuard(state: GuardState): GuardResult {
     ...new Set([
       ...state.files
         .filter((path) => isControlPath(path) || manifests.includes(path))
-        .map((path) => controlLine(path, manifests)),
-      ...manifests.map((path) => controlLine(path, manifests)),
+        .map((path) => controlLine(path, manifests, state.manifestFields)),
+      ...manifests.map((path) =>
+        controlLine(path, manifests, state.manifestFields),
+      ),
     ]),
   ];
   if (lines.length === 0) return { exitCode: 0, lines: [NO_CONTROL] };
@@ -243,14 +288,33 @@ export function decideGuard(state: GuardState): GuardResult {
 
 const isAfter = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
-function controlLine(path: string, manifests: string[]): string {
-  return manifests.includes(path) && !isControlPath(path)
-    ? `control path: ${path} (scripts or lint-staged changed)`
-    : `control path: ${path}`;
+function controlLine(
+  path: string,
+  manifests: string[],
+  fields: Record<string, ManifestChange> = {},
+): string {
+  if (!manifests.includes(path) || isControlPath(path))
+    return `control path: ${path}`;
+  const changed = Object.hasOwn(fields, path) ? fields[path] : undefined;
+  const reason =
+    changed === NOT_A_JSON_OBJECT
+      ? 'not a JSON object'
+      : changed === undefined || changed.length === 0
+        ? 'a control field changed'
+        : `${changed.join(', ')} changed`;
+  return `control path: ${path} (${reason})`;
 }
 
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+const isManifestChangeRecord = (
+  value: unknown,
+): value is Record<string, ManifestChange> =>
+  isRecord(value) &&
+  Object.values(value).every(
+    (change) => change === NOT_A_JSON_OBJECT || isStringArray(change),
+  );
 
 // A saved state from --input, checked before it is trusted.
 export function parseGuardState(value: unknown): GuardState {
@@ -264,16 +328,21 @@ export function parseGuardState(value: unknown): GuardState {
       value.manifestControls === undefined ||
       isStringArray(value.manifestControls)
     ) ||
+    !(
+      value.manifestFields === undefined ||
+      isManifestChangeRecord(value.manifestFields)
+    ) ||
     !(value.approval === undefined || isApproval(value.approval))
   )
     throw new Error(
-      'the state needs pr (an integer), files and labels (string arrays), and optional manifestControls (a string array) and approval',
+      `the state needs pr (an integer), files and labels (string arrays), and optional manifestControls (a string array), manifestFields (by path, a string array or "${NOT_A_JSON_OBJECT}") and approval`,
     );
   return {
     pr: value.pr,
     files: value.files,
     labels: value.labels,
     manifestControls: value.manifestControls,
+    manifestFields: value.manifestFields,
     approval: value.approval,
   };
 }
@@ -362,16 +431,18 @@ function readFileAt(gh: Exec, repo: string, path: string, sha: string) {
   );
 }
 
-// The package.json paths of the pull request whose scripts or lint-staged
-// changed. The base side is the old name of a move, and is absent for an
-// added or copied file; the head side is absent for a removed file.
+// The package.json paths of the pull request whose control fields changed,
+// and those fields per path. The base side is the old name of a move, and is
+// absent for an added or copied file; the head side is absent for a removed
+// file.
 function readManifestControls(
   gh: Exec,
   repo: string,
   pull: PullRequest,
   entries: FileEntry[],
-): string[] {
+): { controls: string[]; fields: Record<string, ManifestChange> } {
   const controls: string[] = [];
+  const fields: Record<string, ManifestChange> = {};
   for (const { name, previous, status } of entries) {
     const basePath =
       status === 'added' || status === 'copied' ? null : (previous ?? name);
@@ -389,11 +460,15 @@ function readManifestControls(
       headManifest === null
         ? null
         : readFileAt(gh, repo, headManifest, pull.headSha);
-    if (manifestControlChanged(before, after))
-      for (const path of [headManifest, baseManifest])
-        if (path !== null && !controls.includes(path)) controls.push(path);
+    const changed = changedManifestFields(before, after);
+    if (changed !== NOT_A_JSON_OBJECT && changed.length === 0) continue;
+    for (const path of [headManifest, baseManifest])
+      if (path !== null && !controls.includes(path)) {
+        controls.push(path);
+        fields[path] = changed;
+      }
   }
-  return controls;
+  return { controls, fields };
 }
 
 // The pull request's changed paths, labels and package.json controls, from
@@ -428,11 +503,13 @@ export function readPullRequest(
   const files = entries.flatMap(({ name, previous }) =>
     previous ? [name, previous] : [name],
   );
+  const manifests = readManifestControls(gh, repo, pull, entries);
   return {
     pr,
     files,
     labels: pull.labels,
-    manifestControls: readManifestControls(gh, repo, pull, entries),
+    manifestControls: manifests.controls,
+    manifestFields: manifests.fields,
     headSha: pull.headSha,
   };
 }

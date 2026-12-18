@@ -7,6 +7,7 @@ import {
   CONTROL_PATHS,
   EMPTY_CONTROL_PATHS,
   LEFT_OUT,
+  NOT_A_JSON_OBJECT,
   decideGuard,
   isControlPath,
   manifestControlChanged,
@@ -23,8 +24,8 @@ const APPROVED =
   'changes a control path and has the maintainer-approved label\n';
 const ASK = (pr: number) =>
   `waiting for the maintainer's approval: the maintainer reviews this pull request and runs \`gh pr edit ${pr} --add-label maintainer-approved\`\n`;
-const MANIFEST = (path: string) =>
-  `control path: ${path} (scripts or lint-staged changed)`;
+const MANIFEST = (path: string, fields = 'scripts') =>
+  `control path: ${path} (${fields} changed)`;
 
 const roots: string[] = [];
 afterEach(() => {
@@ -144,6 +145,15 @@ describe('control paths', () => {
     '.agents/skills/pr-review-discipline/SKILL.md',
     '.agents/skills/pr-review-discipline/references/six-fold-evaluation.md',
     '.agents/skills/pr-review-discipline/AGENTS.md',
+    // Bun's patches of dependencies (patchedDependencies), wherever they are.
+    'patches/zod@4.0.0.patch',
+    'zod@4.0.0.patch',
+    'packages/pricing/fixes/zod@4.0.0.patch',
+    // A patch inside our own skills too: patchedDependencies can point there.
+    '.agents/skills/technical-writing/fix.patch',
+    // Bun reads .npmrc, which can change the registry, at any depth.
+    '.npmrc',
+    'apps/admin/.npmrc',
   ];
   for (const path of controls)
     it(`matches ${path}`, () => expect(isControlPath(path)).toBe(true));
@@ -172,8 +182,9 @@ describe('control paths', () => {
     'apps/mobile/eas.json',
     'apps/mobile/.eas/build.yml',
     'tooling.md',
-    // package.json counts only through its scripts and lint-staged fields.
+    // package.json counts only through its control fields.
     'package.json',
+    'docs/patches/notes.md',
     'apps/admin/package.json',
     'bun.lock',
     // Our own skills, even their AGENTS.md files.
@@ -303,6 +314,22 @@ describe('manifestControlChanged', () => {
     ).toBe(false);
   });
 
+  it('counts a changed supply-chain field: trustedDependencies, overrides, resolutions, patchedDependencies', () => {
+    const fields = {
+      trustedDependencies: ['esbuild'],
+      overrides: { zod: '4.0.0' },
+      resolutions: { zod: '4.0.0' },
+      patchedDependencies: { 'zod@4.0.0': 'patches/zod@4.0.0.patch' },
+    };
+    for (const [field, value] of Object.entries(fields)) {
+      const before = manifest({ name: 'cotizador' });
+      const after = manifest({ name: 'cotizador', [field]: value });
+      expect(manifestControlChanged(before, after)).toBe(true);
+      expect(manifestControlChanged(after, before)).toBe(true);
+      expect(manifestControlChanged(after, after)).toBe(false);
+    }
+  });
+
   it('counts a removed scripts field', () => {
     const head = manifest({
       name: 'cotizador',
@@ -334,6 +361,16 @@ describe('manifestControlChanged', () => {
   });
 });
 
+// The first line for a changed apps/admin/package.json with these fields.
+const firstAdminLine = (fields: GuardState['manifestFields']) =>
+  decideGuard({
+    pr: 9,
+    files: ['apps/admin/package.json'],
+    labels: [],
+    manifestControls: ['apps/admin/package.json'],
+    manifestFields: fields,
+  }).lines[0];
+
 describe('decideGuard', () => {
   it('names each control path once, in order, and the label command', () => {
     expect(
@@ -350,6 +387,51 @@ describe('decideGuard', () => {
         ASK(9).trimEnd(),
       ],
     });
+  });
+
+  it('names the manifest fields that changed', () => {
+    const cases: [string[], string][] = [
+      [['prettier'], 'prettier'],
+      [['trustedDependencies'], 'trustedDependencies'],
+      [['scripts', 'overrides'], 'scripts, overrides'],
+    ];
+    for (const [fields, text] of cases)
+      expect(
+        decideGuard({
+          pr: 9,
+          files: ['apps/admin/package.json'],
+          labels: [],
+          manifestControls: ['apps/admin/package.json'],
+          manifestFields: { 'apps/admin/package.json': fields },
+        }),
+      ).toEqual({
+        exitCode: 1,
+        lines: [MANIFEST('apps/admin/package.json', text), ASK(9).trimEnd()],
+      });
+  });
+
+  it('says a side is not a JSON object only for the explicit marker', () => {
+    expect(
+      firstAdminLine({ 'apps/admin/package.json': NOT_A_JSON_OBJECT }),
+    ).toBe('control path: apps/admin/package.json (not a JSON object)');
+    // An empty list names no field, so it gets the generic line.
+    expect(firstAdminLine({ 'apps/admin/package.json': [] })).toBe(
+      'control path: apps/admin/package.json (a control field changed)',
+    );
+  });
+
+  it('says a control field changed when the state does not name the fields', () => {
+    expect(
+      decideGuard({
+        pr: 9,
+        files: ['package.json'],
+        labels: [],
+        manifestControls: ['package.json'],
+      }).lines,
+    ).toEqual([
+      'control path: package.json (a control field changed)',
+      ASK(9).trimEnd(),
+    ]);
   });
 });
 
@@ -416,6 +498,7 @@ describe('controls-guard CLI', () => {
       decide({
         files: ['package.json', 'docs/a.md'],
         manifestControls: ['package.json'],
+        manifestFields: { 'package.json': ['scripts'] },
       }),
     ).toEqual({
       exitCode: 1,
@@ -446,6 +529,58 @@ describe('controls-guard CLI', () => {
         'control path: .agents/skills/pr-review-discipline/SKILL.md\n' +
         'control path: .pi/agents/pr-reviewer.md\n' +
         ASK(7),
+      stderr: '',
+    });
+  });
+
+  it('fails closed with 2 on a malformed manifestFields, naming the expected shape', () => {
+    const STATE_ERROR =
+      'the state needs pr (an integer), files and labels (string arrays), and optional manifestControls (a string array), manifestFields (by path, a string array or "not-a-json-object") and approval\n';
+    const malformed: unknown[] = [
+      'scripts',
+      ['scripts'],
+      { 'package.json': 'scripts' },
+      { 'package.json': 5 },
+      { 'package.json': { scripts: true } },
+      { 'package.json': ['scripts', 1] },
+    ];
+    const file = join(scratch(), 'state.json');
+    for (const manifestFields of malformed) {
+      writeFileSync(
+        file,
+        JSON.stringify({
+          pr: 7,
+          labels: [],
+          files: ['package.json'],
+          manifestControls: ['package.json'],
+          manifestFields,
+        }),
+      );
+      expect(runCli(['--input', file])).toEqual({
+        exitCode: 2,
+        stdout: '',
+        stderr: STATE_ERROR,
+      });
+    }
+  });
+
+  it('reads a saved state with the not-a-JSON-object marker or without manifestFields', () => {
+    expect(
+      decide({
+        files: ['package.json'],
+        manifestControls: ['package.json'],
+        manifestFields: { 'package.json': NOT_A_JSON_OBJECT },
+      }),
+    ).toEqual({
+      exitCode: 1,
+      stdout: `control path: package.json (not a JSON object)\n${ASK(7)}`,
+      stderr: '',
+    });
+    expect(
+      decide({ files: ['package.json'], manifestControls: ['package.json'] }),
+    ).toEqual({
+      exitCode: 1,
+      stdout: `control path: package.json (a control field changed)\n${ASK(7)}`,
       stderr: '',
     });
   });
@@ -693,7 +828,39 @@ describe('runLive', () => {
       { [`${path}@${BASE}`]: before, [`${path}@${HEAD}`]: after },
     );
     expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
-      MANIFEST(path),
+      MANIFEST(path, 'lint-staged'),
+      ASK(7).trimEnd(),
+    ]);
+  });
+
+  it('fails a package.json whose trustedDependencies changed, naming the field', () => {
+    const after = JSON.stringify({
+      ...JSON.parse(ROOT_BASE),
+      trustedDependencies: ['esbuild'],
+    });
+    const { gh } = fakeGh(
+      { changed_files: 1, labels: [] },
+      [['package.json', null, 'modified']],
+      { [`package.json@${BASE}`]: ROOT_BASE, [`package.json@${HEAD}`]: after },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 })).toEqual({
+      exitCode: 1,
+      lines: [
+        MANIFEST('package.json', 'trustedDependencies'),
+        ASK(7).trimEnd(),
+      ],
+      errors: [],
+    });
+  });
+
+  it('fails a package.json it cannot read as a JSON object, saying so', () => {
+    const { gh } = fakeGh(
+      { changed_files: 1, labels: [] },
+      [['package.json', null, 'modified']],
+      { [`package.json@${BASE}`]: ROOT_BASE, [`package.json@${HEAD}`]: '[]' },
+    );
+    expect(runLive(gh, { repo: 'o/r', pr: 7 }).lines).toEqual([
+      'control path: package.json (not a JSON object)',
       ASK(7).trimEnd(),
     ]);
   });
@@ -781,11 +948,160 @@ describe('runLive', () => {
   });
 });
 
+const BASE_REF = '${{ github.event.pull_request.base.sha }}';
+
+type Step = { uses?: unknown; with?: unknown };
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// GitHub resolves action names and input names without regard to case.
+const withOf = (step: Step): Record<string, unknown> =>
+  isObject(step.with)
+    ? Object.fromEntries(
+        Object.entries(step.with).map(([key, value]) => [
+          key.toLowerCase(),
+          value,
+        ]),
+      )
+    : {};
+const isCheckout = (step: Step) =>
+  typeof step.uses === 'string' &&
+  step.uses.toLowerCase().split('@')[0] === 'actions/checkout';
+
+// Every step of every job of a parsed workflow.
+function workflowSteps(workflow: string): Step[] {
+  const parsed: unknown = Bun.YAML.parse(workflow);
+  if (!isObject(parsed) || !isObject(parsed.jobs)) return [];
+  return Object.values(parsed.jobs).flatMap((job) =>
+    isObject(job) && Array.isArray(job.steps)
+      ? job.steps.filter((step): step is Step => isObject(step))
+      : [],
+  );
+}
+
+// Whether a workflow checks out only the base commit, read from its parsed
+// YAML so quoting and flow style cannot hide a step: exactly one step uses
+// actions/checkout, with `ref` equal to the base commit and no persisted
+// credentials, no other step passes a `ref`, and the text never names the
+// head or the merge commit.
+function checksOutOnlyTheBase(workflow: string): boolean {
+  const steps = workflowSteps(workflow);
+  const checkouts = steps.filter(isCheckout);
+  const [checkout] = checkouts;
+  return (
+    checkouts.length === 1 &&
+    checkout !== undefined &&
+    withOf(checkout).ref === BASE_REF &&
+    withOf(checkout)['persist-credentials'] === false &&
+    steps.every(
+      (step) => step === checkout || !Object.hasOwn(withOf(step), 'ref'),
+    ) &&
+    !/pull_request\.head|head_ref|merge_commit_sha|refs\/pull\/|\bpull\/[^/\n]+\/(head|merge)\b|pr\s+checkout/i.test(
+      workflow,
+    )
+  );
+}
+
 describe('the controls-guard workflow', () => {
   const workflow = readFileSync(
     join(REPO_ROOT, '.github', 'workflows', 'controls-guard.yml'),
     'utf8',
   );
+  const extraCheckout = (ref: string) =>
+    workflow.replace(
+      '      # The script imports nothing',
+      `      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n          ref: ${ref}\n      # The script imports nothing`,
+    );
+
+  const fetch = (ref: string) =>
+    workflow.replace(
+      '      # The script imports nothing',
+      `      - run: git fetch origin ${ref}\n      # The script imports nothing`,
+    );
+
+  it('checks out the base commit in one actions/checkout step with one ref', () => {
+    expect(checksOutOnlyTheBase(workflow)).toBe(true);
+    // The same step, quoted and in flow style, reads the same.
+    const flow = workflow.replace(
+      '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n          ref: ${{ github.event.pull_request.base.sha }}\n          sparse-checkout: scripts/ci',
+      `      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1\n        with: { persist-credentials: false, ref: "${BASE_REF}", sparse-checkout: scripts/ci }`,
+    );
+    expect(flow).not.toBe(workflow);
+    expect(checksOutOnlyTheBase(flow)).toBe(true);
+  });
+
+  it('rejects a case variant of the checkout action or its ref input, and gh pr checkout', () => {
+    // GitHub resolves action names and input names without regard to case.
+    const caseVariant = workflow.replace(
+      '      # The script imports nothing',
+      "      - uses: Actions/Checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          Ref: ${{ format('refs/{0}/{1}/merge', 'pull', github.event.pull_request.number) }}\n      # The script imports nothing",
+    );
+    const prCheckout = workflow.replace(
+      '      # The script imports nothing',
+      '      - run: gh pr checkout ${{ github.event.pull_request.number }}\n      # The script imports nothing',
+    );
+    // A different action whose name starts with actions/checkout.
+    const otherAction = workflow.replace(
+      'uses: actions/checkout@',
+      'uses: actions/checkout-other@',
+    );
+    for (const variant of [caseVariant, prCheckout, otherAction]) {
+      expect(variant).not.toBe(workflow);
+      expect(checksOutOnlyTheBase(variant)).toBe(false);
+    }
+  });
+
+  it('rejects a fetch of a pull request ref written without refs/', () => {
+    const variants = [
+      fetch('pull/${{ github.event.pull_request.number }}/head'),
+      fetch('pull/${{ github.event.pull_request.number }}/merge'),
+      fetch('PULL/1/HEAD'),
+    ];
+    for (const variant of variants) {
+      expect(variant).not.toBe(workflow);
+      expect(checksOutOnlyTheBase(variant)).toBe(false);
+    }
+  });
+
+  it('rejects a merge ref or merge_commit_sha, in the checkout step or in a second one', () => {
+    const merge = 'refs/pull/1/merge';
+    const mergeSha = '${{ github.event.pull_request.merge_commit_sha }}';
+    const variants = [
+      workflow.replace(`ref: ${BASE_REF}`, `ref: ${merge}`),
+      workflow.replace(`ref: ${BASE_REF}`, `ref: ${mergeSha}`),
+      extraCheckout(merge),
+      extraCheckout(mergeSha),
+    ];
+    for (const variant of variants) {
+      expect(variant).not.toBe(workflow);
+      expect(checksOutOnlyTheBase(variant)).toBe(false);
+    }
+  });
+
+  it('rejects a second checkout with a quoted uses, or a ref in a flow-style with', () => {
+    const variants = [
+      // A second checkout whose `uses` value is quoted.
+      workflow.replace(
+        '      # The script imports nothing',
+        '      - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" # v7.0.1\n        with:\n          persist-credentials: false\n      # The script imports nothing',
+      ),
+      // Another step given a `ref` in a flow-style mapping.
+      workflow.replace(
+        '        with:\n          bun-version-file: package.json',
+        '        with: { bun-version-file: package.json, ref: "${{ github.sha }}" }',
+      ),
+      // The checkout step written in flow style, persisting credentials.
+      workflow.replace(
+        '        with:\n          persist-credentials: false\n          ref: ${{ github.event.pull_request.base.sha }}\n          sparse-checkout: scripts/ci',
+        `        with: { persist-credentials: true, ref: "${BASE_REF}", sparse-checkout: scripts/ci }`,
+      ),
+    ];
+    for (const variant of variants) {
+      expect(variant).not.toBe(workflow);
+      expect(checksOutOnlyTheBase(variant)).toBe(false);
+    }
+  });
 
   it('runs the base branch copy of the workflow, so a pull request cannot edit its own check', () => {
     expect(workflow).toMatch(/^ {2}pull_request_target:$/m);
