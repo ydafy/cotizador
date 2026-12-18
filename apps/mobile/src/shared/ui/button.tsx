@@ -13,11 +13,14 @@ export function Button({
   onPress,
   variant = 'primary',
   disabled = false,
+  testID,
 }: {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
+  /** The id Maestro flows select it by (odd/tasks/mobile-e2e-maestro.md, S4). */
+  testID?: string;
 }) {
   return (
     // No android_ripple: it would draw square on a chamfered block, so the
@@ -25,6 +28,7 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}

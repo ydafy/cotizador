@@ -47,10 +47,16 @@ export function HomeScreen({
       </AppHeader>
       <Box padding="l" gap="m">
         <Box gap="xs">
-          <Text variant="title" accessibilityRole="header">
+          <Text
+            variant="title"
+            accessibilityRole="header"
+            testID="home-greeting"
+          >
             {t('home.greeting', { name: displayName })}
           </Text>
-          <Text variant="body">{companyName}</Text>
+          <Text variant="body" testID="home-company">
+            {companyName}
+          </Text>
           <Text variant="label">{t(`roles.${role}`)}</Text>
         </Box>
         <Text variant="body">{t('home.placeholder')}</Text>
