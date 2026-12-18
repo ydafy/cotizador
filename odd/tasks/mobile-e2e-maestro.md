@@ -1,6 +1,6 @@
 # Mobile end-to-end tests with Maestro
 
-Status: active
+Status: closed
 
 Issue #105. Maestro taps the real screens of a release build of the mobile app on a local Android emulator, against the worktree's local Supabase stack. MVP: one flow, run by hand with one command. CI comes later.
 
@@ -18,13 +18,13 @@ Issue #105. Maestro taps the real screens of a release build of the mobile app o
 
 ## Tasks
 
-| ID  | Specs          | Route                                                                         | Commit                     |
-| --- | -------------- | ----------------------------------------------------------------------------- | -------------------------- |
-| T1  | S2, S9         | inline: `app.config.ts` over `app.json`, e2e variant, `expo-build-properties` | 66e2b0a                    |
-| T2  | S4             | inline: `testID` on the sign-in, code, and home screens                       | 66e2b0a                    |
-| T3  | S3, S5, S6, S7 | inline: seed script, runner script, root `package.json` script, tests         | 24cd141                    |
-| T4  | S4             | inline: the first flow; build the APK on EAS and run it on the emulator       | "build the e2e APK on EAS" |
-| T5  | S8             | inline: docs                                                                  | 24cd141                    |
+| ID  | Specs          | Route                                                                         | Commit  |
+| --- | -------------- | ----------------------------------------------------------------------------- | ------- |
+| T1  | S2, S9         | inline: `app.config.ts` over `app.json`, e2e variant, `expo-build-properties` | 66e2b0a |
+| T2  | S4             | inline: `testID` on the sign-in, code, and home screens                       | 66e2b0a |
+| T3  | S3, S5, S6, S7 | inline: seed script, runner script, root `package.json` script, tests         | 24cd141 |
+| T4  | S4             | inline: the first flow; build the APK on EAS and run it on the emulator       | fb7ffdb |
+| T5  | S8             | inline: docs                                                                  | 24cd141 |
 
 ## Log
 
@@ -36,3 +36,4 @@ Issue #105. Maestro taps the real screens of a release build of the mobile app o
 - L6 (2026-12-17): Slice boundary: 66e2b0a and 24cd141 hold 831 authored lines, past the ~400-line slice. Choose the delivery shape (one pull request or two chained ones) when publishing.
 - L7 (2026-12-17): The short path was not enough: CMake embeds the absolute path of Bun's package store inside the build folder of every native C++ library (Sentry, then react-native-screens once Sentry was left out), so local Android builds on Windows fail with any repository path. Maintainer decision: build the e2e APK on EAS. The `e2e` profile of `apps/mobile/eas.json` uses the empty `development` EAS environment (preview and production hold the Sentry DSN and the staging URL) and sets every variable itself; `bun run mobile:e2e:build` waits for the build, downloads the APK, and installs it; `bun run test:mobile-e2e` checks that the stack's publishable key matches the profile's. The local Gradle path, the path-length check, and the package.json restore were removed.
 - L8 (2026-12-17): T4 verified: the EAS build (17 min) installed the APK, and `bun run test:mobile-e2e` passed twice in a row on the Pixel_9a emulator (1 flow, 25 s each), with no rows left behind. `bun run check` passes. Delivery: one pull request with three commits (variant and test ids, runner and flow, EAS build), because neither part works alone.
+- L9 (2026-12-18): Merged in PR #125 (cfb40ca) with three fixes after the reviews: the seed cleans up after a partial failure (48a0a1a), a missing tool names its install step (75e9835), the downloaded APK is deleted (ef7f31a), and adb errors are kept, Maestro is bounded to 15 minutes, and the setup signs in to Expo (855642b). The first native review lineage was abandoned with the maintainer's authorization because its base was a stale `main`; `review-852f307d0f58c941` approved the real diff. pr-reviewer: merge after changing `Closes #105` to `Part of #105`. Follow-ups: #124 (seed test, stale APK check, readability) and #126 (owner flows, CI run, eas-cli pin, EAS environment guard).
