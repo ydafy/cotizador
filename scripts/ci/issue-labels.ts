@@ -100,7 +100,7 @@ function outsideFences(lines: string[]): string[] {
       marker !== undefined &&
       marker[0] === open.char &&
       marker.length >= open.length &&
-      fence?.[2]?.trim() === ''
+      /^[ \t]*$/.test(fence?.[2] ?? '')
     )
       open = undefined;
     return '';

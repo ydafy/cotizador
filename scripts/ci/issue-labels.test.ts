@@ -358,6 +358,8 @@ describe('main', () => {
       // A shorter fence inside a longer one does not close it.
       `\`\`\`\`md\n\`\`\`\n${inner}\n\`\`\`\n\`\`\`\``,
       `~~~\n\`\`\`\n${inner}\n~~~`,
+      // A no-break space after a fence does not close it, as in CommonMark.
+      `\`\`\`\n${inner}\n\`\`\` \n### Area\n\`\`\``,
     ]) {
       const body = formBody(LOW, 'db').replace('_No response_', evidence);
       const result = run(['9'], { body });

@@ -136,7 +136,7 @@ The command adds the form's title prefix (`[Finding]` and a space) and labels, a
 
 A field the form renders as a code block, such as a Finding's Evidence, keeps `###` lines. If `gh` fails, check the issue list before you run the command again, so you do not open the issue twice.
 
-If the body of a Finding, Idea, or Bug later loses its `### Priority` or `### Area` answer, such as after an edit by hand or on an issue opened from an older form, the labeler leaves that label group unchanged. When the issue has no label in that group yet, it comments once with the valid options. Fix the body, and the labeler runs again on the edit. When the issue already has a label in that group, the label stands and the labeler does not comment. A `### ` line inside a code block, such as in Evidence, is not a heading.
+If the body of a Finding, Idea, or Bug loses its `### Priority` or `### Area` answer, the labeler leaves that label group unchanged. This happens after an edit by hand, or on an issue opened from an older form. When the issue has no label in that group yet, it comments once with the valid options. Fix the body, and the labeler runs again on the edit. When the issue already has a label in that group, the label stands and the labeler does not comment. A `### ` line inside a code block, such as in Evidence, is not a heading.
 
 ## Link an issue to its roadmap
 
