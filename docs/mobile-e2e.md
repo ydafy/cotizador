@@ -19,9 +19,9 @@ To move to a newer Maestro, change `MAESTRO_VERSION` and these steps in the same
 ## Run the tests
 
 1. Start this worktree's stack with `bun run db:start`, and start the emulator.
-2. Build and install the app: `bun run mobile:e2e:build`. The first build takes several minutes. Rebuild after a change to the app's code. The build calls `http://127.0.0.1:54321` and holds the local publishable key, which the Supabase CLI sets the same on every machine, so one build serves every worktree and branch.
+2. Build and install the app: `bun run mobile:e2e:build`. It builds the `e2e` profile of [`apps/mobile/eas.json`](../apps/mobile/eas.json) on EAS, waits for it, downloads the APK, and installs it on the emulator. A build waits in the EAS queue and counts against the plan, so rebuild only after a change to the app's code. The build calls `http://127.0.0.1:54321` with the local publishable key, which the Supabase CLI sets the same on every machine, so one build serves every worktree and branch.
 
-   On Windows, the Android native build fails when a path passes 260 characters, and the paths inside the store where Bun keeps the installed packages are long. The command refuses a repository path longer than 32 characters. Build from a worktree with a short path, such as `git worktree add C:\dev\e2e <branch>`.
+   The build runs on EAS because it fails on Windows: Bun keeps packages in a store with long folder names, and CMake repeats that path inside the build folder of every native C++ library, past the 260 characters that the Android build tools accept.
 
 3. Run the flows: `bun run test:mobile-e2e`.
 
@@ -41,5 +41,6 @@ The flows use the test number `+525500000001` with the code `111111` from `supab
 
 - A release APK, not Expo Go or a development build. A development build sends `clearState` back to the Expo launcher, and its dev menu button takes taps. A release build bundles the JavaScript, so no Metro server is needed. Expo's own Maestro guide also tests a built APK.
 - The e2e variant (`APP_VARIANT=e2e` in [`apps/mobile/app.config.ts`](../apps/mobile/app.config.ts)) installs as `mx.cotizador.app.e2e`, next to the normal app. It is the only build that allows plain HTTP, which the local stack needs. Every other build gets `app.json` unchanged.
-- `adb reverse` forwards the emulator's port 54321 to the running stack's port, which differs per worktree and branch. The build gets the URL and the publishable key as environment variables, never through an env file. It builds only the emulator's ABI, and it puts back `apps/mobile/package.json`, whose scripts `expo prebuild` rewrites.
+- `adb reverse` forwards the emulator's port 54321 to the running stack's port, which differs per worktree and branch. `bun run test:mobile-e2e` checks that the stack's publishable key matches the `e2e` profile's before it runs a flow.
+- The `e2e` profile uses the `development` environment of EAS, which holds no variables, and sets every variable itself, so no staging or production value, such as the Sentry DSN, reaches the build.
 - Local runs come first. CI will run the flows with GitHub Actions and an Android emulator, because a CI job can start the local stack. The `maestro` job of EAS Workflows cannot reach a local stack and is in alpha, and Maestro Cloud needs a hosted backend and a paid plan.

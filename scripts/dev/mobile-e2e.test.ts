@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   APP_ID,
-  buildEnv,
   checkMaestro,
   emulators,
   MAESTRO_VERSION,
@@ -11,41 +10,55 @@ import {
   type RunResult,
 } from './mobile-e2e';
 
+const KEY = 'sb_publishable_local';
 const STATUS = JSON.stringify({
   API_URL: 'http://127.0.0.1:24529',
   DB_URL: 'postgresql://postgres:postgres@127.0.0.1:21566/postgres',
-  PUBLISHABLE_KEY: 'sb_publishable_local',
+  PUBLISHABLE_KEY: KEY,
   SECRET_KEY: 'sb_secret_never',
 });
+const EAS_JSON = JSON.stringify({
+  build: {
+    e2e: { env: { EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: KEY } },
+  },
+});
+const BUILD_JSON = JSON.stringify([
+  { artifacts: { buildUrl: 'https://expo.dev/artifacts/eas/app.apk' } },
+]);
 
 const ok = (stdout = ''): RunResult => ({ exitCode: 0, stdout, stderr: '' });
 
 type Answers = Record<string, RunResult>;
 
-// Answers each command by its first words and records every call.
-function fakeIo(answers: Answers = {}) {
-  const calls: { cmd: string[]; env?: Record<string, string> }[] = [];
+// Answers each command by its longest matching prefix and records every call.
+function fakeIo(answers: Answers = {}, easJson = EAS_JSON) {
+  const calls: { cmd: string[]; cwd?: string }[] = [];
   const out: string[] = [];
   const err: string[] = [];
   const seeded: string[] = [];
-  const restored: string[] = [];
   const cleaned: string[] = [];
+  const downloaded: string[] = [];
   const defaults: Answers = {
     'maestro --version': ok(`${MAESTRO_VERSION}\n`),
     'adb devices': ok('List of devices attached\nemulator-5554\tdevice\n\n'),
     'supabase status': ok(STATUS),
     'adb -s emulator-5554 shell pm list packages': ok(`package:${APP_ID}\n`),
-    'adb -s emulator-5554 shell getprop ro.product.cpu.abi': ok('x86_64\n'),
-    'maestro test': ok(),
+    'bunx eas-cli build': ok(BUILD_JSON),
   };
+  const all = { ...defaults, ...answers };
   const io: Io = {
     run: (cmd, options) => {
-      calls.push({ cmd, env: options?.env });
+      calls.push({ cmd, cwd: options?.cwd });
       const line = cmd.join(' ');
-      const key = Object.keys({ ...defaults, ...answers })
+      const key = Object.keys(all)
         .filter((prefix) => line.startsWith(prefix))
         .toSorted((a, b) => b.length - a.length)[0];
-      return key ? (answers[key] ?? defaults[key] ?? ok()) : ok();
+      return key ? (all[key] ?? ok()) : ok();
+    },
+    readFile: async () => easJson,
+    download: async (url) => {
+      downloaded.push(url);
+      return 'C:/tmp/e2e.apk';
     },
     seed: async (dbUrl) => {
       seeded.push(dbUrl);
@@ -56,9 +69,6 @@ function fakeIo(answers: Answers = {}) {
         },
       };
     },
-    keepFile: async (path) => async () => {
-      restored.push(path);
-    },
     out: (s) => out.push(s),
     err: (s) => err.push(s),
   };
@@ -67,26 +77,12 @@ function fakeIo(answers: Answers = {}) {
     calls,
     seeded,
     cleaned,
-    restored,
+    downloaded,
     stdout: () => out.join(''),
     stderr: () => err.join(''),
     lines: () => calls.map((call) => call.cmd.join(' ')),
   };
 }
-
-describe('buildEnv', () => {
-  it('builds the e2e variant for the emulator ABI against the fixed local port, with the publishable key only', () => {
-    expect(buildEnv('sb_publishable_x', 'x86_64')).toEqual({
-      APP_VARIANT: 'e2e',
-      EXPO_PUBLIC_APP_ENV: 'local',
-      // adb reverse forwards this port to the running stack's own port.
-      EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
-      SENTRY_DISABLE_AUTO_UPLOAD: 'true',
-      ORG_GRADLE_PROJECT_reactNativeArchitectures: 'x86_64',
-    });
-  });
-});
 
 describe('checkMaestro', () => {
   it('accepts the pinned version', () => {
@@ -112,6 +108,34 @@ describe('emulators', () => {
         'List of devices attached\nemulator-5554\tdevice\nemulator-5556\toffline\nR58M\tdevice\n',
       ),
     ).toEqual(['emulator-5554']);
+  });
+});
+
+describe('main build', () => {
+  it('builds the e2e profile on EAS, downloads the APK, and installs it on the emulator', async () => {
+    const fake = fakeIo();
+    expect(await main(['build'], fake.io)).toBe(0);
+    expect(fake.lines()).toEqual([
+      'adb devices',
+      'bunx eas-cli build --platform android --profile e2e --non-interactive --wait --json',
+      'adb -s emulator-5554 install -r C:/tmp/e2e.apk',
+    ]);
+    expect(fake.calls[1]?.cwd).toEndWith('mobile');
+    expect(fake.downloaded).toEqual(['https://expo.dev/artifacts/eas/app.apk']);
+    expect(fake.stdout()).toContain(`installed ${APP_ID} on emulator-5554`);
+  });
+
+  it('stops without installing when the EAS build fails or names no APK', async () => {
+    for (const answer of [
+      { exitCode: 1, stdout: '', stderr: 'build failed' },
+      ok('[]'),
+    ]) {
+      const fake = fakeIo({ 'bunx eas-cli build': answer });
+      expect(await main(['build'], fake.io)).toBe(1);
+      expect(fake.stderr()).toContain('the EAS build of the e2e profile');
+      expect(fake.downloaded).toEqual([]);
+      expect(fake.lines().some((line) => line.includes('install'))).toBe(false);
+    }
   });
 });
 
@@ -147,73 +171,41 @@ describe('main test', () => {
     expect(fake.stderr()).toContain('Maestro flows failed');
   });
 
-  it('stops before touching the emulator or the data when a tool is missing', async () => {
-    const cases: [Answers, string][] = [
+  it('stops before touching the emulator or the data when a tool is missing or the build does not match the stack', async () => {
+    const cases: [Answers, string, string][] = [
       [
         { 'maestro --version': { exitCode: 1, stdout: '', stderr: '' } },
         `Maestro ${MAESTRO_VERSION} is needed`,
+        EAS_JSON,
       ],
       [
         { 'adb devices': ok('List of devices attached\n\n') },
         'No Android emulator is running',
+        EAS_JSON,
       ],
       [
         { 'supabase status': { exitCode: 1, stdout: '', stderr: 'down' } },
         'bun run db:start',
+        EAS_JSON,
       ],
       [
         { 'adb -s emulator-5554 shell pm list packages': ok('') },
         'bun run mobile:e2e:build',
+        EAS_JSON,
+      ],
+      [
+        {},
+        "The stack's publishable key differs from the e2e profile in apps/mobile/eas.json",
+        JSON.stringify({ build: { e2e: { env: {} } } }),
       ],
     ];
-    for (const [answers, message] of cases) {
-      const fake = fakeIo(answers);
+    for (const [answers, message, easJson] of cases) {
+      const fake = fakeIo(answers, easJson);
       expect(await main(['test'], fake.io)).toBe(1);
       expect(fake.stderr()).toContain(message);
       expect(fake.seeded).toEqual([]);
       expect(fake.lines().some((line) => line.includes('reverse'))).toBe(false);
     }
-  });
-});
-
-describe('main build', () => {
-  it('prebuilds and installs the release variant with the stack values in the environment', async () => {
-    const fake = fakeIo();
-    expect(await main(['build'], fake.io, { repoRoot: 'C:\\dev\\e2e' })).toBe(
-      0,
-    );
-    expect(fake.lines()).toEqual([
-      'adb devices',
-      'adb -s emulator-5554 shell getprop ro.product.cpu.abi',
-      'supabase status --env --output-format json',
-      'bunx expo prebuild --platform android --clean --no-install',
-      'bunx expo run:android --variant release --no-bundler --device emulator-5554',
-    ]);
-    const env = buildEnv('sb_publishable_local', 'x86_64');
-    expect(fake.calls[3]?.env).toEqual(env);
-    expect(fake.calls[4]?.env).toEqual(env);
-    expect(fake.restored).toEqual(['apps/mobile/package.json']);
-  });
-
-  it('refuses a repository path too long for the native build on Windows, before it builds', async () => {
-    const fake = fakeIo();
-    const root = 'C:\\dev\\cotizador-worktrees\\controls-guard-hardening';
-    expect(
-      await main(['build'], fake.io, { repoRoot: root, platform: 'win32' }),
-    ).toBe(1);
-    expect(fake.stderr()).toContain(
-      `The repository path ${root} has 51 characters; the Android native build on Windows needs at most 32.`,
-    );
-    expect(fake.stderr()).toContain('git worktree add C:\\dev\\e2e');
-    expect(fake.calls).toEqual([]);
-  });
-
-  it('accepts a long repository path outside Windows', async () => {
-    const fake = fakeIo();
-    const root = '/home/runner/work/cotizador/cotizador-with-a-long-name';
-    expect(
-      await main(['build'], fake.io, { repoRoot: root, platform: 'linux' }),
-    ).toBe(0);
   });
 });
 

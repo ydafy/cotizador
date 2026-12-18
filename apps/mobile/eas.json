@@ -20,6 +20,23 @@
       "node": "24.22.3",
       "bun": "1.4.5"
     },
+    "e2e": {
+      "distribution": "internal",
+      "environment": "development",
+      "withoutCredentials": true,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "e2e",
+        "EXPO_PUBLIC_APP_ENV": "local",
+        "EXPO_PUBLIC_SUPABASE_URL": "http://127.0.0.1:54321",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      },
+      "node": "24.22.3",
+      "bun": "1.4.5"
+    },
     "production": {
       "distribution": "store",
       "environment": "production",

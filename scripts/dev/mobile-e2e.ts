@@ -1,23 +1,24 @@
 // Maestro end-to-end tests of the mobile app (odd/tasks/mobile-e2e-maestro.md).
 //
-// `bun run mobile:e2e:build` builds the e2e variant (APP_VARIANT=e2e, see
-// apps/mobile/app.config.ts) as a release APK, with the JavaScript bundled in,
-// for the emulator's ABI, and installs it on the running emulator. The app
-// calls http://127.0.0.1:54321, and `adb reverse` forwards that port to the
-// running stack's own port, so one build serves every worktree and branch. The
-// publishable key comes from `supabase status` (the CLI's local keys are the
-// same on every machine) and reaches the build as an environment variable,
-// never through an env file, which agents may not write. Rebuild after a change
-// to the app. On Windows the Android native build fails past 260 characters per
-// path, so the command refuses a repository path longer than 32.
+// `bun run mobile:e2e:build` builds the `e2e` profile of apps/mobile/eas.json
+// on EAS: a release APK of the e2e variant (APP_VARIANT=e2e, see
+// apps/mobile/app.config.ts) with the JavaScript bundled in. It waits for the
+// build, downloads the APK, and installs it on the running emulator. EAS
+// builds on Linux: on Windows, the Android native build of every C++ library
+// fails, because CMake repeats the long path of Bun's package store and passes
+// 260 characters. The app calls http://127.0.0.1:54321 with the Supabase CLI's
+// local publishable key, which is the same on every machine, so one build
+// serves every worktree and branch. Rebuild after a change to the app.
 //
-// `bun run test:mobile-e2e` checks the tools, then forwards the stack's port to
-// the emulator with `adb reverse`, turns
-// off animations and stylus handwriting (its dialog hides the screen), seeds
-// the flow's company and invitation, runs every flow in apps/mobile/.maestro
-// with a JUnit report, and deletes the seeded rows whether the flows passed or
-// not. It prints no key.
+// `bun run test:mobile-e2e` checks the tools and that the stack's publishable
+// key matches the build's, then forwards the emulator's port 54321 to the
+// stack's port with `adb reverse`, turns off animations and stylus handwriting
+// (its dialog hides the screen), seeds the flow's company and invitation, runs
+// every flow in apps/mobile/.maestro with a JUnit report, and deletes the
+// seeded rows whether the flows passed or not. It prints no key.
 import { SQL } from 'bun';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
@@ -26,26 +27,20 @@ import {
   type LocalStack,
 } from './database-env';
 
-export interface Options {
-  repoRoot: string;
-  platform: string;
-}
-
 export const MAESTRO_VERSION = '2.13.0';
 export const APP_ID = 'mx.cotizador.app.e2e';
+const REPO_ROOT = join(import.meta.dir, '..', '..');
+const MOBILE = join(REPO_ROOT, 'apps', 'mobile');
+const EAS_JSON = 'apps/mobile/eas.json';
 const FLOWS = 'apps/mobile/.maestro';
 const REPORT = `${FLOWS}/report.xml`;
+/** The port the e2e build calls on the emulator; adb reverse forwards it. */
+const DEVICE_PORT = '54321';
 // A test number of supabase/config.jsonc (auth.sms.test_otp), typed as a user
 // types it, and its fixed code.
 const PHONE = { typed: '5500000001', e164: '+525500000001', code: '111111' };
 const COMPANY = 'Maestro e2e';
 const STATUS_TIMEOUT_MS = 60_000;
-/** The port the e2e build calls on the emulator; adb reverse forwards it. */
-const DEVICE_PORT = '54321';
-// The longest native build path is the repository path plus 228 characters
-// (CMake inside Bun's node_modules/.bun store), and ninja stops at 260.
-const MAX_WINDOWS_ROOT = 32;
-const MOBILE_PACKAGE = 'apps/mobile/package.json';
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 export const USAGE = 'usage: bun scripts/dev/mobile-e2e.ts build|test\n';
@@ -57,7 +52,6 @@ export interface RunResult {
 }
 
 export interface RunOptions {
-  env?: Record<string, string>;
   /** Show the command's output as it runs instead of capturing it. */
   stream?: boolean;
   timeoutMs?: number;
@@ -71,25 +65,13 @@ export interface Seeded {
 
 export interface Io {
   run: (cmd: string[], options?: RunOptions) => RunResult;
+  /** Reads a file by its path from the repository root. */
+  readFile: (path: string) => Promise<string>;
+  /** Downloads a URL to a temporary file and returns its path. */
+  download: (url: string) => Promise<string>;
   seed: (dbUrl: string) => Promise<Seeded>;
-  /** Saves a file and returns what puts it back. */
-  keepFile: (path: string) => Promise<() => Promise<void>>;
   out: (s: string) => void;
   err: (s: string) => void;
-}
-
-/** The build environment of the e2e variant: the fixed local URL and the publishable key only. */
-export function buildEnv(key: string, abi: string): Record<string, string> {
-  return {
-    APP_VARIANT: 'e2e',
-    EXPO_PUBLIC_APP_ENV: 'local',
-    EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${DEVICE_PORT}`,
-    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
-    // Only the emulator's ABI: a quarter of the native build.
-    ORG_GRADLE_PROJECT_reactNativeArchitectures: abi,
-    // The release build would upload source maps to Sentry otherwise.
-    SENTRY_DISABLE_AUTO_UPLOAD: 'true',
-  };
 }
 
 /** Undefined when the pinned Maestro answers, else the step that installs it. */
@@ -112,15 +94,23 @@ export function emulators(adbDevices: string): string[] {
     .map(([serial]) => serial ?? '');
 }
 
-function parseJson(text: string): Record<string, unknown> {
+function parseJson(text: string): unknown {
   try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === 'object' && value !== null
-      ? Object.fromEntries(Object.entries(value))
-      : {};
+    return JSON.parse(text);
   } catch {
-    return {};
+    return undefined;
   }
+}
+
+function field(value: unknown, ...path: (string | number)[]): unknown {
+  let current = value;
+  for (const key of path) {
+    if (typeof current !== 'object' || current === null) return undefined;
+    current = Object.entries(current).find(
+      ([name]) => name === String(key),
+    )?.[1];
+  }
+  return current;
 }
 
 function isLocal(url: string): boolean {
@@ -140,7 +130,7 @@ function readStack(io: Io): Stack | string {
     return status;
   }, process.env);
   if ('exitCode' in stack) return stack.stderr.trim();
-  const dbUrl = parseJson(status?.stdout ?? '')['DB_URL'];
+  const dbUrl = field(parseJson(status?.stdout ?? ''), 'DB_URL');
   if (typeof dbUrl !== 'string' || !isLocal(dbUrl)) {
     return 'supabase status printed no local DB_URL. Is the stack fully started?';
   }
@@ -162,59 +152,36 @@ function fail(io: Io, message: string): 1 {
   return 1;
 }
 
-async function build(io: Io, options: Options): Promise<number> {
-  const root = options.repoRoot;
-  if (options.platform === 'win32' && root.length > MAX_WINDOWS_ROOT) {
-    return fail(
-      io,
-      `The repository path ${root} has ${root.length} characters; the Android native build on Windows needs at most ${MAX_WINDOWS_ROOT}. Build from a worktree with a short path, such as: git worktree add C:\\dev\\e2e <branch> (docs/mobile-e2e.md).`,
-    );
-  }
+async function build(io: Io): Promise<number> {
   const device = oneEmulator(io);
-  const abi = io
-    .run(['adb', '-s', device, 'shell', 'getprop', 'ro.product.cpu.abi'])
-    .stdout.trim();
-  if (abi === '') {
-    return fail(io, `adb could not read the ABI of ${device}.`);
-  }
-  const stack = readStack(io);
-  if (typeof stack === 'string') return fail(io, stack);
-  const env = buildEnv(stack.key, abi);
-  const cwd = join(root, 'apps', 'mobile');
-  const steps = [
+  const result = io.run(
     [
       'bunx',
-      'expo',
-      'prebuild',
+      'eas-cli',
+      'build',
       '--platform',
       'android',
-      '--clean',
-      '--no-install',
+      '--profile',
+      'e2e',
+      '--non-interactive',
+      '--wait',
+      '--json',
     ],
-    [
-      'bunx',
-      'expo',
-      'run:android',
-      '--variant',
-      'release',
-      '--no-bundler',
-      '--device',
-      device,
-    ],
-  ];
-  // Prebuild rewrites the android and ios scripts of the app's package.json.
-  const restore = await io.keepFile(MOBILE_PACKAGE);
-  try {
-    for (const step of steps) {
-      const result = io.run(step, { env, stream: true, cwd });
-      if (result.exitCode !== 0) {
-        return fail(io, `${step.join(' ')} failed (exit ${result.exitCode}).`);
-      }
-    }
-  } finally {
-    await restore();
+    { cwd: MOBILE },
+  );
+  const url = field(parseJson(result.stdout), 0, 'artifacts', 'buildUrl');
+  if (result.exitCode !== 0 || typeof url !== 'string') {
+    return fail(
+      io,
+      `the EAS build of the e2e profile failed or named no APK (exit ${result.exitCode}). Its logs are on expo.dev.\n${result.stderr.trim()}`,
+    );
   }
-  io.out(`mobile-e2e: installed ${APP_ID} on ${device} (${abi})\n`);
+  const apk = await io.download(url);
+  const install = io.run(['adb', '-s', device, 'install', '-r', apk]);
+  if (install.exitCode !== 0) {
+    return fail(io, `adb install failed.\n${install.stderr.trim()}`);
+  }
+  io.out(`mobile-e2e: installed ${APP_ID} on ${device}\n`);
   return 0;
 }
 
@@ -230,6 +197,19 @@ async function test(io: Io): Promise<number> {
     return fail(
       io,
       `${APP_ID} is not installed on ${device}. Build it first: bun run mobile:e2e:build`,
+    );
+  }
+  const builtKey = field(
+    parseJson(await io.readFile(EAS_JSON)),
+    'build',
+    'e2e',
+    'env',
+    'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+  );
+  if (builtKey !== stack.key) {
+    return fail(
+      io,
+      `The stack's publishable key differs from the e2e profile in ${EAS_JSON}, so the app could not sign in. Set the profile's key to the one bun run db:env prints, then run bun run mobile:e2e:build.`,
     );
   }
   const setup = [
@@ -271,7 +251,7 @@ async function test(io: Io): Promise<number> {
     if (result.exitCode !== 0) {
       return fail(
         io,
-        `Maestro flows failed. Report: ${REPORT}; screenshots and logs: ~/.maestro/tests`,
+        `Maestro flows failed. Report: ${REPORT}; screenshots and logs: the .maestro folder of your home folder`,
       );
     }
     io.out(`mobile-e2e: every flow passed. Report: ${REPORT}\n`);
@@ -281,23 +261,14 @@ async function test(io: Io): Promise<number> {
   }
 }
 
-export async function main(
-  argv: string[],
-  io: Io,
-  options: Partial<Options> = {},
-): Promise<number> {
+export async function main(argv: string[], io: Io): Promise<number> {
   const [command] = argv;
   if (argv.length !== 1 || (command !== 'build' && command !== 'test')) {
     io.err(USAGE);
     return 2;
   }
   try {
-    return command === 'build'
-      ? await build(io, {
-          repoRoot: options.repoRoot ?? join(import.meta.dir, '..', '..'),
-          platform: options.platform ?? process.platform,
-        })
-      : await test(io);
+    return command === 'build' ? await build(io) : await test(io);
   } catch (error) {
     return fail(io, error instanceof Error ? error.message : String(error));
   }
@@ -346,7 +317,8 @@ async function seedLocal(dbUrl: string): Promise<Seeded> {
 function spawn(cmd: string[], options: RunOptions = {}): RunResult {
   const run = Bun.spawnSync(cmd, {
     cwd: options.cwd,
-    env: { ...process.env, ...options.env },
+    // The pinned version is on purpose; Maestro's update banner is noise here.
+    env: { ...process.env, MAESTRO_DISABLE_UPDATE_CHECK: 'true' },
     stdin: 'ignore',
     stdout: options.stream ? 'inherit' : 'pipe',
     stderr: options.stream ? 'inherit' : 'pipe',
@@ -359,18 +331,23 @@ function spawn(cmd: string[], options: RunOptions = {}): RunResult {
   };
 }
 
+async function download(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`downloading the APK failed (HTTP ${response.status}).`);
+  }
+  const file = join(mkdtempSync(join(tmpdir(), 'mobile-e2e-')), 'e2e.apk');
+  await Bun.write(file, response);
+  return file;
+}
+
 if (import.meta.main) {
   process.exit(
     await main(process.argv.slice(2), {
       run: spawn,
+      readFile: async (path) => Bun.file(join(REPO_ROOT, path)).text(),
+      download,
       seed: seedLocal,
-      keepFile: async (path) => {
-        const file = join(import.meta.dir, '..', '..', path);
-        const saved = await Bun.file(file).text();
-        return async () => {
-          await Bun.write(file, saved);
-        };
-      },
       out: (s) => process.stdout.write(s),
       err: (s) => process.stderr.write(s),
     }),
