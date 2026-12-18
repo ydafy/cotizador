@@ -81,10 +81,16 @@ export const CONTROL_PATHS = [
   // Other agents' instructions, and Claude Code settings, whose hooks run
   // commands.
   '**/CLAUDE.md',
-  '.claude/**',
+  '**/CLAUDE.local.md',
+  '**/.claude/**',
+  // Claude Code's project MCP servers, which start commands.
+  '**/.mcp.json',
   // lint-staged's own config files, which name the commands every commit runs.
+  // lint-staged also reads the lint-staged key of package.yaml and package.yml.
   '**/.lintstagedrc*',
   '**/lint-staged.config.*',
+  '**/package.yaml',
+  '**/package.yml',
   // The vendor skill pr-reviewer runs, and its pin.
   'skills-lock.json',
   ...VENDOR_SKILLS,
@@ -107,12 +113,20 @@ export const EMPTY_CONTROL_PATHS: Record<string, string> = {
     'Bun reads .npmrc, which can change the registry; the repository has none',
   '**/CLAUDE.md':
     'other agents read CLAUDE.md like AGENTS.md; the repository has none',
-  '.claude/**':
+  '**/CLAUDE.local.md':
+    'Claude Code reads CLAUDE.local.md like CLAUDE.md; the repository has none',
+  '**/.claude/**':
     'Claude Code settings can define hooks that run commands; the repository has none',
+  '**/.mcp.json':
+    'Claude Code starts the MCP servers that .mcp.json names; the repository has none',
   '**/.lintstagedrc*':
     'lint-staged also reads .lintstagedrc*; the repository uses the lint-staged field of package.json',
   '**/lint-staged.config.*':
     'lint-staged also reads lint-staged.config.*; the repository uses the lint-staged field of package.json',
+  '**/package.yaml':
+    'lint-staged reads the lint-staged key of package.yaml; the repository has none',
+  '**/package.yml':
+    'lint-staged reads the lint-staged key of package.yml; the repository has none',
   '**/*.patch':
     '`patchedDependencies` applies these patches; the repository has none yet',
 };

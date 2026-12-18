@@ -147,6 +147,12 @@ describe('control paths', () => {
     '.lintstagedrc.json',
     'apps/mobile/.lintstagedrc.js',
     'lint-staged.config.mjs',
+    'package.yaml',
+    'apps/admin/package.yml',
+    'apps/admin/.claude/settings.json',
+    '.mcp.json',
+    'apps/mobile/.mcp.json',
+    'CLAUDE.local.md',
     // The vendor skill and its pin.
     'skills-lock.json',
     '.agents/skills/pr-review-discipline/SKILL.md',
