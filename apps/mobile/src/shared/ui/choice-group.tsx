@@ -25,6 +25,7 @@ export function ChoiceGroup<T extends string>({
   hint,
   error,
   disabled = false,
+  testID,
 }: {
   label: string;
   choices: readonly Choice<T>[];
@@ -34,6 +35,8 @@ export function ChoiceGroup<T extends string>({
   hint?: string;
   error?: string | null;
   disabled?: boolean;
+  /** Each option gets `<testID>-<value>`, the id Maestro flows select it by. */
+  testID?: string;
 }) {
   const rows: Choice<T>[][] = [];
   for (let index = 0; index < choices.length; index += columns) {
@@ -57,6 +60,7 @@ export function ChoiceGroup<T extends string>({
                     accessibilityRole="radio"
                     accessibilityLabel={choice.label}
                     accessibilityState={{ checked: selected, disabled }}
+                    testID={testID ? `${testID}-${choice.value}` : undefined}
                   >
                     {({ pressed }) => (
                       <Sillar

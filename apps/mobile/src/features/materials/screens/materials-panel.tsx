@@ -64,6 +64,7 @@ export function MaterialsPanel({
             caption={t('materials.empty.caption')}
             actionLabel={t('materials.add')}
             onAction={onAdd}
+            actionTestID="materials-add"
           />
         ) : null}
         {items && items.length > 0 ? (
@@ -73,7 +74,11 @@ export function MaterialsPanel({
                 ? t('materials.countOne')
                 : t('materials.countMany', { count: items.length })}
             </Text>
-            <Button label={t('materials.add')} onPress={onAdd} />
+            <Button
+              label={t('materials.add')}
+              onPress={onAdd}
+              testID="materials-add"
+            />
             <MaterialList items={items} onOpen={onOpen} />
             <Text variant="caption">{t('materials.pullToRefresh')}</Text>
           </>

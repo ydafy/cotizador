@@ -36,7 +36,7 @@ export function SetupStepView({
 }) {
   const { t } = useTranslation();
   return (
-    <Box flex={1}>
+    <Box flex={1} testID={`setup-step-${step}`}>
       <Box paddingHorizontal="l" paddingTop="l" gap="s">
         <SetupSteps view={step} summary={summary} />
         <Text variant="title" accessibilityRole="header">
@@ -60,6 +60,8 @@ export function SetupStepView({
         onCancel={onBack}
         onSubmit={onNext}
         submitDisabled={!ready}
+        cancelTestID="setup-back"
+        submitTestID="setup-next"
       />
     </Box>
   );

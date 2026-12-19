@@ -43,6 +43,7 @@ export function MaterialList({
             onPress={() => {
               onOpen(material.id);
             }}
+            testID="material-row"
           />
         );
       })}

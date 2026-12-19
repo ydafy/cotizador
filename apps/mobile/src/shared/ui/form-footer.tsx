@@ -17,6 +17,8 @@ export function FormFooter({
   onSubmit,
   busy = false,
   submitDisabled = false,
+  cancelTestID,
+  submitTestID,
 }: {
   cancelLabel: string;
   submitLabel: string;
@@ -24,6 +26,9 @@ export function FormFooter({
   onSubmit: () => void;
   busy?: boolean;
   submitDisabled?: boolean;
+  /** The ids Maestro flows select the two buttons by. */
+  cancelTestID?: string;
+  submitTestID?: string;
 }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -46,6 +51,7 @@ export function FormFooter({
           label={cancelLabel}
           onPress={onCancel}
           disabled={busy}
+          testID={cancelTestID}
         />
       </Box>
       <Box flex={2}>
@@ -53,6 +59,7 @@ export function FormFooter({
           label={submitLabel}
           onPress={onSubmit}
           disabled={busy || submitDisabled}
+          testID={submitTestID}
         />
       </Box>
     </Box>

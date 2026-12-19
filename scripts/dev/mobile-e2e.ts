@@ -13,9 +13,10 @@
 // `bun run test:mobile-e2e` checks the tools and that the stack's publishable
 // key matches the build's, then forwards the emulator's port 54321 to the
 // stack's port with `adb reverse`, turns off animations and stylus handwriting
-// (its dialog hides the screen), seeds the flow's company and invitation, runs
-// every flow in apps/mobile/.maestro with a JUnit report, and deletes the
-// seeded rows whether the flows passed or not. It prints no key.
+// (its dialog hides the screen), seeds a company and invitation per flow
+// account (a seller and an owner), runs every flow in apps/mobile/.maestro
+// with a JUnit report, and deletes the seeded rows and what the flows created
+// whether the flows passed or not. It prints no key.
 import { SQL } from 'bun';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -36,10 +37,17 @@ const FLOWS = 'apps/mobile/.maestro';
 const REPORT = `${FLOWS}/report.xml`;
 /** The port the e2e build calls on the emulator; adb reverse forwards it. */
 const DEVICE_PORT = '54321';
-// A test number of supabase/config.jsonc (auth.sms.test_otp), typed as a user
-// types it, and its fixed code.
+// Test numbers of supabase/config.jsonc (auth.sms.test_otp), typed as a user
+// types them, with their fixed codes. Each signs in to its own company: the
+// seller flow (sign-in.yaml) and the owner flow (setup-wizard.yaml).
 const PHONE = { typed: '5500000001', e164: '+525500000001', code: '111111' };
 const COMPANY = 'Maestro e2e';
+const OWNER_PHONE = {
+  typed: '5500000002',
+  e164: '+525500000002',
+  code: '222222',
+};
+const OWNER_COMPANY = 'Maestro e2e planta';
 const STATUS_TIMEOUT_MS = 60_000;
 const MAESTRO_TIMEOUT_MS = 15 * 60_000;
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -60,7 +68,10 @@ export interface RunOptions {
 }
 
 export interface Seeded {
+  /** The seller's company. */
   company: string;
+  /** The owner's company, where the setup wizard flow adds a material. */
+  ownerCompany: string;
   cleanUp: () => Promise<void>;
 }
 
@@ -265,6 +276,12 @@ async function test(io: Io): Promise<number> {
         `CODE=${PHONE.code}`,
         '-e',
         `COMPANY=${seeded.company}`,
+        '-e',
+        `OWNER_PHONE=${OWNER_PHONE.typed}`,
+        '-e',
+        `OWNER_CODE=${OWNER_PHONE.code}`,
+        '-e',
+        `OWNER_COMPANY=${seeded.ownerCompany}`,
       ],
       // A hung Maestro is killed, so the seeded rows are still deleted.
       { stream: true, timeoutMs: MAESTRO_TIMEOUT_MS },
@@ -295,39 +312,58 @@ export async function main(argv: string[], io: Io): Promise<number> {
   }
 }
 
-// Creates the flow's company and the seller's invitation as `postgres` on the
-// local stack, as apps/mobile/scripts/sign-in.harness.ts does, and deletes
-// them, the membership and the auth user afterwards. It refuses to start when
-// the test number already has an account or a pending invitation, instead of
-// deleting rows it did not create.
+// Creates a company and an invitation per flow account as `postgres` on the
+// local stack, as apps/mobile/scripts/sign-in.harness.ts and
+// mix-designs.harness.ts do: the seller's for sign-in.yaml and the owner's for
+// setup-wizard.yaml. Afterwards it deletes them, the memberships, the auth
+// users, and what the owner flow created (materials, and mix designs with their
+// lines, as mix-designs.harness.ts does). The owner flow enters no price,
+// because a price row is history that even `postgres` cannot delete. It
+// refuses to start when a test number already has an account or a pending
+// invitation, instead of deleting rows it did not create.
 async function seedLocal(dbUrl: string): Promise<Seeded> {
   const sql = new SQL(dbUrl);
-  const phone = PHONE.e164;
-  const [users] = await sql`
-    select count(*)::int as n from auth.users where phone = ${phone.slice(1)}`;
-  const [pending] = await sql`
-    select count(*)::int as n from public.invitations
-    where phone_e164 = ${phone} and status = 'pending'`;
-  if (users.n !== 0 || pending.n !== 0) {
-    await sql.close();
-    throw new Error(
-      `An auth user or pending invitation for ${phone} exists on the local stack; remove it first, or run bun run db:reset.`,
-    );
+  const accounts = [
+    {
+      phone: PHONE.e164,
+      company: COMPANY,
+      name: 'Ana Maestro',
+      role: 'seller',
+    },
+    {
+      phone: OWNER_PHONE.e164,
+      company: OWNER_COMPANY,
+      name: 'Olga Maestro',
+      role: 'owner',
+    },
+  ] as const;
+  for (const { phone } of accounts) {
+    const [users] = await sql`
+      select count(*)::int as n from auth.users where phone = ${phone.slice(1)}`;
+    const [pending] = await sql`
+      select count(*)::int as n from public.invitations
+      where phone_e164 = ${phone} and status = 'pending'`;
+    if (users.n !== 0 || pending.n !== 0) {
+      await sql.close();
+      throw new Error(
+        `An auth user or pending invitation for ${phone} exists on the local stack; remove it first, or run bun run db:reset.`,
+      );
+    }
   }
-  let companyId: string | undefined;
+  const created: { companyId: string; phone: string }[] = [];
   // Every delete runs even when an earlier one fails, and the first error is
   // thrown after the connection closes.
   const cleanUp = async () => {
-    const deletes = companyId
-      ? [
-          () =>
-            sql`delete from public.memberships where company_id = ${companyId}`,
-          () =>
-            sql`delete from public.invitations where company_id = ${companyId}`,
-          () => sql`delete from auth.users where phone = ${phone.slice(1)}`,
-          () => sql`delete from public.companies where id = ${companyId}`,
-        ]
-      : [];
+    const deletes = created.flatMap(({ companyId, phone }) => [
+      () =>
+        sql`delete from public.mix_design_lines where company_id = ${companyId}`,
+      () => sql`delete from public.mix_designs where company_id = ${companyId}`,
+      () => sql`delete from public.materials where company_id = ${companyId}`,
+      () => sql`delete from public.memberships where company_id = ${companyId}`,
+      () => sql`delete from public.invitations where company_id = ${companyId}`,
+      () => sql`delete from auth.users where phone = ${phone.slice(1)}`,
+      () => sql`delete from public.companies where id = ${companyId}`,
+    ]);
     const errors: unknown[] = [];
     for (const run of deletes) {
       try {
@@ -340,17 +376,19 @@ async function seedLocal(dbUrl: string): Promise<Seeded> {
     if (errors.length > 0) throw errors[0];
   };
   try {
-    const [company] = await sql`
-      insert into public.companies (name) values (${COMPANY}) returning id`;
-    companyId = company.id;
-    await sql`
-      insert into public.invitations (company_id, phone_e164, display_name, role)
-      values (${companyId}, ${phone}, 'Ana Maestro', 'seller')`;
+    for (const { phone, company: name, name: displayName, role } of accounts) {
+      const [company] = await sql`
+        insert into public.companies (name) values (${name}) returning id`;
+      created.push({ companyId: company.id, phone });
+      await sql`
+        insert into public.invitations (company_id, phone_e164, display_name, role)
+        values (${company.id}, ${phone}, ${displayName}, ${role})`;
+    }
   } catch (error) {
     await cleanUp();
     throw error;
   }
-  return { company: COMPANY, cleanUp };
+  return { company: COMPANY, ownerCompany: OWNER_COMPANY, cleanUp };
 }
 
 export function spawn(cmd: string[], options: RunOptions = {}): RunResult {

@@ -69,6 +69,7 @@ function fakeIo(answers: Answers = {}, easJson = EAS_JSON) {
       seeded.push(dbUrl);
       return {
         company: 'Maestro e2e',
+        ownerCompany: 'Maestro e2e planta',
         cleanUp: async () => {
           cleaned.push(dbUrl);
         },
@@ -148,6 +149,8 @@ describe('main build', () => {
 
 describe('main test', () => {
   it('prepares the emulator, seeds, runs the flows with a JUnit report, and cleans up', async () => {
+    // The seller flow signs in with +525500000001 and the owner flow with
+    // +525500000002, each with its own company.
     const fake = fakeIo();
     expect(await main(['test'], fake.io)).toBe(0);
     expect(fake.lines()).toEqual([
@@ -160,7 +163,7 @@ describe('main test', () => {
       'adb -s emulator-5554 shell settings put global transition_animation_scale 0',
       'adb -s emulator-5554 shell settings put global animator_duration_scale 0',
       'adb -s emulator-5554 shell settings put secure stylus_handwriting_enabled 0',
-      'maestro --device emulator-5554 test apps/mobile/.maestro --format junit --output apps/mobile/.maestro/report.xml -e PHONE=5500000001 -e CODE=111111 -e COMPANY=Maestro e2e',
+      'maestro --device emulator-5554 test apps/mobile/.maestro --format junit --output apps/mobile/.maestro/report.xml -e PHONE=5500000001 -e CODE=111111 -e COMPANY=Maestro e2e -e OWNER_PHONE=5500000002 -e OWNER_CODE=222222 -e OWNER_COMPANY=Maestro e2e planta',
     ]);
     expect(fake.seeded).toEqual([
       'postgresql://postgres:postgres@127.0.0.1:21566/postgres',

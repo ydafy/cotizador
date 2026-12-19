@@ -9,12 +9,15 @@ export function EmptyState({
   caption,
   actionLabel,
   onAction,
+  actionTestID,
 }: {
   title: string;
   message: string;
   caption?: string;
   actionLabel: string;
   onAction: () => void;
+  /** The id Maestro flows select the action by. */
+  actionTestID?: string;
 }) {
   return (
     <Sillar chamfer="xl" edge="divider" fill="surface" padding="m" gap="s">
@@ -23,7 +26,7 @@ export function EmptyState({
       </Text>
       <Text variant="body">{message}</Text>
       {caption ? <Text variant="caption">{caption}</Text> : null}
-      <Button label={actionLabel} onPress={onAction} />
+      <Button label={actionLabel} onPress={onAction} testID={actionTestID} />
     </Sillar>
   );
 }

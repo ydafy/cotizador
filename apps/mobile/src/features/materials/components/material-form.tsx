@@ -106,6 +106,7 @@ export function MaterialForm({
                 autoCapitalize="sentences"
                 returnKeyType="next"
                 editable={!busy}
+                testID="material-name"
               />
             )}
           />
@@ -126,6 +127,7 @@ export function MaterialForm({
                 }}
                 error={fieldMessage(fieldState.error?.message)}
                 disabled={busy}
+                testID="material-kind"
               />
             )}
           />
@@ -148,6 +150,7 @@ export function MaterialForm({
                 hint={t('materials.form.unitHint')}
                 error={fieldMessage(fieldState.error?.message)}
                 disabled={busy}
+                testID="material-unit"
               />
             )}
           />
@@ -183,6 +186,7 @@ export function MaterialForm({
         onCancel={onCancel}
         onSubmit={submit}
         busy={busy}
+        submitTestID="material-submit"
       />
     </Box>
   );
