@@ -1,3 +1,5 @@
+import { sortedCopy } from './sorted-copy';
+
 /** How the history shows a price on a given day. */
 export type PriceStatus = 'scheduled' | 'current' | 'previous';
 
@@ -9,7 +11,7 @@ interface DatedPrice {
 // ISO dates compare as text. One price per material and day (the unique
 // constraint), so no two rows of one material tie.
 const newestFirst = <T extends DatedPrice>(prices: readonly T[]): T[] =>
-  prices.toSorted((a, b) => b.validFrom.localeCompare(a.validFrom));
+  sortedCopy(prices, (a, b) => b.validFrom.localeCompare(a.validFrom));
 
 /**
  * A material's price history, newest first, as of `today` (the device's

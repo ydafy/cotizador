@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 
 import { currentPrice } from '@/shared/dated-prices';
+import { sortedCopy } from '@/shared/sorted-copy';
 
 /** A mix design header (S5). Its numbers are exact text, as Postgres stores them. */
 export interface MixDesign {
@@ -174,19 +175,19 @@ export const mixDesignLines = (
 ): MixDesignLineItem[] => {
   const materialsById = new Map(materials.map((m) => [m.id, m]));
   const priced = pricedMaterialIds(prices, today);
-  return lines
-    .flatMap((line) => {
-      const material = materialsById.get(line.materialId);
-      return material
-        ? [{ line, material, hasPrice: priced.has(material.id) }]
-        : [];
-    })
-    .toSorted(
-      (a, b) =>
-        (KIND_ORDER.get(a.material.kind) ?? 0) -
-          (KIND_ORDER.get(b.material.kind) ?? 0) ||
-        byName(a.material, b.material),
-    );
+  const items = lines.flatMap((line) => {
+    const material = materialsById.get(line.materialId);
+    return material
+      ? [{ line, material, hasPrice: priced.has(material.id) }]
+      : [];
+  });
+  return sortedCopy(
+    items,
+    (a, b) =>
+      (KIND_ORDER.get(a.material.kind) ?? 0) -
+        (KIND_ORDER.get(b.material.kind) ?? 0) ||
+      byName(a.material, b.material),
+  );
 };
 
 /** A row of the mix designs list. No cost: it waits for the partners (S8). */
@@ -230,5 +231,8 @@ export const availableMaterials = (
   chosenIds: readonly string[],
 ): MixMaterial[] => {
   const chosen = new Set(chosenIds);
-  return materials.filter((m) => !chosen.has(m.id)).toSorted(byName);
+  return sortedCopy(
+    materials.filter((m) => !chosen.has(m.id)),
+    byName,
+  );
 };
