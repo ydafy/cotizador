@@ -29,7 +29,7 @@ describe('loadSetupFacts', () => {
         mixDesigns: [{ id: MIX, archivedAt: null }],
       },
     });
-    expect(requests.map((r) => r.path).toSorted()).toEqual([
+    expect(requests.map((r) => r.path).sort()).toEqual([
       '/rest/v1/material_prices',
       '/rest/v1/materials',
       '/rest/v1/mix_designs',

@@ -255,7 +255,7 @@ async function main(): Promise<void> {
       read.mix.maxAggregateSizeMm === '9.5' &&
       read.lines
         .map((line) => line.quantityPerM3)
-        .toSorted()
+        .sort()
         .join(',') === '330.125,800',
     'the mix design reads back with its name trimmed and exact numbers as text',
     read,
@@ -277,10 +277,10 @@ async function main(): Promise<void> {
       afterEdit.ok &&
       afterEdit.lines
         .map((line) => `${line.materialId}=${line.quantityPerM3}`)
-        .toSorted()
+        .sort()
         .join(',') ===
         [`${cement.material.id}=345.5`, `${water.material.id}=205`]
-          .toSorted()
+          .sort()
           .join(','),
     'an edit changes a quantity, removes the sand and adds the water in place',
     afterEdit,

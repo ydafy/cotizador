@@ -225,8 +225,8 @@ describe('availableMaterials', () => {
 
 describe('pricedMaterialIds', () => {
   test('holds the materials with a price on or before today, not a future one', () => {
-    expect([...pricedMaterialIds(prices, '2026-12-18')].toSorted()).toEqual(
-      [CEMENT, WATER].toSorted(),
+    expect([...pricedMaterialIds(prices, '2026-12-18')].sort()).toEqual(
+      [CEMENT, WATER].sort(),
     );
     expect(pricedMaterialIds(prices, '2027-01-01').has(SAND)).toBe(true);
     expect(pricedMaterialIds([], '2026-12-18').size).toBe(0);

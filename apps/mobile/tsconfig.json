@@ -1,7 +1,7 @@
 {
   "extends": ["expo/tsconfig.base", "@cotizador/tsconfig/base.json"],
   "compilerOptions": {
-    "lib": ["DOM", "ES2023"],
+    "lib": ["DOM", "ES2022"],
     "jsx": "react-jsx",
     "customConditions": ["react-native"],
     "allowJs": true,

@@ -179,7 +179,7 @@ describe('loadMixMaterials', () => {
       ],
       prices: [{ materialId: CEMENT, validFrom: '2026-12-01' }],
     });
-    expect(requests.map((r) => r.path).toSorted()).toEqual([
+    expect(requests.map((r) => r.path).sort()).toEqual([
       '/rest/v1/material_prices',
       '/rest/v1/materials',
     ]);
