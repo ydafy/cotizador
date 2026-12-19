@@ -9,9 +9,124 @@
   },
   "home": {
     "greeting": "Hola, {{name}}",
-    "placeholder": "Pronto vas a poder cotizar desde aquí.",
+    "newQuote": "Nueva cotización",
     "team": "Equipo",
     "signOut": "Cerrar sesión"
+  },
+  "quote": {
+    "title": "Nueva cotización",
+    "back": "Volver al inicio",
+    "status": {
+      "done": "Listo",
+      "pending": "Pendiente",
+      "optional": "Opcional"
+    },
+    "sections": {
+      "mixDesign": "Diseño de mezcla",
+      "volume": "Volumen",
+      "services": "Servicios",
+      "distance": "Distancia a la obra"
+    },
+    "mixDesign": {
+      "choose": "Elige un diseño",
+      "chooseHint": "Resistencia, revenimiento y agregado",
+      "caption": "f'c {{strength}} · Rev. {{slump}} cm · TMA {{maxAggregateSize}} mm",
+      "recap": "{{name}} · Rev. {{slump}} cm",
+      "pickerTitle": "Diseño de mezcla",
+      "close": "Cerrar",
+      "search": "Buscar diseño",
+      "searchPlaceholder": "Busca por f'c o nombre",
+      "noMatches": "Ningún diseño coincide con tu búsqueda.",
+      "sampleNotice": "Datos de ejemplo hasta que el dueño dé de alta sus diseños.",
+      "loading": "Cargando diseños de mezcla…",
+      "emptyTitle": "Aún no hay diseños de mezcla",
+      "emptyMessage": "El dueño de la planta los da de alta. Sin un diseño no puedes cotizar.",
+      "failedTitle": "No pudimos cargar los diseños",
+      "failedMessage": "Revisa tu conexión e intenta de nuevo.",
+      "retry": "Reintentar"
+    },
+    "volume": {
+      "modeLabel": "Cómo capturas el volumen",
+      "direct": "m³ directo",
+      "slab": "Losa",
+      "directLabel": "Volumen en m³",
+      "directPlaceholder": "Por ejemplo 6.5",
+      "directHint": "En pasos de 0.5 m³",
+      "lengthM": "Largo",
+      "widthM": "Ancho",
+      "thicknessCm": "Espesor",
+      "exact": "Volumen exacto",
+      "stepLabel": "¿Cuánto cotizas?",
+      "stepHints": {
+        "exact": "Coincide con un paso de 0.5 m³.",
+        "belowHalf": "Menos de 0.5 m³: solo puedes cotizar 0.5 m³.",
+        "choose": "Elige el paso de 0.5 m³ de abajo o de arriba."
+      },
+      "value": "{{m3}} m³",
+      "directErrors": {
+        "notANumber": "Escribe el volumen con números, por ejemplo 6.5.",
+        "zero": "Debe ser mayor que 0.",
+        "notHalfStep": "Usa pasos de 0.5 m³, por ejemplo 6 o 6.5."
+      },
+      "slabError": "{{field}}: {{message}}",
+      "slabErrors": {
+        "notANumber": "escribe solo números.",
+        "zero": "debe ser mayor que 0.",
+        "tooManyDecimalsM": "usa hasta 3 decimales.",
+        "tooManyDecimalsCm": "usa hasta 1 decimal."
+      }
+    },
+    "services": {
+      "pumping": "Bombeo",
+      "fiber": "Fibra",
+      "waterproofing": "Impermeabilizante",
+      "none": "Sin servicios",
+      "noneRecap": "Ninguno"
+    },
+    "distance": {
+      "placeholder": "Por ejemplo 12",
+      "value": "{{km}} km",
+      "errors": {
+        "notAWholeNumber": "Escribe los kilómetros con números enteros, por ejemplo 12.",
+        "zero": "Debe ser mayor que 0."
+      }
+    },
+    "units": {
+      "m3": "m³",
+      "m": "m",
+      "cm": "cm",
+      "km": "km"
+    },
+    "summary": {
+      "missingOne": "Falta: {{item}}",
+      "missingMany": "Falta: {{item}} · {{remaining}} datos",
+      "missingItems": {
+        "mixDesign": "diseño de mezcla",
+        "volume": "volumen",
+        "distance": "distancia"
+      },
+      "go": "Ir",
+      "goHint": "Te lleva al dato que falta.",
+      "ready": "Todo listo para enseñárselo al cliente",
+      "blocked": "No puedes cotizar sin diseños de mezcla.",
+      "noVolume": "sin volumen",
+      "noMixDesign": "sin diseño",
+      "pricePending": "Precio pendiente",
+      "pricePendingHint": "Aparece cuando haya una tarifa publicada.",
+      "open": "Ver resumen"
+    },
+    "recap": {
+      "title": "Resumen para tu cliente",
+      "close": "Cerrar resumen",
+      "keepEditing": "Seguir editando",
+      "mixDesign": "Diseño",
+      "volume": "Volumen",
+      "services": "Servicios",
+      "distance": "Distancia",
+      "missing": "Falta",
+      "slabNote": "(losa de {{m3}} m³)",
+      "total": "Total"
+    }
   },
   "team": {
     "title": "Equipo",
