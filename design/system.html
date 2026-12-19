@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Sistema de diseño — Cotizador</title>
+<style>
+:root{
+  --color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;
+  --color-background:#eae4d3;--color-border:#857c6a;--color-danger:#b3261e;--color-detail:#c9a43a;--color-divider:#d6cdb6;--color-focus:#1034a6;
+  --color-header:#1034a6;--color-inverse:#2a2926;--color-on-accent:#fff;--color-on-header:#fff;--color-on-inverse:#f7f4ec;--color-on-inverse-emphasis:#f7f4ec;
+  --color-on-inverse-muted:#bdb6a5;--color-success:#1e6b34;--color-surface:#f7f4ec;--color-surface-muted:#e6dfcc;
+  --color-text-muted:#5f594e;--color-text-primary:#2a2926;--color-text-secondary:#4f4b43;--color-warning:#a64b00;
+  --font-family-sans:system-ui,'Segoe UI','Roboto','Helvetica Neue','Arial',sans-serif;
+  --font-family-slab:'Roboto Slab','Rockwell','Georgia',serif;
+  --space-xs:4px;--space-s:8px;--space-m:12px;--space-l:16px;--space-xl:24px;--space-xxl:32px;
+  --chamfer-s:6px;--chamfer-m:8px;--chamfer-l:10px;--chamfer-xl:12px;
+  --border-width-default:1.5px;--border-width-strong:2px;--border-width-focus:3px;
+}
+.dark{
+  --color-accent:#7b9bff;--color-accent-border:#7b9bff;--color-accent-pressed:#a3b9ff;--color-accent-text:#9db3ff;--color-background:#171614;
+  --color-border:#7d776b;--color-danger:#ff8a80;--color-divider:#3a3832;--color-focus:#9db3ff;--color-header:#102a7a;--color-on-accent:#0a1433;
+  --color-success:#6ccb86;--color-surface:#23221e;--color-surface-muted:#2e2c27;--color-text-muted:#a8a190;--color-text-primary:#f2eee3;
+  --color-text-secondary:#cfc8b8;--color-warning:#f0a050;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1440px;background:var(--color-background);color:var(--color-text-primary);font:400 15px/1.4 var(--font-family-sans)}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:var(--border-width-focus) solid var(--color-focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+main{padding:var(--space-xxl) 64px 64px;display:flex;flex-direction:column;gap:40px}
+h1{font:700 34px/1.05 var(--font-family-slab)}
+h2{font:700 22px/1.15 var(--font-family-slab);margin-bottom:var(--space-l)}
+h3{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary);margin-bottom:var(--space-s)}
+.lead{color:var(--color-text-secondary);max-width:900px;margin-top:var(--space-s)}
+code{font:600 13px/1.4 var(--font-family-sans);color:var(--color-text-secondary)}
+.caption{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+
+.sw-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--space-l)}
+.sw{display:flex;flex-direction:column;gap:var(--space-xs)}
+.chip{height:56px;border:var(--border-width-default) solid var(--color-border)}
+.sw b{font:600 13px/1.3 var(--font-family-sans)}
+.sw span{font:400 13px/1.3 var(--font-family-sans);color:var(--color-text-muted)}
+.dark-panel{background:var(--color-background);color:var(--color-text-primary);padding:var(--space-xl)}
+
+.type{display:flex;flex-direction:column;gap:var(--space-m)}
+.type-row{display:grid;grid-template-columns:200px 1fr;align-items:baseline;gap:var(--space-l);padding-bottom:var(--space-m);border-bottom:var(--border-width-default) solid var(--color-divider)}
+
+.sp-row{display:flex;align-items:center;gap:var(--space-l)}
+.sp-row code{width:140px}
+.sp-bar{height:16px;background:var(--color-accent)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xxl)}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-xxl)}
+
+/* Sillar */
+.ch{--c:var(--chamfer-m);--bw:var(--border-width-default);--edge:var(--color-border);--fill:var(--color-surface);position:relative;isolation:isolate;background:var(--edge);
+  clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c))}
+.ch::before{--ci:calc(var(--c) - var(--bw) * .586);content:"";position:absolute;inset:var(--bw);z-index:-1;background:var(--fill);
+  clip-path:polygon(var(--ci) 0,calc(100% - var(--ci)) 0,100% var(--ci),100% calc(100% - var(--ci)),calc(100% - var(--ci)) 100%,var(--ci) 100%,0 calc(100% - var(--ci)),0 var(--ci))}
+.ch:focus-visible,.ch.is-focus{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-7px;--edge:var(--color-focus);--bw:var(--border-width-focus)}
+.shapes{display:flex;gap:var(--space-xl);align-items:flex-end}
+.shape{width:120px;height:80px;display:flex;align-items:center;justify-content:center;font:600 13px/1.3 var(--font-family-sans)}
+.borders{display:flex;gap:var(--space-xl)}
+.bd{width:160px;height:56px;background:var(--color-surface);display:flex;align-items:center;justify-content:center;font-size:13px}
+
+.comp{display:flex;flex-direction:column;gap:var(--space-m)}
+.appbar{background:var(--color-header);color:var(--color-on-header);padding:var(--space-s) var(--space-l) var(--space-m);display:flex;align-items:center;justify-content:space-between}
+.brand{font:700 13px/1 var(--font-family-slab);letter-spacing:.05em}
+.card{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-s)}
+.title{font:700 17px/1.2 var(--font-family-slab)}
+.btn{--c:var(--chamfer-l);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);min-height:48px;width:100%;border:0;padding:0 var(--space-l);font:700 16px/1.25 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
+.btn.primary{--bw:var(--border-width-default);--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.btn.primary.pressed{--fill:var(--color-accent-pressed)}
+.btn.primary:focus-visible,.btn.primary.is-focus{--edge:var(--color-text-primary);outline-color:var(--color-on-accent)}
+.btn:disabled{--edge:var(--color-divider);--fill:var(--color-surface-muted);color:var(--color-text-muted)}
+.field{display:flex;flex-direction:column;gap:var(--space-xs)}
+.label{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.input{min-height:44px;width:100%;background:var(--color-surface);border:var(--border-width-default) solid var(--color-border);padding:0 var(--space-m);font:400 16px/1.4 var(--font-family-sans);color:var(--color-text-primary)}
+.input:focus,.input.is-focus{outline:none;border:var(--border-width-focus) solid var(--color-focus);padding:0 calc(var(--space-m) - 1.5px)}
+.input.is-error{border-color:var(--color-danger)}
+.err{font:400 13px/1.4 var(--font-family-sans);color:var(--color-danger)}
+.pill{display:inline-flex;padding:var(--space-xs) var(--space-m);background:var(--color-inverse);color:var(--color-on-inverse);font:600 14px/1.3 var(--font-family-sans)}
+.pill.warning{background:var(--color-warning);color:var(--color-on-accent)}
+.row{display:flex;gap:var(--space-m);align-items:center;flex-wrap:wrap}
+.status{font:700 14px/1.3 var(--font-family-sans)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Sistema de diseño · Cotizador</h1>
+  <p class="lead">Tokens de <code>design/system.md</code> (fuente: <code>packages/design-tokens/generated/tokens.css</code>) y componentes de <code>apps/mobile/src/shared/ui/</code>. Lenguaje de forma Sillar: sin esquinas redondeadas, solo chaflanes a 45°. Sin sombras ni tokens de movimiento.</p>
+</header>
+
+<section aria-labelledby="c-l">
+  <h2 id="c-l">Colores, modo claro</h2>
+  <div class="sw-grid">
+    <div class="sw"><div class="chip" style="background:#1034a6"></div><b>accent</b><span>#1034a6 · botón principal, selección</span></div>
+    <div class="sw"><div class="chip" style="background:#0b2780"></div><b>accent-pressed</b><span>#0b2780 · principal presionado</span></div>
+    <div class="sw"><div class="chip" style="background:#1034a6"></div><b>accent-text · focus · header</b><span>#1034a6 · enlaces, anillo de foco, barra</span></div>
+    <div class="sw"><div class="chip" style="background:#eae4d3"></div><b>background</b><span>#eae4d3 · fondo de pantalla</span></div>
+    <div class="sw"><div class="chip" style="background:#f7f4ec"></div><b>surface</b><span>#f7f4ec · tarjetas y campos</span></div>
+    <div class="sw"><div class="chip" style="background:#e6dfcc"></div><b>surface-muted</b><span>#e6dfcc · zonas secundarias</span></div>
+    <div class="sw"><div class="chip" style="background:#857c6a"></div><b>border</b><span>#857c6a · borde de controles (3:1)</span></div>
+    <div class="sw"><div class="chip" style="background:#d6cdb6"></div><b>divider</b><span>#d6cdb6 · separadores decorativos</span></div>
+    <div class="sw"><div class="chip" style="background:#2a2926"></div><b>text-primary · inverse</b><span>#2a2926 · texto y números; bloque resumen</span></div>
+    <div class="sw"><div class="chip" style="background:#4f4b43"></div><b>text-secondary</b><span>#4f4b43 · texto de apoyo</span></div>
+    <div class="sw"><div class="chip" style="background:#5f594e"></div><b>text-muted</b><span>#5f594e · leyendas</span></div>
+    <div class="sw"><div class="chip" style="background:#bdb6a5"></div><b>on-inverse-muted</b><span>#bdb6a5 · leyendas del resumen</span></div>
+    <div class="sw"><div class="chip" style="background:#1e6b34"></div><b>success</b><span>#1e6b34 · dentro de rango</span></div>
+    <div class="sw"><div class="chip" style="background:#a64b00"></div><b>warning</b><span>#a64b00 · aviso</span></div>
+    <div class="sw"><div class="chip" style="background:#b3261e"></div><b>danger</b><span>#b3261e · errores, requiere aprobación</span></div>
+    <div class="sw"><div class="chip" style="background:#fff"></div><b>on-accent · on-header</b><span>#fff · texto sobre acento y barra</span></div>
+    <div class="sw"><div class="chip" style="background:#f7f4ec"></div><b>on-inverse · emphasis</b><span>#f7f4ec · texto sobre resumen</span></div>
+    <div class="sw"><div class="chip" style="background:#c9a43a"></div><b>detail</b><span>#c9a43a · solo logo, nunca en la interfaz</span></div>
+  </div>
+</section>
+
+<section aria-labelledby="c-d" class="dark dark-panel">
+  <h2 id="c-d">Colores, modo oscuro</h2>
+  <div class="sw-grid">
+    <div class="sw"><div class="chip" style="background:#7b9bff"></div><b>accent</b><span>#7b9bff</span></div>
+    <div class="sw"><div class="chip" style="background:#a3b9ff"></div><b>accent-pressed</b><span>#a3b9ff</span></div>
+    <div class="sw"><div class="chip" style="background:#9db3ff"></div><b>accent-text · focus</b><span>#9db3ff</span></div>
+    <div class="sw"><div class="chip" style="background:#102a7a"></div><b>header</b><span>#102a7a</span></div>
+    <div class="sw"><div class="chip" style="background:#171614"></div><b>background</b><span>#171614</span></div>
+    <div class="sw"><div class="chip" style="background:#23221e"></div><b>surface</b><span>#23221e</span></div>
+    <div class="sw"><div class="chip" style="background:#2e2c27"></div><b>surface-muted</b><span>#2e2c27</span></div>
+    <div class="sw"><div class="chip" style="background:#7d776b"></div><b>border</b><span>#7d776b</span></div>
+    <div class="sw"><div class="chip" style="background:#3a3832"></div><b>divider</b><span>#3a3832</span></div>
+    <div class="sw"><div class="chip" style="background:#f2eee3"></div><b>text-primary</b><span>#f2eee3</span></div>
+    <div class="sw"><div class="chip" style="background:#cfc8b8"></div><b>text-secondary</b><span>#cfc8b8</span></div>
+    <div class="sw"><div class="chip" style="background:#a8a190"></div><b>text-muted</b><span>#a8a190</span></div>
+    <div class="sw"><div class="chip" style="background:#6ccb86"></div><b>success</b><span>#6ccb86</span></div>
+    <div class="sw"><div class="chip" style="background:#f0a050"></div><b>warning</b><span>#f0a050</span></div>
+    <div class="sw"><div class="chip" style="background:#ff8a80"></div><b>danger</b><span>#ff8a80</span></div>
+    <div class="sw"><div class="chip" style="background:#0a1433"></div><b>on-accent</b><span>#0a1433</span></div>
+  </div>
+  <div class="cols3" style="margin-top:var(--space-xl)">
+    <div class="comp">
+      <div class="appbar"><span class="brand">Cotizador</span></div>
+      <div class="ch card"><p class="title">Cemento CPC 30R</p><p class="caption">Cemento · $3,450.00 por tonelada</p></div>
+    </div>
+    <div class="comp"><button class="ch btn primary">Guardar insumo</button><button class="ch btn">Cancelar</button></div>
+    <div class="comp"><div class="field"><label class="label" for="dk1">Nombre</label><input class="input" id="dk1" value="Arena de río"></div><p class="status" style="color:var(--color-warning)">Sin precio todavía</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="t">
+  <h2 id="t">Tipografía</h2>
+  <p class="caption" style="margin-bottom:var(--space-m)">Sans: <code>system-ui, 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', sans-serif</code> · Slab: <code>'Roboto Slab', 'Rockwell', 'Georgia', serif</code></p>
+  <div class="type">
+    <div class="type-row"><code>display · 700 34/1.05 slab</code><span style="font:700 34px/1.05 var(--font-family-slab)">$40,040.00</span></div>
+    <div class="type-row"><code>total · 700 28/1 slab</code><span style="font:700 28px/1 var(--font-family-slab)">$3,450.00</span></div>
+    <div class="type-row"><code>heading · 700 22/1.15 slab</code><span style="font:700 22px/1.15 var(--font-family-slab)">Mezclas de Concretos del Bajío</span></div>
+    <div class="type-row"><code>title · 700 17/1.2 slab</code><span style="font:700 17px/1.2 var(--font-family-slab)">f'c 250 · Rev. 10 · TMA 19</span></div>
+    <div class="type-row"><code>button · 700 16/1.25 sans</code><span style="font:700 16px/1.25 var(--font-family-sans)">Agregar precio</span></div>
+    <div class="type-row"><code>input · 400 16/1.4 sans</code><span style="font:400 16px/1.4 var(--font-family-sans)">Grava 3/4"</span></div>
+    <div class="type-row"><code>body · 400 15/1.4 sans</code><span style="font:400 15px/1.4 var(--font-family-sans)">Agrega cada material que compras: cemento, arena, grava, agua y aditivos.</span></div>
+    <div class="type-row"><code>label · 600 14/1.3 sans</code><span style="font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)">Unidad de compra</span></div>
+    <div class="type-row"><code>caption · 400 13/1.4 sans</code><span class="caption">Los precios no se editan ni se borran.</span></div>
+    <div class="type-row"><code>brand · 700 13/1 slab, 0.05em</code><span style="font:700 13px/1 var(--font-family-slab);letter-spacing:.05em">Cotizador</span></div>
+  </div>
+</section>
+
+<div class="cols">
+  <section aria-labelledby="s">
+    <h2 id="s">Espaciado</h2>
+    <div class="comp">
+      <div class="sp-row"><code>space-xs · 4px</code><div class="sp-bar" style="width:4px"></div></div>
+      <div class="sp-row"><code>space-s · 8px</code><div class="sp-bar" style="width:8px"></div></div>
+      <div class="sp-row"><code>space-m · 12px</code><div class="sp-bar" style="width:12px"></div></div>
+      <div class="sp-row"><code>space-l · 16px</code><div class="sp-bar" style="width:16px"></div></div>
+      <div class="sp-row"><code>space-xl · 24px</code><div class="sp-bar" style="width:24px"></div></div>
+      <div class="sp-row"><code>space-xxl · 32px</code><div class="sp-bar" style="width:32px"></div></div>
+    </div>
+  </section>
+  <section aria-labelledby="r">
+    <h2 id="r">Chaflanes y bordes</h2>
+    <h3>Chaflán (Sillar)</h3>
+    <div class="shapes">
+      <div class="ch shape" style="--c:var(--chamfer-s)">chamfer-s · 6</div>
+      <div class="ch shape" style="--c:var(--chamfer-m)">chamfer-m · 8</div>
+      <div class="ch shape" style="--c:var(--chamfer-l)">chamfer-l · 10</div>
+      <div class="ch shape" style="--c:var(--chamfer-xl)">chamfer-xl · 12</div>
+    </div>
+    <h3 style="margin-top:var(--space-xl)">Grosor de borde</h3>
+    <div class="borders">
+      <div class="bd" style="border:var(--border-width-default) solid var(--color-border)">default · 1.5px</div>
+      <div class="bd" style="border:var(--border-width-strong) solid var(--color-border)">strong · 2px</div>
+      <div class="bd" style="border:var(--border-width-focus) solid var(--color-focus)">focus · 3px</div>
+    </div>
+  </section>
+</div>
+
+<section aria-labelledby="k">
+  <h2 id="k">Componentes</h2>
+  <div class="cols3">
+    <div class="comp">
+      <h3>AppHeader</h3>
+      <div class="appbar"><span class="brand">Cotizador</span><span class="pill warning">Pruebas</span></div>
+      <h3 style="margin-top:var(--space-m)">Tarjeta (Sillar, chamfer-xl, padding m)</h3>
+      <div class="ch card"><p class="title">Arena de río</p><p class="caption">Agregado · 1,550 kg/m³</p><p style="font:700 15px/1.3 var(--font-family-slab)">$420.00 por m³</p></div>
+      <h3 style="margin-top:var(--space-m)">Pill</h3>
+      <div class="row"><span class="pill">Vigente</span><span class="pill warning">Sin precio</span></div>
+    </div>
+    <div class="comp">
+      <h3>Button primario: normal, presionado, foco, deshabilitado</h3>
+      <button class="ch btn primary">Guardar mezcla</button>
+      <button class="ch btn primary pressed">Guardar mezcla</button>
+      <button class="ch btn primary is-focus">Guardar mezcla</button>
+      <button class="ch btn primary" disabled>Guardar mezcla</button>
+      <h3 style="margin-top:var(--space-m)">Button secundario: normal, foco</h3>
+      <button class="ch btn">Regresar</button>
+      <button class="ch btn is-focus">Regresar</button>
+    </div>
+    <div class="comp">
+      <h3>TextField: normal, foco, error (cuadrado, sin chaflán)</h3>
+      <div class="field"><label class="label" for="k1">Nombre</label><input class="input" id="k1" value="Cemento CPC 30R"></div>
+      <div class="field"><label class="label" for="k2">Precio</label><input class="input is-focus" id="k2" value="3450.00"></div>
+      <div class="field"><label class="label" for="k3">Nombre de la mezcla</label><input class="input is-error" id="k3" value="f'c 250 · Rev. 10 · TMA 19" aria-invalid="true" aria-describedby="k3e"><p class="err" id="k3e">Ya tienes una mezcla con este nombre.</p></div>
+      <h3 style="margin-top:var(--space-m)">Estados de texto</h3>
+      <p class="status" style="color:var(--color-success)">Dentro de rango</p>
+      <p class="status" style="color:var(--color-warning)">Aviso: sin precio</p>
+      <p class="status" style="color:var(--color-danger)">Error: no se guardó</p>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

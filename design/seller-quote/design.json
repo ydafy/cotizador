@@ -1,0 +1,21 @@
+{
+  "title": "Cotización del vendedor",
+  "brief": "El vendedor cotiza desde el teléfono con el cliente enfrente: diseño de mezcla, volumen (m³ directo o losa con largo, ancho y espesor, volumen exacto y el vendedor elige el paso de 0.5 m³), servicios (bombeo, fibra, impermeabilizante) y distancia. Sin precios: el total dice \"Precio pendiente\" hasta #15 y #18. Dos variantes para probar con los vendedores del piloto. Empresa de ejemplo: Concretos del Bajío.",
+  "feature": "odd/tasks/seller-quote.md",
+  "artboards": [
+    {
+      "file": "01-una-pantalla.html",
+      "title": "Una pantalla con total fijo",
+      "tradeoff": "Todo a la vista y el resumen cambia al instante mientras se negocia, y es la más barata de construir; a cambio, la pantalla es larga, el resumen fijo ocupa espacio en teléfonos chicos y no guía a un vendedor nuevo.",
+      "width": 1440,
+      "height": 2240
+    },
+    {
+      "file": "02-tres-pasos.html",
+      "title": "Tres pasos cortos",
+      "tradeoff": "Cada paso cabe sin desplazarse, el vendedor sabe dónde va y el resumen final sirve para mostrarlo al cliente; a cambio, cambiar un dato al negociar obliga a volver de paso y hay más pantallas y estados que construir.",
+      "width": 1440,
+      "height": 2240
+    }
+  ]
+}
