@@ -1,6 +1,6 @@
 {
   "title": "Cotización del vendedor",
-  "brief": "El vendedor cotiza desde el teléfono con el cliente enfrente: diseño de mezcla, volumen (m³ directo o losa con largo, ancho y espesor, volumen exacto y el vendedor elige el paso de 0.5 m³), servicios (bombeo, fibra, impermeabilizante) y distancia. Sin precios: el total dice \"Precio pendiente\" hasta #15 y #18. Dos variantes para probar con los vendedores del piloto. Empresa de ejemplo: Concretos del Bajío.",
+  "brief": "El vendedor cotiza desde el teléfono con el cliente enfrente: diseño de mezcla, volumen (m³ directo o losa con largo, ancho y espesor, volumen exacto y el vendedor elige el paso de 0.5 m³), servicios (bombeo, fibra, impermeabilizante) y distancia. Sin precios: el total dice \"Precio pendiente\" hasta #15 y #18. Tres variantes para probar con los vendedores del piloto; la 03 junta la pantalla única de la 01 con la guía de la 02. Empresa de ejemplo: Concretos del Bajío.",
   "feature": "odd/tasks/seller-quote.md",
   "artboards": [
     {
@@ -16,6 +16,13 @@
       "tradeoff": "Cada paso cabe sin desplazarse, el vendedor sabe dónde va y el resumen final sirve para mostrarlo al cliente; a cambio, cambiar un dato al negociar obliga a volver de paso y hay más pantallas y estados que construir.",
       "width": 1440,
       "height": 2240
+    },
+    {
+      "file": "03-una-pantalla-guiada.html",
+      "title": "Una pantalla guiada",
+      "tradeoff": "Una sola pantalla con guía: secciones numeradas con palomita, el resumen dice qué falta y lleva al campo, y un toque abre el resumen para el cliente; la mejor para el uso diario mientras se negocia. A cambio, más estados que construir que 01: cuándo se completa cada sección, el salto al campo que falta y la hoja de resumen.",
+      "width": 1440,
+      "height": 2520
     }
   ]
 }
