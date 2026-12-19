@@ -20,19 +20,22 @@ function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
 }
 
 /**
- * Home: who is signed in, for which company and with which role. The route
- * passes `onOpenTeam` only to an owner, so a seller never sees the entry.
+ * Home: who is signed in, for which company and with which role, and a new
+ * quote for every member the route passes `onNewQuote` to. The route passes
+ * `onOpenTeam` only to an owner, so a seller never sees the entry.
  */
 export function HomeScreen({
   displayName,
   companyName,
   role,
+  onNewQuote,
   onOpenTeam,
   onSignOut,
 }: {
   displayName: string;
   companyName: string;
   role: CompanyRole;
+  onNewQuote?: () => void;
   onOpenTeam?: () => void;
   onSignOut: () => void;
 }) {
@@ -59,7 +62,13 @@ export function HomeScreen({
           </Text>
           <Text variant="label">{t(`roles.${role}`)}</Text>
         </Box>
-        <Text variant="body">{t('home.placeholder')}</Text>
+        {onNewQuote ? (
+          <Button
+            label={t('home.newQuote')}
+            onPress={onNewQuote}
+            testID="home-new-quote"
+          />
+        ) : null}
         {onOpenTeam ? (
           <Button label={t('home.team')} onPress={onOpenTeam} />
         ) : null}

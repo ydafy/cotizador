@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "03-una-pantalla-guiada.html",
+  "handoffs": {
+    "03-una-pantalla-guiada.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-19T01:03:31.876Z",
+      "startedAt": "2026-12-19T01:03:38.598Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/seller-quote.md",
+      "note": "T3 en odd/tasks/seller-quote.md: formulario con datos de ejemplo."
+    }
+  }
+}
