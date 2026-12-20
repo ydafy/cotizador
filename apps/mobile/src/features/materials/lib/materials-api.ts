@@ -13,6 +13,7 @@ import type {
 
 import type { Database } from '@cotizador/db-types';
 
+import { readAllPages } from '@/shared/supabase/read-all-pages';
 import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 import {
@@ -76,7 +77,10 @@ const run = async <T>(
   }
 };
 
-/** The company's materials by name and all their prices, newest first. */
+/**
+ * The company's materials by name and all their prices, newest first, page by
+ * page past the API's row cap (shared/supabase/read-all-pages).
+ */
 export const loadMaterials = (
   client: AppSupabaseClient,
   companyId: string,
@@ -85,16 +89,24 @@ export const loadMaterials = (
 > =>
   run('load', async () => {
     const [materialsResponse, pricesResponse] = await Promise.all([
-      client
-        .from('materials')
-        .select(MATERIAL_COLUMNS)
-        .eq('company_id', companyId)
-        .order('name'),
-      client
-        .from('material_prices')
-        .select(PRICE_COLUMNS)
-        .eq('company_id', companyId)
-        .order('valid_from', { ascending: false }),
+      readAllPages((from, to) =>
+        client
+          .from('materials')
+          .select(MATERIAL_COLUMNS)
+          .eq('company_id', companyId)
+          .order('name')
+          .order('id')
+          .range(from, to),
+      ),
+      readAllPages((from, to) =>
+        client
+          .from('material_prices')
+          .select(PRICE_COLUMNS)
+          .eq('company_id', companyId)
+          .order('valid_from', { ascending: false })
+          .order('id')
+          .range(from, to),
+      ),
     ]);
     if (materialsResponse.error) {
       return failure('load', materialsResponse.error, materialsResponse.status);

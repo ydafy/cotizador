@@ -1,6 +1,6 @@
 import type { MixDesignInput } from '@cotizador/contracts/mix-designs';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
@@ -73,6 +73,13 @@ export function MixDesignForm({
   const [picking, setPicking] = useState(false);
   // The button and Enter can fire together: one save at a time.
   const [guard] = useState(createSubmitGuard);
+  // A save that answers after Back must not move the owner again.
+  useEffect(() => {
+    guard.enter();
+    return () => {
+      guard.leave();
+    };
+  }, [guard]);
   const materialsById = new Map(materials.map((m) => [m.id, m]));
   const { control, handleSubmit, formState } = useForm<
     MixDesignFormValues,
@@ -95,7 +102,9 @@ export function MixDesignForm({
     setSubmitError(null);
     const result = await onSave(input);
     if (result.ok) {
-      onSaved(result.id);
+      if (guard.present()) {
+        onSaved(result.id);
+      }
     } else {
       setSubmitError(result.error);
       if (result.error === 'unitMismatch') {

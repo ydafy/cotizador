@@ -33,14 +33,17 @@ export interface MaterialPrice {
   validFrom: string;
 }
 
-/** The columns the materials screens read, for `.select()`. */
+/**
+ * The columns the materials screens read, for `.select()`. The `numeric`
+ * columns are read as text (`::text`) so they never pass through a
+ * JavaScript float (ADR 0004). PostgREST keeps the column name as the key.
+ */
 export const MATERIAL_COLUMNS =
-  'id, name, kind, quantity_unit, density_kg_per_m3';
+  'id, name, kind, quantity_unit, density_kg_per_m3::text';
 export const PRICE_COLUMNS =
-  'id, material_id, price_before_iva_cents, purchase_unit, bag_kg, valid_from';
+  'id, material_id, price_before_iva_cents, purchase_unit, bag_kg::text, valid_from';
 
-// PostgREST returns a `numeric` as a JSON number. The screens only show it, so
-// it is kept as the text of that number; a string is kept as it came.
+// Text as the select casts it; a number is kept as the text of that number.
 const numericText = z
   .union([z.number().refine(Number.isFinite), z.string().min(1)])
   .transform(String);

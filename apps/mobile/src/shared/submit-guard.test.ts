@@ -20,6 +20,22 @@ describe('createSubmitGuard', () => {
     expect(await first).toEqual({ ran: true, value: 'sent' });
   });
 
+  test('says when the screen left while a save was running', async () => {
+    const guard = createSubmitGuard();
+    guard.enter();
+    const { promise, resolve } = Promise.withResolvers<string>();
+    const saving = guard.run(() => promise);
+    expect(guard.present()).toBe(true);
+    // The owner taps Back before the save answers.
+    guard.leave();
+    resolve('saved');
+    expect(await saving).toEqual({ ran: true, value: 'saved' });
+    expect(guard.present()).toBe(false);
+    // React mounts a screen again in development (Strict Mode).
+    guard.enter();
+    expect(guard.present()).toBe(true);
+  });
+
   test('runs again once the task has finished, even after a failure', async () => {
     const guard = createSubmitGuard();
     const failed: unknown = await guard

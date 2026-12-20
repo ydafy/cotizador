@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { mixDesignInput } from '@cotizador/contracts/mix-designs';
 
-import { fakeClient, json } from '@/shared/supabase/fake-postgrest';
+import { fakeClient, json, pageOf } from '@/shared/supabase/fake-postgrest';
 
 import {
   loadMixDesign,
@@ -39,6 +39,14 @@ const materialRow = {
   quantity_unit: 'kg',
 };
 const priceRow = { material_id: CEMENT, valid_from: '2026-12-01' };
+
+// 1,001 copies of a row with a fresh uuid in `key`: one more than PostgREST
+// answers for a select.
+const many = <T extends object>(row: T, key: keyof T) =>
+  Array.from({ length: 1001 }, () => ({
+    ...row,
+    [key]: crypto.randomUUID(),
+  }));
 
 const byTable = (rows: Record<string, unknown>) =>
   fakeClient(({ path }) => json(200, rows[path.replace('/rest/v1/', '')]));
@@ -115,6 +123,27 @@ describe('loadMixDesigns', () => {
     expect(
       requests.some((r) => r.path === '/rest/v1/current_material_prices'),
     ).toBe(false);
+  });
+
+  test('reads every row of the four tables past the 1,000-row cap, page by page', async () => {
+    const tables: Record<string, unknown[]> = {
+      mix_designs: many(mixRow, 'id'),
+      mix_design_lines: many(lineRow, 'id'),
+      materials: many(materialRow, 'id'),
+      material_prices: many(priceRow, 'material_id'),
+    };
+    const { client, requests } = fakeClient(({ path, query }) =>
+      json(200, pageOf(tables[path.replace('/rest/v1/', '')] ?? [], query)),
+    );
+    const result = await loadMixDesigns(client, COMPANY);
+    expect(result.ok && result.mixes.length).toBe(1001);
+    expect(result.ok && result.lines.length).toBe(1001);
+    expect(result.ok && result.materials.length).toBe(1001);
+    expect(result.ok && result.prices.length).toBe(1001);
+    for (const table of Object.keys(tables)) {
+      const pages = requests.filter((r) => r.path === `/rest/v1/${table}`);
+      expect(pages.map((r) => r.query.get('offset'))).toEqual(['0', '1000']);
+    }
   });
 
   test('a row the app cannot read is unknown, with a report', async () => {

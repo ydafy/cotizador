@@ -4,7 +4,7 @@ import {
   type NewMaterialInput,
 } from '@cotizador/contracts/materials';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
@@ -48,6 +48,13 @@ export function MaterialForm({
   const [submitError, setSubmitError] = useState<MaterialErrorKey | null>(null);
   // The button and Enter can fire together: one save at a time.
   const [guard] = useState(createSubmitGuard);
+  // A save that answers after Back must not move the owner again.
+  useEffect(() => {
+    guard.enter();
+    return () => {
+      guard.leave();
+    };
+  }, [guard]);
   const { control, handleSubmit, formState } = useForm<
     MaterialFormValues,
     unknown,
@@ -61,7 +68,9 @@ export function MaterialForm({
     setSubmitError(null);
     const result = await onSave(input);
     if (result.ok) {
-      onSaved(result.material);
+      if (guard.present()) {
+        onSaved(result.material);
+      }
     } else {
       setSubmitError(result.error);
     }

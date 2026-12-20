@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { fakeClient, json } from '@/shared/supabase/fake-postgrest';
+import { fakeClient, json, pageOf } from '@/shared/supabase/fake-postgrest';
 
 import { loadSetupFacts } from './setup-api';
 
@@ -41,6 +41,35 @@ describe('loadSetupFacts', () => {
     // No price amount and no cost is read for the summary (S8).
     const prices = requests.find((r) => r.path === '/rest/v1/material_prices');
     expect(prices?.query.get('select')).toBe('material_id,valid_from');
+  });
+
+  test('reads every row past the 1,000-row cap, page by page', async () => {
+    // 1,001 rows each: one more than PostgREST answers for a select.
+    const tables: Record<string, unknown[]> = {
+      materials: Array.from({ length: 1001 }, () => ({
+        id: crypto.randomUUID(),
+        name: 'Cemento CPC 40',
+      })),
+      material_prices: Array.from({ length: 1001 }, () => ({
+        material_id: crypto.randomUUID(),
+        valid_from: '2026-12-01',
+      })),
+      mix_designs: Array.from({ length: 1001 }, () => ({
+        id: crypto.randomUUID(),
+        archived_at: null,
+      })),
+    };
+    const { client, requests } = fakeClient(({ path, query }) =>
+      json(200, pageOf(tables[path.replace('/rest/v1/', '')] ?? [], query)),
+    );
+    const result = await loadSetupFacts(client, COMPANY);
+    expect(result.ok && result.facts.materials.length).toBe(1001);
+    expect(result.ok && result.facts.prices.length).toBe(1001);
+    expect(result.ok && result.facts.mixDesigns.length).toBe(1001);
+    for (const table of Object.keys(tables)) {
+      const pages = requests.filter((r) => r.path === `/rest/v1/${table}`);
+      expect(pages.map((r) => r.query.get('offset'))).toEqual(['0', '1000']);
+    }
   });
 
   test('a row the app cannot read is unknown, with a report', async () => {

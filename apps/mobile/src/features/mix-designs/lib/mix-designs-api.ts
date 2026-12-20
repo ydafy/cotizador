@@ -12,6 +12,7 @@ import { z } from 'zod';
 
 import type { Database } from '@cotizador/db-types';
 
+import { readAllPages } from '@/shared/supabase/read-all-pages';
 import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 import {
@@ -100,7 +101,10 @@ const rows = <T>(
 const isFailure = (value: unknown): value is MixDesignFailure =>
   !Array.isArray(value);
 
-/** The company's materials and the dates of their prices. */
+/**
+ * The company's materials and the dates of their prices, page by page past
+ * the API's row cap (shared/supabase/read-all-pages).
+ */
 const readMaterials = async (
   client: AppSupabaseClient,
   companyId: string,
@@ -109,15 +113,23 @@ const readMaterials = async (
   { materials: MixMaterial[]; prices: MixMaterialPrice[] } | MixDesignFailure
 > => {
   const [materialsResponse, pricesResponse] = await Promise.all([
-    client
-      .from('materials')
-      .select(MIX_MATERIAL_COLUMNS)
-      .eq('company_id', companyId)
-      .order('name'),
-    client
-      .from('material_prices')
-      .select(MIX_PRICE_COLUMNS)
-      .eq('company_id', companyId),
+    readAllPages((from, to) =>
+      client
+        .from('materials')
+        .select(MIX_MATERIAL_COLUMNS)
+        .eq('company_id', companyId)
+        .order('name')
+        .order('id')
+        .range(from, to),
+    ),
+    readAllPages((from, to) =>
+      client
+        .from('material_prices')
+        .select(MIX_PRICE_COLUMNS)
+        .eq('company_id', companyId)
+        .order('id')
+        .range(from, to),
+    ),
   ]);
   const materials = rows(step, materialsResponse, parseMixMaterialRows);
   if (isFailure(materials)) {
@@ -143,7 +155,10 @@ export const loadMixMaterials = (
     return 'ok' in read ? read : { ok: true, ...read };
   });
 
-/** The company's mix designs by name, all their lines, and the materials they use. */
+/**
+ * The company's mix designs by name, all their lines, and the materials they
+ * use, page by page past the API's row cap.
+ */
 export const loadMixDesigns = (
   client: AppSupabaseClient,
   companyId: string,
@@ -159,15 +174,23 @@ export const loadMixDesigns = (
 > =>
   run('load', async () => {
     const [mixesResponse, linesResponse, read] = await Promise.all([
-      client
-        .from('mix_designs')
-        .select(MIX_DESIGN_COLUMNS)
-        .eq('company_id', companyId)
-        .order('name'),
-      client
-        .from('mix_design_lines')
-        .select(MIX_DESIGN_LINE_COLUMNS)
-        .eq('company_id', companyId),
+      readAllPages((from, to) =>
+        client
+          .from('mix_designs')
+          .select(MIX_DESIGN_COLUMNS)
+          .eq('company_id', companyId)
+          .order('name')
+          .order('id')
+          .range(from, to),
+      ),
+      readAllPages((from, to) =>
+        client
+          .from('mix_design_lines')
+          .select(MIX_DESIGN_LINE_COLUMNS)
+          .eq('company_id', companyId)
+          .order('id')
+          .range(from, to),
+      ),
       readMaterials(client, companyId, 'load'),
     ]);
     const mixes = rows('load', mixesResponse, parseMixDesignRows);

@@ -26,6 +26,11 @@ describe('localIsoDate', () => {
     process.env.TZ = 'America/Mexico_City';
     expect(localIsoDate(new Date('2027-01-02T18:00:00Z'))).toBe('2027-01-02');
   });
+
+  test('pads a year before 1000 to four digits', () => {
+    process.env.TZ = 'UTC';
+    expect(localIsoDate(new Date('0999-06-15T12:00:00Z'))).toBe('0999-06-15');
+  });
 });
 
 describe('typedDate and parseTypedDate', () => {
@@ -38,6 +43,12 @@ describe('typedDate and parseTypedDate', () => {
     expect(parseTypedDate('18/12/2026')).toBe('2026-12-18');
     expect(parseTypedDate(' 2/1/2027 ')).toBe('2027-01-02');
     expect(parseTypedDate('29/02/2028')).toBe('2028-02-29');
+  });
+
+  test('keep four digits in a year before 1000, both ways', () => {
+    expect(parseTypedDate('01/01/0999')).toBe('0999-01-01');
+    expect(typedDate('0999-01-01')).toBe('01/01/0999');
+    expect(parseTypedDate(typedDate('0999-01-01'))).toBe('0999-01-01');
   });
 
   test('refuse a date that does not exist or is not day/month/year', () => {

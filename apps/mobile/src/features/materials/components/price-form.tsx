@@ -4,7 +4,7 @@ import {
   type NewMaterialPriceInput,
 } from '@cotizador/contracts/materials';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
@@ -56,6 +56,13 @@ export function PriceForm({
   const { t } = useTranslation();
   const [submitError, setSubmitError] = useState<MaterialErrorKey | null>(null);
   const [guard] = useState(createSubmitGuard);
+  // A save that answers after Back must not move the owner again.
+  useEffect(() => {
+    guard.enter();
+    return () => {
+      guard.leave();
+    };
+  }, [guard]);
   const [schema] = useState(() => priceFormSchema(materialId));
   const { control, handleSubmit, formState } = useForm<
     PriceFormValues,
@@ -71,7 +78,9 @@ export function PriceForm({
     setSubmitError(null);
     const result = await onSave(input);
     if (result.ok) {
-      onSaved(result.price);
+      if (guard.present()) {
+        onSaved(result.price);
+      }
     } else {
       setSubmitError(result.error);
     }
@@ -106,7 +115,7 @@ export function PriceForm({
             render={({ field, fieldState }) => (
               <UnitField
                 label={t('materials.priceForm.priceLabel')}
-                prefix="$"
+                prefix={t('materials.priceForm.currencySymbol')}
                 suffix={t('materials.priceForm.currency')}
                 value={field.value}
                 onChangeText={(text) => {

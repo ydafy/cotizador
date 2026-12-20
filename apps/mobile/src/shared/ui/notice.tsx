@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
+
 import { Box, Text } from '@/shared/theme/theme';
 import { Sillar } from '@/shared/ui/sillar';
 
@@ -14,7 +17,8 @@ export type NoticeTone = 'danger' | 'success';
 /**
  * A notice above the content: the title in bold, what to do below, and an
  * optional text action such as "Reintentar". Screen readers hear it as soon
- * as it appears.
+ * as it appears: TalkBack through the live region, and VoiceOver, which has
+ * no live region, through an announcement of the title and the message.
  */
 export function Notice({
   title,
@@ -30,6 +34,13 @@ export function Notice({
   tone?: NoticeTone;
 }) {
   const success = tone === 'success';
+  useEffect(() => {
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(
+        message ? `${title}. ${message}` : title,
+      );
+    }
+  }, [title, message]);
   return (
     <Sillar
       chamfer="m"

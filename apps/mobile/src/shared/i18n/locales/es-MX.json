@@ -321,6 +321,7 @@
       "currentPrice": "{{name}} · hoy {{price}}",
       "noCurrentPrice": "{{name}} · sin precio vigente",
       "priceLabel": "Precio sin IVA",
+      "currencySymbol": "$",
       "currency": "MXN",
       "unitLabel": "Unidad de compra",
       "bagKgLabel": "Kg por bulto",

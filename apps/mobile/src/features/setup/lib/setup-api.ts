@@ -6,6 +6,7 @@
  * (shared/dated-prices), never read from current_material_prices, whose
  * current_date is UTC (L6). No amount or cost is read (S8).
  */
+import { readAllPages } from '@/shared/supabase/read-all-pages';
 import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 import {
@@ -64,7 +65,10 @@ const rows = <T>(
 const isFailure = (value: unknown): value is SetupFailure =>
   !Array.isArray(value);
 
-/** The company's materials, price dates and mix designs, for the step and the summary. */
+/**
+ * The company's materials, price dates and mix designs, for the step and the
+ * summary, page by page past the API's row cap.
+ */
 export const loadSetupFacts = async (
   client: AppSupabaseClient,
   companyId: string,
@@ -72,18 +76,30 @@ export const loadSetupFacts = async (
   try {
     const [materialsResponse, pricesResponse, mixesResponse] =
       await Promise.all([
-        client
-          .from('materials')
-          .select(SETUP_MATERIAL_COLUMNS)
-          .eq('company_id', companyId),
-        client
-          .from('material_prices')
-          .select(SETUP_PRICE_COLUMNS)
-          .eq('company_id', companyId),
-        client
-          .from('mix_designs')
-          .select(SETUP_MIX_DESIGN_COLUMNS)
-          .eq('company_id', companyId),
+        readAllPages((from, to) =>
+          client
+            .from('materials')
+            .select(SETUP_MATERIAL_COLUMNS)
+            .eq('company_id', companyId)
+            .order('id')
+            .range(from, to),
+        ),
+        readAllPages((from, to) =>
+          client
+            .from('material_prices')
+            .select(SETUP_PRICE_COLUMNS)
+            .eq('company_id', companyId)
+            .order('id')
+            .range(from, to),
+        ),
+        readAllPages((from, to) =>
+          client
+            .from('mix_designs')
+            .select(SETUP_MIX_DESIGN_COLUMNS)
+            .eq('company_id', companyId)
+            .order('id')
+            .range(from, to),
+        ),
       ]);
     const materials = rows(materialsResponse, parseSetupMaterialRows);
     if (isFailure(materials)) {

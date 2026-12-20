@@ -23,6 +23,21 @@ export const json = (status: number, body: unknown) =>
     headers: { 'content-type': 'application/json' },
   });
 
+/**
+ * The rows PostgREST answers for one select: the page `offset` and `limit`
+ * ask for, never more than `max_rows` (supabase/config.jsonc), which cuts a
+ * select without a range short with no error.
+ */
+export const pageOf = <T>(
+  rows: readonly T[],
+  query: URLSearchParams,
+  maxRows = 1000,
+): T[] => {
+  const offset = Number(query.get('offset') ?? 0);
+  const limit = Math.min(Number(query.get('limit') ?? maxRows), maxRows);
+  return rows.slice(offset, offset + limit);
+};
+
 const memoryStore = (): KeyValueStore => {
   const data = new Map<string, string>();
   return {

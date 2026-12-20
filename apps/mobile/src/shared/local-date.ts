@@ -3,10 +3,12 @@
 // date, never the UTC one (odd/tasks/costs-mix-designs.md, L6 and L10).
 
 const pad = (value: number): string => String(value).padStart(2, '0');
+// An ISO date and the typed one always carry four digits of year: 0999.
+const padYear = (value: number): string => String(value).padStart(4, '0');
 
 /** The device's local calendar date of `now`, as YYYY-MM-DD. */
 export const localIsoDate = (now: Date): string =>
-  `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  `${padYear(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -28,7 +30,9 @@ export const isoDateParts = (
 /** An ISO date as the owner types it: day/month/year, "18/12/2026". */
 export const typedDate = (iso: string): string => {
   const parts = isoDateParts(iso);
-  return parts ? `${pad(parts.day)}/${pad(parts.month)}/${parts.year}` : '';
+  return parts
+    ? `${pad(parts.day)}/${pad(parts.month)}/${padYear(parts.year)}`
+    : '';
 };
 
 const TYPED_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
@@ -51,5 +55,5 @@ export const parseTypedDate = (typed: string): string | null => {
   ) {
     return null;
   }
-  return `${year}-${pad(month)}-${pad(day)}`;
+  return `${padYear(year)}-${pad(month)}-${pad(day)}`;
 };

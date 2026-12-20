@@ -5,7 +5,7 @@ import {
   newMaterialPriceInput,
 } from '@cotizador/contracts/materials';
 
-import { fakeClient, json } from '@/shared/supabase/fake-postgrest';
+import { fakeClient, json, pageOf } from '@/shared/supabase/fake-postgrest';
 
 import {
   addMaterial,
@@ -49,16 +49,64 @@ describe('loadMaterials', () => {
     });
     const materials = requests.find((r) => r.path === '/rest/v1/materials');
     expect(materials?.query.get('company_id')).toBe(`eq.${COMPANY}`);
-    expect(materials?.query.get('order')).toBe('name.asc');
+    // The id breaks ties, so pages neither repeat nor skip a row.
+    expect(materials?.query.get('order')).toBe('name.asc,id.asc');
     const prices = requests.find((r) => r.path === '/rest/v1/material_prices');
     expect(prices?.query.get('company_id')).toBe(`eq.${COMPANY}`);
-    expect(prices?.query.get('order')).toBe('valid_from.desc');
+    expect(prices?.query.get('order')).toBe('valid_from.desc,id.asc');
     // Prices are stored before IVA (the column says so).
     expect(prices?.query.get('select')).toContain('price_before_iva_cents');
     // The current price is picked on the device, never by the UTC view.
     expect(
       requests.some((r) => r.path === '/rest/v1/current_material_prices'),
     ).toBe(false);
+  });
+
+  test('reads every material and price past the 1,000-row cap, page by page', async () => {
+    // 1,001 rows each: one more than PostgREST answers for a select.
+    const materials = Array.from({ length: 1001 }, () => ({
+      ...materialRow,
+      id: crypto.randomUUID(),
+    }));
+    const prices = Array.from({ length: 1001 }, () => ({
+      ...priceRow,
+      id: crypto.randomUUID(),
+    }));
+    const { client, requests } = fakeClient(({ path, query }) =>
+      json(
+        200,
+        pageOf<unknown>(
+          path === '/rest/v1/materials' ? materials : prices,
+          query,
+        ),
+      ),
+    );
+    const result = await loadMaterials(client, COMPANY);
+    expect(result.ok && result.materials.length).toBe(1001);
+    expect(result.ok && result.prices.length).toBe(1001);
+    for (const path of ['/rest/v1/materials', '/rest/v1/material_prices']) {
+      const pages = requests.filter((r) => r.path === path);
+      expect(pages.map((r) => r.query.get('offset'))).toEqual(['0', '1000']);
+      expect(pages.map((r) => r.query.get('limit'))).toEqual(['1000', '1000']);
+    }
+  });
+
+  test('reads the density and the bag kg as exact text, never a float (ADR 0004)', async () => {
+    // 2^53 + 1: a JSON number would decode it as 9007199254740992.
+    const { client, requests } = fakeClient(({ path }) =>
+      path === '/rest/v1/materials'
+        ? json(200, [{ ...materialRow, density_kg_per_m3: '9007199254740993' }])
+        : json(200, [{ ...priceRow, bag_kg: '9007199254740993' }]),
+    );
+    expect(await loadMaterials(client, COMPANY)).toMatchObject({
+      ok: true,
+      materials: [{ densityKgPerM3: '9007199254740993' }],
+      prices: [{ bagKg: '9007199254740993' }],
+    });
+    const materials = requests.find((r) => r.path === '/rest/v1/materials');
+    expect(materials?.query.get('select')).toContain('density_kg_per_m3::text');
+    const prices = requests.find((r) => r.path === '/rest/v1/material_prices');
+    expect(prices?.query.get('select')).toContain('bag_kg::text');
   });
 
   test('a row the app cannot read is unknown, with a report', async () => {
