@@ -20,6 +20,16 @@ export interface Material {
   densityKgPerM3: string | null;
 }
 
+/**
+ * The read of the material a screen opened, or null while the last answer is
+ * of another one: a route that changes in place keeps the previous answer
+ * until the new read arrives, and a price must never go to that material.
+ */
+export const loadedMaterial = <Loaded extends { material: Material }>(
+  loaded: Loaded | undefined,
+  materialId: string,
+): Loaded | null => (loaded?.material.id === materialId ? loaded : null);
+
 /** One row of a material's price history (S4). */
 export interface MaterialPrice {
   id: string;

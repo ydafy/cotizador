@@ -1,11 +1,10 @@
 import type { MixDesignInput } from '@cotizador/contracts/mix-designs';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { createSubmitGuard } from '@/shared/submit-guard';
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { ActionMenu } from '@/shared/ui/action-menu';
 import { Button } from '@/shared/ui/button';
@@ -16,6 +15,7 @@ import { Notice } from '@/shared/ui/notice';
 import { TextField } from '@/shared/ui/text-field';
 import { UnitField } from '@/shared/ui/unit-field';
 import { WarningLine } from '@/shared/ui/warning-line';
+import { useFormGuard } from '@/shared/use-form-guard';
 
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
 import type { MixDesignFailure } from '../lib/mix-designs-api';
@@ -71,15 +71,9 @@ export function MixDesignForm({
     null,
   );
   const [picking, setPicking] = useState(false);
-  // The button and Enter can fire together: one save at a time.
-  const [guard] = useState(createSubmitGuard);
-  // A save that answers after Back must not move the owner again.
-  useEffect(() => {
-    guard.enter();
-    return () => {
-      guard.leave();
-    };
-  }, [guard]);
+  // The button and Enter can fire together: one save at a time. A save that
+  // answers after Back must not move the owner again.
+  const guard = useFormGuard();
   const materialsById = new Map(materials.map((m) => [m.id, m]));
   const { control, handleSubmit, formState } = useForm<
     MixDesignFormValues,
@@ -253,6 +247,8 @@ export function MixDesignForm({
                         onPress={() => {
                           onAddPrice(materialId);
                         }}
+                        // A save that answers would go Back from the price form.
+                        disabled={busy}
                       />
                     </Box>
                   )}

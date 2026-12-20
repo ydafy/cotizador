@@ -125,7 +125,10 @@ export const loadMaterials = (
     return { ok: true, materials, prices };
   });
 
-/** One material of the company and its prices, newest first. */
+/**
+ * One material of the company and its prices, newest first, page by page past
+ * the API's row cap.
+ */
 export const loadMaterial = (
   client: AppSupabaseClient,
   companyId: string,
@@ -140,12 +143,16 @@ export const loadMaterial = (
         .select(MATERIAL_COLUMNS)
         .eq('company_id', companyId)
         .eq('id', materialId),
-      client
-        .from('material_prices')
-        .select(PRICE_COLUMNS)
-        .eq('company_id', companyId)
-        .eq('material_id', materialId)
-        .order('valid_from', { ascending: false }),
+      readAllPages((from, to) =>
+        client
+          .from('material_prices')
+          .select(PRICE_COLUMNS)
+          .eq('company_id', companyId)
+          .eq('material_id', materialId)
+          .order('valid_from', { ascending: false })
+          .order('id')
+          .range(from, to),
+      ),
     ]);
     if (materialResponse.error) {
       return failure(

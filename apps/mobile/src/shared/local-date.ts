@@ -10,6 +10,16 @@ const padYear = (value: number): string => String(value).padStart(4, '0');
 export const localIsoDate = (now: Date): string =>
   `${padYear(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
+/**
+ * The milliseconds from `now` to the start of the device's next calendar day,
+ * when a screen left open moves its "today" (a 23 or 25 hour day included).
+ */
+export const msUntilNextLocalMidnight = (now: Date): number => {
+  const next = new Date(now.getTime());
+  next.setHours(24, 0, 0, 0);
+  return next.getTime() - now.getTime();
+};
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** The numbers of an ISO date, for a label such as "1 dic 2026", or null. */
@@ -46,8 +56,10 @@ export const parseTypedDate = (typed: string): string | null => {
   const day = Number(match[1]);
   const month = Number(match[2]);
   const year = Number(match[3]);
-  // Date.UTC rolls 31/02 over to March; a day that rolls over does not exist.
-  const date = new Date(Date.UTC(year, month - 1, day));
+  // A UTC date rolls 31/02 over to March; a day that rolls over does not
+  // exist. setUTCFullYear keeps years 0 to 99, which Date.UTC reads as 19xx.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   if (
     date.getUTCFullYear() !== year ||
     date.getUTCMonth() !== month - 1 ||

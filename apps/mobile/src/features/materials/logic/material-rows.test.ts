@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  loadedMaterial,
   materialListItems,
   parseMaterialRow,
   parseMaterialRows,
@@ -32,6 +33,29 @@ const priceRow = (validFrom: string, priceBeforeIvaCents: number) => ({
   purchase_unit: 'bag',
   bag_kg: 50,
   valid_from: validFrom,
+});
+
+describe('loadedMaterial', () => {
+  const loaded = {
+    material: {
+      id: CEMENT,
+      name: 'Cemento CPC 30R',
+      kind: 'cement' as const,
+      quantityUnit: 'kg' as const,
+      densityKgPerM3: null,
+    },
+    prices: [],
+  };
+
+  test('is the read of the material the screen opened', () => {
+    expect(loadedMaterial(loaded, CEMENT)).toBe(loaded);
+  });
+
+  test('is null while the last read is of another material', () => {
+    // The route changed in place; the new material has not answered yet.
+    expect(loadedMaterial(loaded, SAND)).toBeNull();
+    expect(loadedMaterial(undefined, CEMENT)).toBeNull();
+  });
 });
 
 describe('parseMaterialRows', () => {

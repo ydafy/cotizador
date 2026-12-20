@@ -207,7 +207,14 @@ export const loadMixDesigns = (
     return { ok: true, mixes, lines, ...read };
   });
 
-/** One mix design, its lines, and every material of the company to add. */
+/**
+ * One mix design, its lines, and every material of the company to add. A
+ * line always comes with its material: the form saves only the lines it
+ * shows, so a line left out would be deleted. The reads run together, so a
+ * line added meanwhile can name a material the first materials read missed;
+ * materials are never deleted, so a second read has it. A line still without
+ * its material is refused.
+ */
 export const loadMixDesign = (
   client: AppSupabaseClient,
   companyId: string,
@@ -252,8 +259,25 @@ export const loadMixDesign = (
     if ('ok' in read) {
       return read;
     }
-    return { ok: true, mix, lines, ...read };
+    const complete = lacksMaterial(lines, read.materials)
+      ? await readMaterials(client, companyId, 'loadOne')
+      : read;
+    if ('ok' in complete) {
+      return complete;
+    }
+    if (lacksMaterial(lines, complete.materials)) {
+      return { ok: false, error: 'unknown', report: { step: 'loadOne' } };
+    }
+    return { ok: true, mix, lines, ...complete };
   });
+
+const lacksMaterial = (
+  lines: readonly MixDesignLine[],
+  materials: readonly MixMaterial[],
+): boolean => {
+  const ids = new Set(materials.map((material) => material.id));
+  return lines.some((line) => !ids.has(line.materialId));
+};
 
 type SaveArgs = Database['public']['Functions']['save_mix_design']['Args'];
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { createSubmitGuard } from './submit-guard';
+import { createSubmitGuard, presentWhileFocused } from './submit-guard';
 
 describe('createSubmitGuard', () => {
   test('runs one task at a time and drops the calls made meanwhile', async () => {
@@ -33,6 +33,26 @@ describe('createSubmitGuard', () => {
     expect(guard.present()).toBe(false);
     // React mounts a screen again in development (Strict Mode).
     guard.enter();
+    expect(guard.present()).toBe(true);
+  });
+
+  test('is present only while its screen has focus', async () => {
+    const guard = createSubmitGuard();
+    const focus = presentWhileFocused(guard);
+    expect(guard.present()).toBe(false);
+    const blur = focus();
+    expect(guard.present()).toBe(true);
+    const { promise, resolve } = Promise.withResolvers<string>();
+    const saving = guard.run(() => promise);
+    // The header Back takes the focus while the screen is still mounted
+    // for its transition.
+    blur();
+    expect(guard.present()).toBe(false);
+    resolve('saved');
+    await saving;
+    expect(guard.present()).toBe(false);
+    // Back from a screen pushed on top gives the focus back.
+    focus();
     expect(guard.present()).toBe(true);
   });
 

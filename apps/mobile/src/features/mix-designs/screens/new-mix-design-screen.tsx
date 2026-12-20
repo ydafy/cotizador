@@ -12,7 +12,8 @@ import { pricedMaterialIds } from '../logic/mix-design-rows';
 
 /**
  * A new mix design (S5), with nothing typed. The form waits for the
- * company's materials, which its lines pick from.
+ * company's materials, which its lines pick from. A failed refresh shows its
+ * notice above the form, which keeps what was typed.
  */
 export function NewMixDesignScreen({
   companyId,
@@ -36,6 +37,15 @@ export function NewMixDesignScreen({
     <Box flex={1} backgroundColor="background">
       <StatusBar style="light" />
       <ScreenHeader title={t('mixDesigns.form.newTitle')} onBack={onCancel} />
+      {data && error ? (
+        <Box paddingHorizontal="l" paddingTop="l">
+          <ReadState
+            error={error}
+            loadingLabel={t('mixDesigns.form.loading')}
+            onRetry={refresh}
+          />
+        </Box>
+      ) : null}
       {data ? (
         <MixDesignForm
           initialValues={EMPTY_MIX_DESIGN_FORM}

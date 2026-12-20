@@ -143,6 +143,29 @@ describe('loadMaterial', () => {
     expect(prices?.query.get('company_id')).toBe(`eq.${COMPANY}`);
   });
 
+  test('reads every price of the material past the 1,000-row cap, page by page', async () => {
+    // 1,001 prices: one more than PostgREST answers for a select.
+    const prices = Array.from({ length: 1001 }, () => ({
+      ...priceRow,
+      id: crypto.randomUUID(),
+    }));
+    const { client, requests } = fakeClient(({ path, query }) =>
+      path === '/rest/v1/materials'
+        ? json(200, [materialRow])
+        : json(200, pageOf<unknown>(prices, query)),
+    );
+    const result = await loadMaterial(client, COMPANY, CEMENT);
+    expect(result.ok && result.prices.length).toBe(1001);
+    const pages = requests.filter((r) => r.path === '/rest/v1/material_prices');
+    expect(pages.map((r) => r.query.get('offset'))).toEqual(['0', '1000']);
+    for (const page of pages) {
+      expect(page.query.get('material_id')).toBe(`eq.${CEMENT}`);
+      expect(page.query.get('company_id')).toBe(`eq.${COMPANY}`);
+      // The id breaks ties, so pages neither repeat nor skip a row.
+      expect(page.query.get('order')).toBe('valid_from.desc,id.asc');
+    }
+  });
+
   test('a material RLS hides or that does not exist is notFound', async () => {
     const { client } = fakeClient(() => json(200, []));
     expect(await loadMaterial(client, COMPANY, CEMENT)).toEqual({

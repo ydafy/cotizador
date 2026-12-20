@@ -10,13 +10,15 @@ import { ScreenHeader } from '@/shared/ui/screen-header';
 import { PriceForm } from '../components/price-form';
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import { useMaterial, useMaterialActions } from '../hooks/use-materials';
-import type { MaterialPrice } from '../logic/material-rows';
+import { loadedMaterial, type MaterialPrice } from '../logic/material-rows';
 
 /**
  * Adds a price to a material's history (S4). The line above the form names
  * the material and its price today, so the owner sees what the new one
  * replaces. The form waits for the material, because it dates the price from
- * the device's local date.
+ * the device's local date, and shows only the material it was opened for: a
+ * route that changes in place mounts a new form for the new one. A failed
+ * refresh shows its notice above the form, which keeps what was typed.
  */
 export function NewPriceScreen({
   companyId,
@@ -33,40 +35,51 @@ export function NewPriceScreen({
   const labels = useMaterialLabels();
   const { data, error, refresh } = useMaterial(companyId, materialId);
   const actions = useMaterialActions(companyId);
-  const material = data?.value.material;
-  const current = data ? currentPrice(data.value.prices, data.today) : null;
+  const loaded = loadedMaterial(data?.value, materialId);
+  const material = loaded?.material;
+  const current =
+    data && loaded ? currentPrice(loaded.prices, data.today) : null;
+  const notice = error ? (
+    <Notice
+      title={t(`materials.errors.${error}`)}
+      actionLabel={error === 'notFound' ? undefined : t('materials.retry')}
+      onAction={refresh}
+    />
+  ) : null;
 
   return (
     <Box flex={1} backgroundColor="background">
       <StatusBar style="light" />
       <ScreenHeader title={t('materials.priceForm.title')} onBack={onCancel} />
       {data && material ? (
-        <PriceForm
-          materialId={materialId}
-          today={data.today}
-          context={
-            current
-              ? t('materials.priceForm.currentPrice', {
-                  name: material.name,
-                  price: labels.priceWithUnit(current),
-                })
-              : t('materials.priceForm.noCurrentPrice', { name: material.name })
-          }
-          onSave={actions.addPrice}
-          onSaved={onSaved}
-          onCancel={onCancel}
-        />
+        <>
+          {notice ? (
+            <Box paddingHorizontal="l" paddingTop="l">
+              {notice}
+            </Box>
+          ) : null}
+          <PriceForm
+            key={materialId}
+            materialId={materialId}
+            today={data.today}
+            context={
+              current
+                ? t('materials.priceForm.currentPrice', {
+                    name: material.name,
+                    price: labels.priceWithUnit(current),
+                  })
+                : t('materials.priceForm.noCurrentPrice', {
+                    name: material.name,
+                  })
+            }
+            onSave={actions.addPrice}
+            onSaved={onSaved}
+            onCancel={onCancel}
+          />
+        </>
       ) : (
         <Box padding="l" gap="m">
-          {error ? (
-            <Notice
-              title={t(`materials.errors.${error}`)}
-              actionLabel={
-                error === 'notFound' ? undefined : t('materials.retry')
-              }
-              onAction={refresh}
-            />
-          ) : (
+          {notice ?? (
             <Text variant="body">{t('materials.detail.loading')}</Text>
           )}
         </Box>

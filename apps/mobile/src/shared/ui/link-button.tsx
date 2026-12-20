@@ -13,18 +13,26 @@ export function LinkButton({
   label,
   onPress,
   accessibilityLabel,
+  disabled = false,
 }: {
   label: string;
   onPress: () => void;
   /** What a screen reader says when the label alone is not enough. */
   accessibilityLabel?: string;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}
+      accessibilityState={{ disabled }}
+      style={{
+        minHeight: MIN_TOUCH,
+        justifyContent: 'center',
+        opacity: disabled ? 0.5 : 1,
+      }}
     >
       <Text variant="label" color="accentText">
         {label}

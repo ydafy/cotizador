@@ -14,7 +14,8 @@ import { mixDesignLines, pricedMaterialIds } from '../logic/mix-design-rows';
  * A saved mix design in the form (S5). `edit` changes it in place; `duplicate`
  * opens a copy named "<nombre> (copia)", which the owner can rename, and
  * saves it as a new mix design. The form waits for the mix design and the
- * company's materials.
+ * company's materials. A failed refresh shows its notice above the form,
+ * which keeps what was typed.
  */
 export function MixDesignFormScreen({
   mode,
@@ -52,6 +53,15 @@ export function MixDesignFormScreen({
         }
         onBack={onCancel}
       />
+      {data && source && error ? (
+        <Box paddingHorizontal="l" paddingTop="l">
+          <ReadState
+            error={error}
+            loadingLabel={t('mixDesigns.form.loading')}
+            onRetry={refresh}
+          />
+        </Box>
+      ) : null}
       {data && source ? (
         <MixDesignForm
           initialValues={mixDesignFormValues(

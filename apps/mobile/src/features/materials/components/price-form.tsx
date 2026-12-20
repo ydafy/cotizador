@@ -4,12 +4,12 @@ import {
   type NewMaterialPriceInput,
 } from '@cotizador/contracts/materials';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { createSubmitGuard } from '@/shared/submit-guard';
+import { useFormGuard } from '@/shared/use-form-guard';
 import { Box, Text } from '@/shared/theme/theme';
 import { ChoiceGroup } from '@/shared/ui/choice-group';
 import { FormFooter } from '@/shared/ui/form-footer';
@@ -55,14 +55,9 @@ export function PriceForm({
 }) {
   const { t } = useTranslation();
   const [submitError, setSubmitError] = useState<MaterialErrorKey | null>(null);
-  const [guard] = useState(createSubmitGuard);
   // A save that answers after Back must not move the owner again.
-  useEffect(() => {
-    guard.enter();
-    return () => {
-      guard.leave();
-    };
-  }, [guard]);
+  const guard = useFormGuard();
+  // Built once: the screen mounts a new form for another material (key).
   const [schema] = useState(() => priceFormSchema(materialId));
   const { control, handleSubmit, formState } = useForm<
     PriceFormValues,

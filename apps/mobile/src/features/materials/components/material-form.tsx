@@ -4,18 +4,18 @@ import {
   type NewMaterialInput,
 } from '@cotizador/contracts/materials';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { createSubmitGuard } from '@/shared/submit-guard';
 import { Box } from '@/shared/theme/theme';
 import { ChoiceGroup } from '@/shared/ui/choice-group';
 import { FormFooter } from '@/shared/ui/form-footer';
 import { Notice } from '@/shared/ui/notice';
 import { TextField } from '@/shared/ui/text-field';
 import { UnitField } from '@/shared/ui/unit-field';
+import { useFormGuard } from '@/shared/use-form-guard';
 
 import type { MaterialFailure } from '../lib/materials-api';
 import type { MaterialErrorKey } from '../logic/material-error';
@@ -46,15 +46,9 @@ export function MaterialForm({
 }) {
   const { t } = useTranslation();
   const [submitError, setSubmitError] = useState<MaterialErrorKey | null>(null);
-  // The button and Enter can fire together: one save at a time.
-  const [guard] = useState(createSubmitGuard);
-  // A save that answers after Back must not move the owner again.
-  useEffect(() => {
-    guard.enter();
-    return () => {
-      guard.leave();
-    };
-  }, [guard]);
+  // The button and Enter can fire together: one save at a time. A save that
+  // answers after Back must not move the owner again.
+  const guard = useFormGuard();
   const { control, handleSubmit, formState } = useForm<
     MaterialFormValues,
     unknown,

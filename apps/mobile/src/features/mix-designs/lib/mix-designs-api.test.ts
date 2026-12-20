@@ -183,6 +183,67 @@ describe('loadMixDesign', () => {
     expect(lines?.query.get('mix_design_id')).toBe(`eq.${MIX}`);
   });
 
+  test('a line whose material came after the materials read is kept: the materials are read again', async () => {
+    // Another session added sand and its line while the first materials read
+    // was running; materials are never deleted, so a second read has it.
+    const SAND = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+    const sandRow = {
+      ...materialRow,
+      id: SAND,
+      name: 'Arena',
+      kind: 'aggregate',
+    };
+    const sandLine = { ...lineRow, id: crypto.randomUUID(), material_id: SAND };
+    let materialReads = 0;
+    const { client } = fakeClient(({ path }) => {
+      const table = path.replace('/rest/v1/', '');
+      if (table === 'materials') {
+        materialReads += 1;
+        return json(
+          200,
+          materialReads === 1 ? [materialRow] : [materialRow, sandRow],
+        );
+      }
+      return json(
+        200,
+        {
+          mix_designs: [mixRow],
+          mix_design_lines: [lineRow, sandLine],
+          material_prices: [priceRow],
+        }[table],
+      );
+    });
+    const result = await loadMixDesign(client, COMPANY, MIX);
+    expect(result).toMatchObject({
+      ok: true,
+      lines: [{ materialId: CEMENT }, { materialId: SAND }],
+      materials: [{ id: CEMENT }, { id: SAND }],
+    });
+    expect(materialReads).toBe(2);
+  });
+
+  test('a line whose material is still not read is refused, never dropped', async () => {
+    const { client } = byTable({
+      mix_designs: [mixRow],
+      mix_design_lines: [
+        lineRow,
+        {
+          ...lineRow,
+          id: crypto.randomUUID(),
+          material_id: crypto.randomUUID(),
+        },
+      ],
+      materials: [materialRow],
+      material_prices: [priceRow],
+    });
+    // A form without that line would delete it on save.
+    expect(await loadMixDesign(client, COMPANY, MIX)).toEqual({
+      ok: false,
+      error: 'unknown',
+      report: { step: 'loadOne' },
+    });
+  });
+
   test('a mix design RLS hides or that does not exist is notFound', async () => {
     const { client } = fakeClient(() => json(200, []));
     expect(await loadMixDesign(client, COMPANY, MIX)).toEqual({

@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
-import { localIsoDate } from './local-date';
+import { localIsoDate, msUntilNextLocalMidnight } from './local-date';
 
 /** What a read returns: its rows, or the message key and what to report. */
 type ReadResult = { ok: true } | { ok: false; error: string; report?: unknown };
@@ -20,15 +21,19 @@ export interface FocusedRead<Result extends ReadResult> {
 /**
  * Reads when the screen gets focus, also when the user comes back from a
  * form, and on pull to refresh. Only the newest read's answer is shown, and
- * none after the screen lost focus. `today` is the device's local date when
- * the answer arrived, for the current price (S4). A failure's report goes to
- * `onFailure`. `read` and `onFailure` must be stable.
+ * none after the screen lost focus. `today` is the device's local date, for
+ * the current price (S4): set when an answer arrives, at the next local
+ * midnight while the screen stays open, and when the app becomes active
+ * again (timers do not run in the background). The rows hold every price
+ * date, so a new day needs no read. A failure's report goes to `onFailure`.
+ * `read` and `onFailure` must be stable.
  */
 export function useFocusedRead<Result extends ReadResult>(
   read: () => Promise<Result>,
   onFailure: (report: Failure<Result>['report']) => void,
 ): FocusedRead<Result> {
-  const [data, setData] = useState<FocusedRead<Result>['data']>(null);
+  const [value, setValue] = useState<Success<Result> | null>(null);
+  const [today, setToday] = useState(() => localIsoDate(new Date()));
   const [error, setError] = useState<FocusedRead<Result>['error']>(null);
   const [refreshing, setRefreshing] = useState(false);
   const latestRead = useRef(0);
@@ -41,7 +46,8 @@ export function useFocusedRead<Result extends ReadResult>(
         return;
       }
       if (isSuccess(result)) {
-        setData({ value: result, today: localIsoDate(new Date()) });
+        setValue(result);
+        setToday(localIsoDate(new Date()));
         setError(null);
       } else if (isFailure(result)) {
         onFailure(result.report);
@@ -66,7 +72,36 @@ export function useFocusedRead<Result extends ReadResult>(
     reload();
   }, [reload]);
 
-  return { data, error, refreshing, refresh };
+  useEffect(() => {
+    const update = () => {
+      setToday(localIsoDate(new Date()));
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Armed again on each firing, so a timer that fires early tries again.
+    const schedule = () => {
+      timer = setTimeout(() => {
+        update();
+        schedule();
+      }, msUntilNextLocalMidnight(new Date()));
+    };
+    schedule();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        update();
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, []);
+
+  return {
+    data: value ? { value, today } : null,
+    error,
+    refreshing,
+    refresh,
+  };
 }
 
 const isSuccess = <Result extends ReadResult>(
