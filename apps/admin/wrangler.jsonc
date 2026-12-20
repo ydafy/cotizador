@@ -17,4 +17,8 @@
   "workers_dev": true,
   // Worker Previews get their URL on workers.dev.
   "preview_urls": true,
+  // `wrangler preview` requires this block. It stays empty: a preview needs no
+  // variables or bindings of its own, and assets and the compatibility date
+  // come from the top level.
+  "previews": {},
 }

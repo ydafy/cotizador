@@ -70,6 +70,10 @@ describe('wrangler.jsonc', () => {
     expect(config.assets?.run_worker_first).toBeUndefined();
   });
 
+  test('has the previews block that wrangler preview requires, empty because previews need no other settings', () => {
+    expect((config as { previews?: unknown }).previews).toEqual({});
+  });
+
   test('answers an unknown path with the app, so client routes load', () => {
     expect(config.assets?.not_found_handling).toBe('single-page-application');
   });
