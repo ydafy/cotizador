@@ -101,6 +101,97 @@ export type Database = {
           },
         ];
       };
+      material_prices: {
+        Row: {
+          bag_kg: number | null;
+          company_id: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          material_id: string;
+          price_before_iva_cents: number;
+          purchase_unit: Database['public']['Enums']['purchase_unit'];
+          valid_from: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bag_kg?: number | null;
+          company_id: string;
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          material_id: string;
+          price_before_iva_cents: number;
+          purchase_unit: Database['public']['Enums']['purchase_unit'];
+          valid_from: string;
+        };
+        Update: {
+          bag_kg?: number | null;
+          company_id?: string;
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          material_id?: string;
+          price_before_iva_cents?: number;
+          purchase_unit?: Database['public']['Enums']['purchase_unit'];
+          valid_from?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'material_prices_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'material_prices_company_id_material_id_fkey';
+            columns: ['company_id', 'material_id'];
+            isOneToOne: false;
+            referencedRelation: 'materials';
+            referencedColumns: ['company_id', 'id'];
+          },
+        ];
+      };
+      materials: {
+        Row: {
+          company_id: string;
+          created_at: string;
+          density_kg_per_m3: number | null;
+          id: string;
+          kind: Database['public']['Enums']['material_kind'];
+          name: string;
+          quantity_unit: Database['public']['Enums']['quantity_unit'];
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          created_at?: string;
+          density_kg_per_m3?: number | null;
+          id?: string;
+          kind: Database['public']['Enums']['material_kind'];
+          name: string;
+          quantity_unit: Database['public']['Enums']['quantity_unit'];
+        };
+        Update: {
+          company_id?: string;
+          created_at?: string;
+          density_kg_per_m3?: number | null;
+          id?: string;
+          kind?: Database['public']['Enums']['material_kind'];
+          name?: string;
+          quantity_unit?: Database['public']['Enums']['quantity_unit'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'materials_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       memberships: {
         Row: {
           company_id: string;
@@ -159,9 +250,130 @@ export type Database = {
           },
         ];
       };
+      mix_design_lines: {
+        Row: {
+          company_id: string;
+          created_at: string;
+          id: string;
+          material_id: string;
+          mix_design_id: string;
+          quantity_per_m3: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          created_at?: string;
+          id?: string;
+          material_id: string;
+          mix_design_id: string;
+          quantity_per_m3: number;
+        };
+        Update: {
+          company_id?: string;
+          created_at?: string;
+          id?: string;
+          material_id?: string;
+          mix_design_id?: string;
+          quantity_per_m3?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mix_design_lines_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'mix_design_lines_company_id_material_id_fkey';
+            columns: ['company_id', 'material_id'];
+            isOneToOne: false;
+            referencedRelation: 'materials';
+            referencedColumns: ['company_id', 'id'];
+          },
+          {
+            foreignKeyName: 'mix_design_lines_company_id_mix_design_id_fkey';
+            columns: ['company_id', 'mix_design_id'];
+            isOneToOne: false;
+            referencedRelation: 'mix_designs';
+            referencedColumns: ['company_id', 'id'];
+          },
+        ];
+      };
+      mix_designs: {
+        Row: {
+          archived_at: string | null;
+          company_id: string;
+          created_at: string;
+          id: string;
+          max_aggregate_size_mm: number;
+          name: string;
+          slump_cm: number;
+          strength_kg_cm2: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          archived_at?: string | null;
+          company_id: string;
+          created_at?: string;
+          id?: string;
+          max_aggregate_size_mm: number;
+          name: string;
+          slump_cm: number;
+          strength_kg_cm2: number;
+        };
+        Update: {
+          archived_at?: string | null;
+          company_id?: string;
+          created_at?: string;
+          id?: string;
+          max_aggregate_size_mm?: number;
+          name?: string;
+          slump_cm?: number;
+          strength_kg_cm2?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mix_designs_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
-      [_ in never]: never;
+      current_material_prices: {
+        Row: {
+          bag_kg: number | null;
+          company_id: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          material_id: string;
+          price_before_iva_cents: number;
+          purchase_unit: Database['public']['Enums']['purchase_unit'];
+          valid_from: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: 'material_prices_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'material_prices_company_id_material_id_fkey';
+            columns: ['company_id', 'material_id'];
+            isOneToOne: false;
+            referencedRelation: 'materials';
+            referencedColumns: ['company_id', 'id'];
+          },
+        ];
+      };
     };
     Functions: {
       claim_invitation: {
@@ -186,12 +398,28 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      save_mix_design: {
+        Args: {
+          company_id: string;
+          lines: Json;
+          max_aggregate_size_mm: number;
+          mix_design_id: string;
+          name: string;
+          slump_cm: number;
+          strength_kg_cm2: number;
+        };
+        Returns: string;
+      };
     };
     Enums: {
       app_platform: 'android' | 'ios';
       company_role: 'owner' | 'seller';
       invitation_status: 'pending' | 'accepted' | 'revoked' | 'expired';
+      material_kind:
+        'cement' | 'aggregate' | 'water' | 'admixture' | 'fiber' | 'other';
       membership_status: 'active' | 'removed';
+      purchase_unit: 'kg' | 't' | 'm3' | 'l' | 'bag';
+      quantity_unit: 'kg' | 'l';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -322,7 +550,17 @@ export const Constants = {
       app_platform: ['android', 'ios'],
       company_role: ['owner', 'seller'],
       invitation_status: ['pending', 'accepted', 'revoked', 'expired'],
+      material_kind: [
+        'cement',
+        'aggregate',
+        'water',
+        'admixture',
+        'fiber',
+        'other',
+      ],
       membership_status: ['active', 'removed'],
+      purchase_unit: ['kg', 't', 'm3', 'l', 'bag'],
+      quantity_unit: ['kg', 'l'],
     },
   },
 } as const;

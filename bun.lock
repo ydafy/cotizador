@@ -90,6 +90,20 @@
         "typescript": "6.0.3",
       },
     },
+    "packages/contracts": {
+      "name": "@cotizador/contracts",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "@cotizador/tsconfig": "workspace:*",
+        "@types/bun": "1.4.5",
+        "oxlint": "1.97.0",
+        "oxlint-tsgolint": "7.0.2009",
+        "typescript": "6.0.3",
+      },
+    },
     "packages/db-types": {
       "name": "@cotizador/db-types",
       "version": "0.0.0",
@@ -276,6 +290,8 @@
     "@clack/prompts": ["@clack/prompts@1.9.0", "", { "dependencies": { "@clack/core": "1.6.0", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ=="],
 
     "@cotizador/admin": ["@cotizador/admin@workspace:apps/admin"],
+
+    "@cotizador/contracts": ["@cotizador/contracts@workspace:packages/contracts"],
 
     "@cotizador/db-types": ["@cotizador/db-types@workspace:packages/db-types"],
 
