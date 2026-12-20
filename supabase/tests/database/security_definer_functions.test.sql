@@ -42,7 +42,12 @@ as $$
     -- caller's own confirmed phone. supabase/tests/database/memberships.test.sql calls
     -- it as a user without an invitation, who gets nothing from a company with pending
     -- invitations, and as a user of another company, who gets only their own membership.
-    'public.claim_invitation()'
+    'public.claim_invitation()',
+    -- Takes no argument: the companies come from the caller's active owner or seller
+    -- memberships. supabase/tests/database/mix_design_catalog.test.sql calls it as an
+    -- owner and a seller of another company, a removed seller and a user without a
+    -- membership, who get nothing from company A.
+    'public.mix_design_catalog()'
   ]
 $$;
 
@@ -120,7 +125,11 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['public.claim_invitation()', 'public.guard_probe_definer_for_authenticated()']
+  select array[
+    'public.claim_invitation()',
+    'public.mix_design_catalog()',
+    'public.guard_probe_definer_for_authenticated()'
+  ]
 $$;
 
 select is(

@@ -100,25 +100,39 @@ describe('parseEnv', () => {
 });
 
 describe('deployEnvError', () => {
-  test('stops a Vercel build and names every invalid variable, never a value', () => {
+  test('stops a deploy build and names every invalid variable, never a value', () => {
     expect(
       deployEnvError(
         { VITE_SUPABASE_URL: 'secret-looking-value' },
-        { VERCEL: '1' },
+        { ADMIN_DEPLOY: '1' },
       ),
     ).toBe(
       'The deploy stops: these VITE_* variables are missing or invalid: ' +
         'VITE_APP_ENV, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY. ' +
-        'Set them in the Vercel project for this environment (docs/go-live.md).',
+        'Set them in the GitHub environment of this deploy (docs/go-live.md).',
     );
   });
 
-  test('lets a Vercel build with a valid environment continue', () => {
-    expect(deployEnvError(valid, { VERCEL: '1' })).toBeUndefined();
+  test('lets a deploy build with a valid environment continue', () => {
+    expect(deployEnvError(valid, { ADMIN_DEPLOY: '1' })).toBeUndefined();
   });
 
-  test('lets a build outside Vercel continue, so the error screen can be tested', () => {
-    for (const processEnv of [{}, { VERCEL: '' }]) {
+  test('lets a build that is not a deploy continue, so the error screen can be tested', () => {
+    for (const processEnv of [
+      {},
+      { ADMIN_DEPLOY: '' },
+      { ADMIN_DEPLOY: '0' },
+    ]) {
+      expect(deployEnvError({}, processEnv)).toBeUndefined();
+    }
+  });
+
+  test('does not depend on the host: a host variable alone does not stop the build', () => {
+    for (const processEnv of [
+      { VERCEL: '1' },
+      { CF_PAGES: '1' },
+      { CI: 'true' },
+    ]) {
       expect(deployEnvError({}, processEnv)).toBeUndefined();
     }
   });

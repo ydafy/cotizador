@@ -1,0 +1,301 @@
+# Deploys the admin panel to Cloudflare Workers static assets with Wrangler
+# (odd/tasks/admin-hosting.md, S3 and S4):
+#   staging  after `ci` passes on a push to main, `wrangler deploy` updates the
+#            Worker cotizador-admin-staging
+#   preview  each pull request from this repository gets a Worker Preview named
+#            pr-<number>, and one comment with its URL
+#   cleanup  closing the pull request deletes its Preview
+# Every job builds apps/admin with ADMIN_DEPLOY=1 and the staging values of the
+# GitHub environment `admin-staging`, so a missing or invalid VITE_* variable
+# stops the build (S5), and uploads the source maps to Sentry. The Cloudflare
+# credentials live only in that environment: pull requests from forks and from
+# bots never reach a job that reads it. Setup steps: docs/go-live.md.
+# Every third-party action is pinned to a commit with its tag in a comment;
+# scripts/ci/workflow-actions.test.ts fails otherwise.
+name: deploy-admin
+
+on:
+  # workflow_run has no path filter, so staging deploys after every green ci
+  # run of main. A deploy of unchanged files uploads nothing new.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  # Only pull requests that change what the panel builds from. `closed` uses
+  # the same filter, so it matches every pull request that got a Preview.
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - apps/admin/**
+      - packages/design-tokens/**
+      - bun.lock
+      - package.json
+      - .github/workflows/deploy-admin.yml
+
+permissions: {}
+
+# Until the Cloudflare account and the environment `admin-staging` are set up,
+# the repository variable ADMIN_STAGING_CONFIGURED is unset and every job is
+# skipped. Set it to `true` (Settings, Secrets and variables, Actions,
+# Variables) once the environment holds its values; from then on a missing
+# value fails the run.
+jobs:
+  staging:
+    name: staging
+    # Only a green run of a push to main in this repository. `branches` alone also
+    # matches a pull request from a branch named main.
+    if: >-
+      vars.ADMIN_STAGING_CONFIGURED == 'true' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: admin-staging
+    permissions:
+      contents: read
+    # Deploys run one at a time and are never cancelled midway.
+    concurrency:
+      group: deploy-admin-staging
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the secrets and variables
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          VITE_APP_ENV: ${{ vars.VITE_APP_ENV }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: |
+          missing=()
+          for name in CLOUDFLARE_API_TOKEN SENTRY_AUTH_TOKEN CLOUDFLARE_ACCOUNT_ID VITE_APP_ENV VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_SENTRY_DSN SENTRY_ORG SENTRY_PROJECT; do
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing secrets or variables in the GitHub environment admin-staging: ${missing[*]}. Add them under Settings, Environments, admin-staging (docs/go-live.md)."
+            exit 1
+          fi
+      # Full history, so the next step can compare with the head of main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      # When two merges land close together, their ci runs can finish out of
+      # order. Only the head of main deploys, so an older build never replaces
+      # a newer one.
+      - name: Check that the commit is the head of main
+        id: target
+        run: |
+          head=$(git rev-parse origin/main)
+          if [ "$(git rev-parse HEAD)" != "$head" ]; then
+            echo "::warning::Deploy skipped: this commit is behind the head of main ($head), whose ci run deploys it."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      # The Bun version comes from "packageManager" in package.json.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: steps.target.outputs.skip == 'false'
+        run: bun install --frozen-lockfile
+      - name: Build the panel
+        if: steps.target.outputs.skip == 'false'
+        working-directory: apps/admin
+        env:
+          ADMIN_DEPLOY: '1'
+          VITE_APP_ENV: ${{ vars.VITE_APP_ENV }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: bun run build
+      - name: Deploy the staging Worker
+        if: steps.target.outputs.skip == 'false'
+        working-directory: apps/admin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler deploy
+
+  preview:
+    name: preview
+    # Only pull requests opened from a branch of this repository by a person.
+    # A fork gets no secrets anyway; bots such as Renovate and Dependabot get no
+    # Preview, and their pushes to a person's pull request make none either.
+    if: >-
+      vars.ADMIN_STAGING_CONFIGURED == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !endsWith(github.event.pull_request.user.login, '[bot]') &&
+      !endsWith(github.actor, '[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: admin-staging
+      url: ${{ steps.preview.outputs.url }}
+    permissions:
+      contents: read
+      pull-requests: write
+    # A new push replaces the Preview, so it cancels the run in progress.
+    concurrency:
+      group: deploy-admin-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the secrets and variables
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          VITE_APP_ENV: ${{ vars.VITE_APP_ENV }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: |
+          missing=()
+          for name in CLOUDFLARE_API_TOKEN SENTRY_AUTH_TOKEN CLOUDFLARE_ACCOUNT_ID VITE_APP_ENV VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_SENTRY_DSN SENTRY_ORG SENTRY_PROJECT; do
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing secrets or variables in the GitHub environment admin-staging: ${missing[*]}. Add them under Settings, Environments, admin-staging (docs/go-live.md)."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The head commit, not the merge commit, so the Sentry release names a real commit.
+          ref: ${{ github.event.pull_request.head.sha }}
+      # The Bun version comes from "packageManager" in package.json.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Build the panel
+        working-directory: apps/admin
+        env:
+          ADMIN_DEPLOY: '1'
+          VITE_APP_ENV: ${{ vars.VITE_APP_ENV }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: bun run build
+      # `--json` prints the Preview with its URLs and creates the Worker if it
+      # does not exist yet, without a prompt.
+      - name: Create or update the Preview
+        id: preview
+        working-directory: apps/admin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        run: |
+          set -o pipefail
+          output="$(bunx wrangler preview --name "$PREVIEW_NAME" --json)"
+          printf '%s\n' "$output"
+          url="$(jq -er '.preview.urls[0]' <<< "$output")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      # One comment per pull request: the hidden marker finds it on the next
+      # push, and the step edits it instead of adding another.
+      - name: Comment the Preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          URL: ${{ steps.preview.outputs.url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          marker='<!-- deploy-admin-preview -->'
+          body="$marker
+          Admin panel preview for $SHA: $URL"
+          ids="$(gh api --paginate "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id")"
+          id="${ids%%$'\n'*}"
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
+          fi
+
+  cleanup:
+    name: cleanup
+    # The same pull requests as the preview job. A bot may close a person's
+    # pull request, so only its author is checked here.
+    if: >-
+      vars.ADMIN_STAGING_CONFIGURED == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !endsWith(github.event.pull_request.user.login, '[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: admin-staging
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-admin-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the secrets and variables
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=()
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing secrets or variables in the GitHub environment admin-staging: ${missing[*]}. Add them under Settings, Environments, admin-staging (docs/go-live.md)."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Bun version comes from "packageManager" in package.json.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # A pull request closed before its first Preview has none to delete. The
+      # Cloudflare API answers code 10025 for an unknown Preview, and 10007 or
+      # 10090 for an unknown Worker (Wrangler 4.175.0 reads the same codes).
+      - name: Delete the Preview
+        working-directory: apps/admin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        run: |
+          if output="$(bunx wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation 2>&1)"; then
+            printf '%s\n' "$output"
+          elif grep -qE '\[code: (10025|10007|10090)\]' <<< "$output"; then
+            echo "::warning::No Preview named $PREVIEW_NAME to delete."
+          else
+            printf '%s\n' "$output"
+            echo "::error::Deleting the Preview $PREVIEW_NAME failed."
+            exit 1
+          fi

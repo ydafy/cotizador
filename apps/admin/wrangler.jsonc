@@ -1,0 +1,24 @@
+// The panel's Cloudflare Worker (odd/tasks/admin-hosting.md, S2): static assets
+// only, with no Worker script, so no request runs code or counts against the
+// daily invocation limit. .github/workflows/deploy-admin.yml builds dist/ and
+// runs `wrangler deploy` (staging) or `wrangler preview` (pull requests) here.
+// src/deploy/hosting.test.ts checks these keys.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cotizador-admin-staging",
+  // Pinned on purpose: change it only together with a Wrangler upgrade.
+  "compatibility_date": "2026-12-19",
+  "assets": {
+    "directory": "./dist",
+    // Client routes such as /quotes/12 get index.html instead of a 404.
+    "not_found_handling": "single-page-application",
+  },
+  // https://cotizador-admin-staging.<subdomain>.workers.dev
+  "workers_dev": true,
+  // Worker Previews get their URL on workers.dev.
+  "preview_urls": true,
+  // `wrangler preview` requires this block. It stays empty: a preview needs no
+  // variables or bindings of its own, and assets and the compatibility date
+  // come from the top level.
+  "previews": {},
+}

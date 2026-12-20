@@ -23,6 +23,9 @@ apps/mobile/ios/
 *.key
 *.mobileprovision
 
+# Wrangler local state (apps/admin)
+.wrangler/
+
 # Supabase
 supabase/.branches/
 supabase/.temp/

@@ -6,11 +6,8 @@ import { defineConfig, loadEnv } from 'vite';
 
 import { deployEnvError } from './src/shared/env';
 
-/** The built commit: Vercel's variable, else local git, else `unknown`. */
+/** The built commit: local git, else `unknown`. */
 function builtCommit(): string {
-  if (process.env.VERCEL_GIT_COMMIT_SHA) {
-    return process.env.VERCEL_GIT_COMMIT_SHA;
-  }
   try {
     return execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
   } catch {
