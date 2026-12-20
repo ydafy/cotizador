@@ -1,0 +1,60 @@
+// Money and quantities on screen (ADR 0004). Cents stay integers: they are
+// split with BigInt, never divided as a float, and typed pesos become cents by
+// joining digit strings, never through a JavaScript float.
+
+const groupThousands = (digits: string): string =>
+  digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** Integer cents as Mexican pesos, such as `$3,450.00`. */
+export const formatCents = (cents: number): string => {
+  const value = BigInt(cents);
+  const absolute = value < 0n ? -value : value;
+  const pesos = (absolute / 100n).toString();
+  const rest = (absolute % 100n).toString().padStart(2, '0');
+  return `${value < 0n ? '-' : ''}$${groupThousands(pesos)}.${rest}`;
+};
+
+/** Why typed pesos are not a price. */
+export type PesosError = 'required' | 'format' | 'tooManyDecimals' | 'tooLarge';
+
+// Digits with optional thousands groups of three, then an optional point and
+// at least one decimal: "3200.50", "3,200.50", "245".
+const PESOS = /^(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d+))?$/;
+
+/**
+ * Typed pesos, such as "3,200.50" or "$245", as exact integer cents. Commas
+ * group thousands only; a decimal comma, a sign or an exponent is `format`.
+ */
+export const parsePesosToCents = (
+  typed: string,
+): { ok: true; cents: number } | { ok: false; error: PesosError } => {
+  const text = typed.trim().replace(/^\$\s*/, '');
+  if (text === '') {
+    return { ok: false, error: 'required' };
+  }
+  const match = PESOS.exec(text);
+  if (!match) {
+    return { ok: false, error: 'format' };
+  }
+  const integer = (match[1] ?? '').replaceAll(',', '');
+  const fraction = match[2] ?? '';
+  if (fraction.length > 2) {
+    return { ok: false, error: 'tooManyDecimals' };
+  }
+  const cents = BigInt(`${integer}${fraction.padEnd(2, '0')}`);
+  if (cents > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return { ok: false, error: 'tooLarge' };
+  }
+  return { ok: true, cents: Number(cents) };
+};
+
+const DECIMAL_TEXT = /^(\d+)(\.\d+)?$/;
+
+/**
+ * An exact decimal kept as text, such as a density or the kg of a bag, with
+ * its thousands grouped: "1550.125" is "1,550.125". Other text is unchanged.
+ */
+export const formatDecimalText = (text: string): string => {
+  const match = DECIMAL_TEXT.exec(text);
+  return match ? `${groupThousands(match[1] ?? '')}${match[2] ?? ''}` : text;
+};

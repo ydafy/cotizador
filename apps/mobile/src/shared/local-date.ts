@@ -1,0 +1,71 @@
+// Calendar dates for prices (S4). A price takes effect on a date, and the
+// owner thinks in the plant's local day, so "today" is the device's calendar
+// date, never the UTC one (odd/tasks/costs-mix-designs.md, L6 and L10).
+
+const pad = (value: number): string => String(value).padStart(2, '0');
+// An ISO date and the typed one always carry four digits of year: 0999.
+const padYear = (value: number): string => String(value).padStart(4, '0');
+
+/** The device's local calendar date of `now`, as YYYY-MM-DD. */
+export const localIsoDate = (now: Date): string =>
+  `${padYear(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+/**
+ * The milliseconds from `now` to the start of the device's next calendar day,
+ * when a screen left open moves its "today" (a 23 or 25 hour day included).
+ */
+export const msUntilNextLocalMidnight = (now: Date): number => {
+  const next = new Date(now.getTime());
+  next.setHours(24, 0, 0, 0);
+  return next.getTime() - now.getTime();
+};
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The numbers of an ISO date, for a label such as "1 dic 2026", or null. */
+export const isoDateParts = (
+  iso: string,
+): { day: number; month: number; year: number } | null => {
+  const match = ISO_DATE.exec(iso);
+  if (!match) {
+    return null;
+  }
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+  };
+};
+
+/** An ISO date as the owner types it: day/month/year, "18/12/2026". */
+export const typedDate = (iso: string): string => {
+  const parts = isoDateParts(iso);
+  return parts
+    ? `${pad(parts.day)}/${pad(parts.month)}/${padYear(parts.year)}`
+    : '';
+};
+
+const TYPED_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+
+/** A typed day/month/year as an ISO date, or null when that day does not exist. */
+export const parseTypedDate = (typed: string): string | null => {
+  const match = TYPED_DATE.exec(typed.trim());
+  if (!match) {
+    return null;
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  // A UTC date rolls 31/02 over to March; a day that rolls over does not
+  // exist. setUTCFullYear keeps years 0 to 99, which Date.UTC reads as 19xx.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${padYear(year)}-${pad(month)}-${pad(day)}`;
+};

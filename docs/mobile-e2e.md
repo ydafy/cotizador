@@ -26,9 +26,20 @@ To move to a newer Maestro, change `MAESTRO_VERSION` and these steps in the same
 
 3. Run the flows: `bun run test:mobile-e2e`.
 
-The command stops before it touches the emulator or the data when Maestro, an emulator, the stack, or the installed app is missing, and names the step that fixes it. Then it forwards the stack's port to the emulator, turns off animations and stylus handwriting, creates the flow's company and invitation, runs every flow in `apps/mobile/.maestro/`, and deletes what it created, whether the flows passed or not. The JUnit report goes to a `report.xml` file next to the flows, which Git ignores. Maestro keeps the screenshots and logs of failed flows in the `.maestro` folder of your home folder.
+The command stops before it touches the emulator or the data when Maestro, an emulator, the stack, or the installed app is missing, and names the step that fixes it. Then it forwards the stack's port to the emulator, turns off animations and stylus handwriting, creates a company and an invitation for each flow's test number, runs every flow in `apps/mobile/.maestro/`, and deletes what it created and what the flows created, whether the flows passed or not. The JUnit report goes to a `report.xml` file next to the flows, which Git ignores. Maestro keeps the screenshots and logs of failed flows in the `.maestro` folder of your home folder.
 
-The flows use the test number `+525500000001` with the code `111111` from `supabase/config.jsonc`. The command refuses to start when that number already has an account or a pending invitation on the local stack, because it never deletes rows it did not create. `apps/mobile/scripts/sign-in.harness.ts` uses the same number, so do not run both at once. If a run was killed before it cleaned up, run `bun run db:reset`.
+## Flows
+
+Each flow signs in with its own test number from `supabase/config.jsonc`, to its own company:
+
+| Flow                | What it checks                                                                                                                                           | Test number, code         | Seeded                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------- |
+| `sign-in.yaml`      | An invited seller signs in and sees the company's home                                                                                                   | `+525500000001`, `111111` | Company `Maestro e2e`, seller invitation       |
+| `setup-wizard.yaml` | An invited owner opens "Empezar configuración", adds a material, sees it in the list, and goes to step 2 (precios), step 3 (mezclas), and back to step 2 | `+525500000002`, `222222` | Company `Maestro e2e planta`, owner invitation |
+
+The command refuses to start when one of those numbers already has an account or a pending invitation on the local stack, because it never deletes rows it did not create. The harnesses use the same numbers (`apps/mobile/scripts/sign-in.harness.ts` and `team.harness.ts` use `+525500000001`, `sign-in.harness.ts` and `scripts/verify/phone-sign-in.harness.ts` use `+525500000002`), so do not run them and the flows at once. If a run was killed before it cleaned up, run `bun run db:reset`.
+
+The cleanup deletes the mix design lines, mix designs, and materials of each seeded company before its memberships, invitations, auth user, and the company. A flow never enters a material price: a price row is history that nobody deletes, not even `postgres`, so the cleanup could not remove it and the company would stay behind.
 
 ## Write a flow
 
@@ -37,6 +48,7 @@ The flows use the test number `+525500000001` with the code `111111` from `supab
 - Wait with `extendedWaitUntil` or Maestro's own waiting. Never use a fixed sleep.
 - Pass test data with `-e NAME=value` in `scripts/dev/mobile-e2e.ts` and read it as `${NAME}`.
 - Start each flow with `launchApp` and `clearState: true`, so no flow depends on another.
+- A flow that signs in as someone new gets its own test number and company in the seed of `scripts/dev/mobile-e2e.ts`, and a row in the table under "Flows".
 
 ## Decisions
 

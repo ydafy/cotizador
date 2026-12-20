@@ -1,0 +1,226 @@
+import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { RefreshControl, ScrollView } from 'react-native';
+
+import { Box, useAppTheme } from '@/shared/theme/theme';
+import { ActionMenu } from '@/shared/ui/action-menu';
+import { Button } from '@/shared/ui/button';
+import { FactGrid } from '@/shared/ui/fact-grid';
+import { Notice } from '@/shared/ui/notice';
+import { ScreenHeader, ScreenHeaderButton } from '@/shared/ui/screen-header';
+import { StatusLabel } from '@/shared/ui/status-label';
+
+import { MixLines } from '../components/mix-lines';
+import { ReadState } from '../components/read-state';
+import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
+import { useMixDesign, useMixDesignActions } from '../hooks/use-mix-designs';
+import type { MixDesignErrorKey } from '../logic/mix-design-error';
+import { mixDesignLines } from '../logic/mix-design-rows';
+
+type Outcome =
+  | { kind: 'archived' | 'restored'; name: string }
+  | { kind: 'error'; error: MixDesignErrorKey };
+
+/**
+ * One mix design (S5): f'c, slump and TMA, and its lines with the quantity
+ * per m³ in each material's unit. A material without a price today offers
+ * its price form (S12). The "⋯" menu duplicates it, and archives or restores
+ * it after a confirmation. No cost (S8).
+ */
+export function MixDesignScreen({
+  companyId,
+  mixDesignId,
+  onBack,
+  onEdit,
+  onDuplicate,
+  onAddPrice,
+}: {
+  companyId: string;
+  mixDesignId: string;
+  onBack: () => void;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onAddPrice: (materialId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
+  const labels = useMixDesignLabels();
+  const { data, error, refreshing, refresh } = useMixDesign(
+    companyId,
+    mixDesignId,
+  );
+  const actions = useMixDesignActions(companyId);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const mix = data?.value.mix;
+  const lines = data
+    ? mixDesignLines(
+        data.value.lines,
+        data.value.materials,
+        data.value.prices,
+        data.today,
+      )
+    : [];
+  const archived = mix ? mix.archivedAt !== null : false;
+
+  const setArchived = async (archive: boolean) => {
+    if (!mix || busy) {
+      return;
+    }
+    setBusy(true);
+    setOutcome(null);
+    const result = await actions.setArchived(mix.id, archive);
+    setBusy(false);
+    setOutcome(
+      result.ok
+        ? { kind: archive ? 'archived' : 'restored', name: mix.name }
+        : { kind: 'error', error: result.error },
+    );
+    refresh();
+  };
+
+  const refreshControl = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={refresh}
+      colors={[theme.colors.accent]}
+      progressBackgroundColor={theme.colors.surface}
+      tintColor={theme.colors.accent}
+    />
+  );
+
+  return (
+    <Box flex={1} backgroundColor="background">
+      <StatusBar style="light" />
+      <ScreenHeader
+        title={mix?.name ?? ''}
+        onBack={onBack}
+        right={
+          mix ? (
+            <ScreenHeaderButton
+              icon="more"
+              label={t('mixDesigns.detail.more')}
+              onPress={() => {
+                setMenuOpen(true);
+              }}
+            />
+          ) : null
+        }
+      />
+      <ScrollView refreshControl={refreshControl}>
+        <Box padding="l" gap="l">
+          {outcome?.kind === 'error' ? (
+            <Notice
+              title={t('mixDesigns.detail.archiveFailed')}
+              message={t(`mixDesigns.errors.${outcome.error}`)}
+            />
+          ) : null}
+          {outcome && outcome.kind !== 'error' ? (
+            <Notice
+              tone="success"
+              title={t(`mixDesigns.detail.${outcome.kind}`, {
+                name: outcome.name,
+              })}
+            />
+          ) : null}
+          {error && mix ? (
+            <Notice
+              title={t(`mixDesigns.errors.${error}`)}
+              actionLabel={t('mixDesigns.retry')}
+              onAction={refresh}
+            />
+          ) : null}
+          {mix ? (
+            <>
+              {archived ? (
+                <Box gap="xs">
+                  <StatusLabel
+                    label={t('mixDesigns.detail.archivedLabel')}
+                    tone="strong"
+                  />
+                </Box>
+              ) : null}
+              <FactGrid
+                facts={[
+                  {
+                    label: t('mixDesigns.detail.strength'),
+                    value: labels.strength(mix),
+                  },
+                  {
+                    label: t('mixDesigns.detail.slump'),
+                    value: labels.slump(mix),
+                  },
+                  {
+                    label: t('mixDesigns.detail.maxAggregateSize'),
+                    value: labels.maxAggregateSize(mix),
+                  },
+                ]}
+              />
+              <MixLines items={lines} onAddPrice={onAddPrice} />
+              <Button
+                variant="secondary"
+                label={t('mixDesigns.detail.edit')}
+                onPress={onEdit}
+              />
+            </>
+          ) : (
+            <ReadState
+              error={error}
+              loadingLabel={t('mixDesigns.detail.loading')}
+              onRetry={refresh}
+            />
+          )}
+        </Box>
+      </ScrollView>
+      {mix ? (
+        <ActionMenu
+          visible={menuOpen}
+          title={mix.name}
+          cancelLabel={t('mixDesigns.detail.cancel')}
+          onClose={() => {
+            setMenuOpen(false);
+          }}
+          items={[
+            {
+              key: 'duplicate',
+              label: t('mixDesigns.detail.duplicate'),
+              onPress: onDuplicate,
+            },
+            archived
+              ? {
+                  key: 'restore',
+                  label: t('mixDesigns.detail.restore'),
+                  confirm: {
+                    title: t('mixDesigns.confirmRestore.title'),
+                    message: t('mixDesigns.confirmRestore.message', {
+                      name: mix.name,
+                    }),
+                    confirmLabel: t('mixDesigns.confirmRestore.confirm'),
+                  },
+                  onPress: () => {
+                    void setArchived(false);
+                  },
+                }
+              : {
+                  key: 'archive',
+                  label: t('mixDesigns.detail.archive'),
+                  tone: 'danger',
+                  confirm: {
+                    title: t('mixDesigns.confirmArchive.title'),
+                    message: t('mixDesigns.confirmArchive.message', {
+                      name: mix.name,
+                    }),
+                    confirmLabel: t('mixDesigns.confirmArchive.confirm'),
+                  },
+                  onPress: () => {
+                    void setArchived(true);
+                  },
+                },
+          ]}
+        />
+      ) : null}
+    </Box>
+  );
+}

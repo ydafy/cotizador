@@ -17,5 +17,8 @@ export default defineConfig({
     // `void promise` is how a statement marks a promise it does not await,
     // which the root rule typescript/no-floating-promises requires.
     'no-void': ['warn', { allowAsStatement: true }],
+    // The rule asks for Array#toSorted, which Hermes lacks: the app crashed on
+    // it (odd/tasks/costs-mix-designs.md, L20). Sort a copy instead.
+    'unicorn/no-array-sort': 'off',
   },
 });

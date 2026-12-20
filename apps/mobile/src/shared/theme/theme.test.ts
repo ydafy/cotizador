@@ -51,8 +51,8 @@ describe('the Restyle themes come from the generated tokens', () => {
   });
 
   test('the theme has exactly the mapped text variants', () => {
-    expect(Object.keys(lightTheme.textVariants).toSorted()).toEqual(
-      variantTokens.map(([variant]) => variant).toSorted(),
+    expect(Object.keys(lightTheme.textVariants).sort()).toEqual(
+      variantTokens.map(([variant]) => variant).sort(),
     );
   });
 

@@ -13,9 +13,11 @@
     "test": "bun test src",
     "verify:sign-in": "bun scripts/sign-in.harness.ts",
     "verify:team": "bun scripts/team.harness.ts",
+    "verify:mix-designs": "bun scripts/mix-designs.harness.ts",
     "dev": "expo start"
   },
   "dependencies": {
+    "@cotizador/contracts": "workspace:*",
     "@cotizador/db-types": "workspace:*",
     "@cotizador/design-tokens": "workspace:*",
     "@expo-google-fonts/roboto-slab": "0.4.2",
