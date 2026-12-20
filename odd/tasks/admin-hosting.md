@@ -1,6 +1,6 @@
 # Host and deploy the admin panel shell (#146)
 
-Status: active
+Status: closed
 
 Deploy the current `apps/admin` placeholder to Cloudflare Workers static assets from GitHub Actions: a staging Worker from `main` and one Worker Preview per pull request, both built with staging variables. Issue #146, roadmap #145. Branch `feat/admin-hosting`.
 
@@ -16,12 +16,12 @@ Deploy the current `apps/admin` placeholder to Cloudflare Workers static assets 
 
 ## Tasks
 
-| ID  | Specs  | What                                                                    | Route  | Commit |
-| --- | ------ | ----------------------------------------------------------------------- | ------ | ------ |
-| T1  | S5     | Host-independent deploy check in `env.ts` and its tests                 | inline |        |
-| T2  | S2, S6 | `wrangler.jsonc`, `_headers`, and a test of the built output            | inline |        |
-| T3  | S3, S4 | Deploy workflow (staging and previews) and the maintainer's setup steps | inline |        |
-| T4  | S1, S7 | Docs                                                                    | inline |        |
+| ID  | Specs  | What                                                                    | Route  | Commit                    |
+| --- | ------ | ----------------------------------------------------------------------- | ------ | ------------------------- |
+| T1  | S5     | Host-independent deploy check in `env.ts` and its tests                 | inline | 21ada78                   |
+| T2  | S2, S6 | `wrangler.jsonc`, `_headers`, and a test of the built output            | worker | a6fb782, c8e2a79, bd6a79c |
+| T3  | S3, S4 | Deploy workflow (staging and previews) and the maintainer's setup steps | worker | a9ddf5a, c8e2a79          |
+| T4  | S1, S7 | Docs                                                                    | worker | 0164e12, 9d617d7          |
 
 ## Log
 
@@ -32,3 +32,6 @@ Deploy the current `apps/admin` placeholder to Cloudflare Workers static assets 
 - L5 (2026-12-19): T2. `apps/admin/wrangler.jsonc` (assets only, `compatibility_date` 2026-12-19, `workers_dev` and `preview_urls` on) and `apps/admin/public/_headers`, checked by `apps/admin/src/deploy/hosting.test.ts` through Wrangler's own config reader. `wrangler` 4.175.0 pinned in `apps/admin`: the newest release older than the 3-day quarantine of `bunfig.toml` (4.176.0 was a day old). Served `dist/` with `wrangler dev` and loaded it in Chromium: the Greek Extended subset of Roboto Slab is under Vite's 4 KiB inline limit, so it ships as a `data:` font. The CSP blocked it, so `font-src` allows `data:`. No other violation, and no `'unsafe-inline'` is needed. The placeholder makes no Supabase or Sentry request yet, so `connect-src` is unexercised. The CSP allows the Sentry ingest hosts of the US region and the unprefixed format only.
 - L6 (2026-12-19): T3. `.github/workflows/deploy-admin.yml`: `staging` after a green `ci` on main (head of main only), `preview` per pull request from this repository and not from a bot (`wrangler preview --name pr-<number> --json`, one comment found by a hidden marker), `cleanup` on close (`wrangler preview delete --name pr-<number> --skip-confirmation`, a warning when the Preview or the Worker does not exist). Every job waits for the repository variable `ADMIN_STAGING_CONFIGURED`. `main-failure-alert.yml` now watches `deploy-admin`; its event check already drops pull request runs. Not run against Cloudflare: the account and the environment do not exist yet, and actionlint is not installed here.
 - L7 (2026-12-19): T4. `docs/go-live.md` replaces the Vercel block with the Cloudflare and GitHub setup, `docs/architecture/c4-containers.md` shows the admin in v1 on Cloudflare Workers, and `odd/tasks/setup.md` L19 records the move. The admin env example file still says to set the build variables in Vercel. Agents do not write env files, so the maintainer updates that comment.
+- L8 (2026-12-20): Native review approved the commits through c8e2a79 (lineage `review-8d092ee0ee3ba97b`, lenses risk, resilience, reliability). Its advisories: `data:` in `img-src`, previews built from the pull request's head commit, and no fixed ceiling on the compatibility date were fixed in c8e2a79; the rest went to #154. The maintainer updated the admin env example comment in 9d617d7, which supersedes the last sentence of L7. An independent verification passed S2, S5 and S6, and S1, S3, S4 and S7 statically.
+- L9 (2026-12-20): `review:local` round 1 found that `wrangler preview` requires a `previews` block (Cloudflare: "The `previews` block is required, but it can be empty"), fixed test-first in bd6a79c; round 2 had 0 findings. CodeRabbit on #156 left 3 minor findings, answered and tracked in #154 (items 1, 8, 9). pr-reviewer verdict on bd6a79c: merge, with minor findings in #154 (items 10-12).
+- L10 (2026-12-20): The Preview of #156 (run 50576758857) served every `_headers` header, `/assets/*` with the immutable cache, `/quotes/12` as the app on a browser navigation, and the placeholder with the `Pruebas` badge. #156 merged as 8f30d76. The staging run for 8f30d76 skipped its deploy because #155 had already moved main to cf89714, and run 50604746851 deployed cf89714 to `https://cotizador-admin-staging.alvaro-estrada-dev.workers.dev` with the same results. The cleanup run 50604560451 deleted the `pr-156` Preview (its URL answers 404).
