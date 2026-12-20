@@ -1,8 +1,10 @@
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
+import { leavingFirst } from '@/shared/submit-guard';
 import { Box } from '@/shared/theme/theme';
 import { ScreenHeader } from '@/shared/ui/screen-header';
+import { useFormGuard } from '@/shared/use-form-guard';
 
 import { MixDesignForm } from '../components/mix-design-form';
 import { ReadState } from '../components/read-state';
@@ -29,6 +31,7 @@ export function NewMixDesignScreen({
   const { t } = useTranslation();
   const { data, error, refresh } = useMixMaterials(companyId);
   const actions = useMixDesignActions(companyId);
+  const guard = useFormGuard();
   const priced = data
     ? pricedMaterialIds(data.value.prices, data.today)
     : new Set<string>();
@@ -36,7 +39,10 @@ export function NewMixDesignScreen({
   return (
     <Box flex={1} backgroundColor="background">
       <StatusBar style="light" />
-      <ScreenHeader title={t('mixDesigns.form.newTitle')} onBack={onCancel} />
+      <ScreenHeader
+        title={t('mixDesigns.form.newTitle')}
+        onBack={leavingFirst(guard, onCancel)}
+      />
       {data && error ? (
         <Box paddingHorizontal="l" paddingTop="l">
           <ReadState
@@ -56,6 +62,7 @@ export function NewMixDesignScreen({
           onCancel={onCancel}
           onAddPrice={onAddPrice}
           onUnitMismatch={refresh}
+          guard={guard}
         />
       ) : (
         <Box padding="l">

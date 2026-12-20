@@ -15,7 +15,7 @@ import { Notice } from '@/shared/ui/notice';
 import { TextField } from '@/shared/ui/text-field';
 import { UnitField } from '@/shared/ui/unit-field';
 import { WarningLine } from '@/shared/ui/warning-line';
-import { useFormGuard } from '@/shared/use-form-guard';
+import type { SubmitGuard } from '@/shared/submit-guard';
 
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
 import type { MixDesignFailure } from '../lib/mix-designs-api';
@@ -48,6 +48,7 @@ export function MixDesignForm({
   onCancel,
   onAddPrice,
   onUnitMismatch,
+  guard,
 }: {
   initialValues: MixDesignFormValues;
   /** Every material of the company, to pick from. */
@@ -63,6 +64,11 @@ export function MixDesignForm({
   onAddPrice: (materialId: string) => void;
   /** Reads the materials again after a unit changed while editing. */
   onUnitMismatch: () => void;
+  /**
+   * The screen's guard (useFormGuard): one save at a time, and a save that
+   * answers after Back does not move the owner again.
+   */
+  guard: SubmitGuard;
 }) {
   const { t } = useTranslation();
   const theme = useAppTheme();
@@ -71,9 +77,6 @@ export function MixDesignForm({
     null,
   );
   const [picking, setPicking] = useState(false);
-  // The button and Enter can fire together: one save at a time. A save that
-  // answers after Back must not move the owner again.
-  const guard = useFormGuard();
   const materialsById = new Map(materials.map((m) => [m.id, m]));
   const { control, handleSubmit, formState } = useForm<
     MixDesignFormValues,

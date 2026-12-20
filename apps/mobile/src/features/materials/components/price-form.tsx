@@ -9,7 +9,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { useFormGuard } from '@/shared/use-form-guard';
+import type { SubmitGuard } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
 import { ChoiceGroup } from '@/shared/ui/choice-group';
 import { FormFooter } from '@/shared/ui/form-footer';
@@ -41,6 +41,7 @@ export function PriceForm({
   onSave,
   onSaved,
   onCancel,
+  guard,
 }: {
   materialId: MaterialId;
   /** The device's local date, YYYY-MM-DD. */
@@ -52,11 +53,14 @@ export function PriceForm({
   ) => Promise<{ ok: true; price: MaterialPrice } | MaterialFailure>;
   onSaved: (price: MaterialPrice) => void;
   onCancel: () => void;
+  /**
+   * The screen's guard (useFormGuard): one save at a time, and a save that
+   * answers after Back does not move the owner again.
+   */
+  guard: SubmitGuard;
 }) {
   const { t } = useTranslation();
   const [submitError, setSubmitError] = useState<MaterialErrorKey | null>(null);
-  // A save that answers after Back must not move the owner again.
-  const guard = useFormGuard();
   // Built once: the screen mounts a new form for another material (key).
   const [schema] = useState(() => priceFormSchema(materialId));
   const { control, handleSubmit, formState } = useForm<

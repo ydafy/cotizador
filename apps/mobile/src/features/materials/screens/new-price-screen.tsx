@@ -3,9 +3,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
 import { currentPrice } from '@/shared/dated-prices';
+import { leavingFirst } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
 import { Notice } from '@/shared/ui/notice';
 import { ScreenHeader } from '@/shared/ui/screen-header';
+import { useFormGuard } from '@/shared/use-form-guard';
 
 import { PriceForm } from '../components/price-form';
 import { useMaterialLabels } from '../hooks/use-material-labels';
@@ -35,6 +37,7 @@ export function NewPriceScreen({
   const labels = useMaterialLabels();
   const { data, error, refresh } = useMaterial(companyId, materialId);
   const actions = useMaterialActions(companyId);
+  const guard = useFormGuard();
   const loaded = loadedMaterial(data?.value, materialId);
   const material = loaded?.material;
   const current =
@@ -50,7 +53,10 @@ export function NewPriceScreen({
   return (
     <Box flex={1} backgroundColor="background">
       <StatusBar style="light" />
-      <ScreenHeader title={t('materials.priceForm.title')} onBack={onCancel} />
+      <ScreenHeader
+        title={t('materials.priceForm.title')}
+        onBack={leavingFirst(guard, onCancel)}
+      />
       {data && material ? (
         <>
           {notice ? (
@@ -75,6 +81,7 @@ export function NewPriceScreen({
             onSave={actions.addPrice}
             onSaved={onSaved}
             onCancel={onCancel}
+            guard={guard}
           />
         </>
       ) : (

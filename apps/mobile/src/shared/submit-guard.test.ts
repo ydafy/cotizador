@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
-import { createSubmitGuard, presentWhileFocused } from './submit-guard';
+import {
+  createSubmitGuard,
+  leavingFirst,
+  presentWhileFocused,
+} from './submit-guard';
 
 describe('createSubmitGuard', () => {
   test('runs one task at a time and drops the calls made meanwhile', async () => {
@@ -54,6 +58,27 @@ describe('createSubmitGuard', () => {
     // Back from a screen pushed on top gives the focus back.
     focus();
     expect(guard.present()).toBe(true);
+  });
+
+  test('is not present after leave, even before blur', async () => {
+    const guard = createSubmitGuard();
+    const focus = presentWhileFocused(guard);
+    const blur = focus();
+    const { promise, resolve } = Promise.withResolvers<string>();
+    const saving = guard.run(() => promise);
+    // The header Back queues its navigation; the save may answer before the
+    // screen loses focus.
+    const presentWhenGoing: boolean[] = [];
+    const back = leavingFirst(guard, () => {
+      presentWhenGoing.push(guard.present());
+    });
+    back();
+    expect(presentWhenGoing).toEqual([false]);
+    resolve('saved');
+    await saving;
+    expect(guard.present()).toBe(false);
+    blur();
+    expect(guard.present()).toBe(false);
   });
 
   test('runs again once the task has finished, even after a failure', async () => {

@@ -20,6 +20,17 @@ export interface MixDesign {
   archivedAt: string | null;
 }
 
+/**
+ * The read of the mix design a screen opened, or null while the last answer is
+ * of another one: a route that changes in place keeps the previous answer
+ * until the new read arrives, and a save must never mix one's id with
+ * another's name and lines.
+ */
+export const loadedMixDesign = <Loaded extends { mix: MixDesign }>(
+  loaded: Loaded | undefined,
+  mixDesignId: string,
+): Loaded | null => (loaded?.mix.id === mixDesignId ? loaded : null);
+
 /** One material of a mix design and its quantity per m³, in the material's unit. */
 export interface MixDesignLine {
   id: string;

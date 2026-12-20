@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   availableMaterials,
+  loadedMixDesign,
   mixDesignLines,
   mixDesignListItems,
   parseMixDesignLineRows,
@@ -71,6 +72,20 @@ const prices: MixMaterialPrice[] = [
   { materialId: WATER, validFrom: '2026-01-01' },
   { materialId: SAND, validFrom: '2027-01-01' },
 ];
+
+describe('loadedMixDesign', () => {
+  const loaded = { mix: mix(), lines, materials, prices };
+
+  test('is the read of the mix design the screen opened', () => {
+    expect(loadedMixDesign(loaded, MIX)).toBe(loaded);
+  });
+
+  test('is null while the last read is of another mix design', () => {
+    // The route changed in place; the new mix design has not answered yet.
+    expect(loadedMixDesign(loaded, OTHER_MIX)).toBeNull();
+    expect(loadedMixDesign(undefined, MIX)).toBeNull();
+  });
+});
 
 describe('row parsers', () => {
   test('a mix design keeps its numbers as exact text', () => {

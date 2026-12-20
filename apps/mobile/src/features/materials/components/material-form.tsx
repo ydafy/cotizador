@@ -15,7 +15,7 @@ import { FormFooter } from '@/shared/ui/form-footer';
 import { Notice } from '@/shared/ui/notice';
 import { TextField } from '@/shared/ui/text-field';
 import { UnitField } from '@/shared/ui/unit-field';
-import { useFormGuard } from '@/shared/use-form-guard';
+import type { SubmitGuard } from '@/shared/submit-guard';
 
 import type { MaterialFailure } from '../lib/materials-api';
 import type { MaterialErrorKey } from '../logic/material-error';
@@ -37,18 +37,21 @@ export function MaterialForm({
   onSave,
   onSaved,
   onCancel,
+  guard,
 }: {
   onSave: (
     input: NewMaterialInput,
   ) => Promise<{ ok: true; material: Material } | MaterialFailure>;
   onSaved: (material: Material) => void;
   onCancel: () => void;
+  /**
+   * The screen's guard (useFormGuard): one save at a time, and a save that
+   * answers after Back does not move the owner again.
+   */
+  guard: SubmitGuard;
 }) {
   const { t } = useTranslation();
   const [submitError, setSubmitError] = useState<MaterialErrorKey | null>(null);
-  // The button and Enter can fire together: one save at a time. A save that
-  // answers after Back must not move the owner again.
-  const guard = useFormGuard();
   const { control, handleSubmit, formState } = useForm<
     MaterialFormValues,
     unknown,

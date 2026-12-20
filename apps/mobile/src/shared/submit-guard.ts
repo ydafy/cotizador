@@ -23,6 +23,17 @@ export const presentWhileFocused = (guard: SubmitGuard) => (): (() => void) => {
   };
 };
 
+/**
+ * A form screen's header Back: marks the guard as leaving, then goes. The
+ * navigation it starts is queued, and a save that answers before the screen
+ * loses focus would otherwise go Back a second time.
+ */
+export const leavingFirst =
+  (guard: SubmitGuard, go: () => void) => (): void => {
+    guard.leave();
+    go();
+  };
+
 export function createSubmitGuard() {
   let running = false;
   let shown = false;
