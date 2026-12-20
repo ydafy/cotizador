@@ -88,7 +88,9 @@ export function MaterialScreen({
               </Box>
               <FigureCard
                 label={t('materials.detail.currentPrice')}
-                figure={current ? formatCents(current.priceCents) : undefined}
+                figure={
+                  current ? formatCents(current.priceBeforeIvaCents) : undefined
+                }
                 caption={
                   current
                     ? t('materials.detail.since', {

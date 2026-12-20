@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import type { QuantityUnit } from '@cotizador/contracts/materials';
+
 import {
   EMPTY_MIX_DESIGN_FORM,
   mixDesignFieldError,
@@ -11,6 +13,14 @@ import {
 // Example recipe from the artboard 01-listas-y-detalle, not partner data.
 const CEMENT = '6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f';
 const WATER = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
+const UNKNOWN = '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f';
+
+// The unit each material shows in the form.
+const shownUnits = new Map<string, QuantityUnit>([
+  [CEMENT, 'kg'],
+  [WATER, 'l'],
+]);
+const schema = mixDesignFormSchema((materialId) => shownUnits.get(materialId));
 
 const filled: MixDesignFormValues = {
   name: "  f'c 250 · Rev. 10 · TMA 19  ",
@@ -24,24 +34,30 @@ const filled: MixDesignFormValues = {
 };
 
 const issues = (values: MixDesignFormValues) => {
-  const result = mixDesignFormSchema.safeParse(values);
+  const result = schema.safeParse(values);
   return result.success
     ? []
     : result.error.issues.map((issue) => [issue.path.join('.'), issue.message]);
 };
 
 describe('mixDesignFormSchema', () => {
-  test('a filled form becomes the save input: the name trimmed, numbers as exact text', () => {
-    expect(mixDesignFormSchema.parse(filled) as unknown).toEqual({
+  test('a filled form becomes the save input: the name trimmed, numbers as exact text, each line in the unit its material shows', () => {
+    expect(schema.parse(filled) as unknown).toEqual({
       name: "f'c 250 · Rev. 10 · TMA 19",
       strength_kg_cm2: '250',
       slump_cm: '10',
       max_aggregate_size_mm: '19',
       lines: [
-        { material_id: CEMENT, quantity_per_m3: '330' },
-        { material_id: WATER, quantity_per_m3: '205.5' },
+        { material_id: CEMENT, quantity_per_m3: '330', quantity_unit: 'kg' },
+        { material_id: WATER, quantity_per_m3: '205.5', quantity_unit: 'l' },
       ],
     });
+  });
+
+  test('a line whose material the form does not show is refused on its quantity', () => {
+    expect(
+      issues({ ...filled, lines: [{ materialId: UNKNOWN, quantity: '330' }] }),
+    ).toEqual([['lines.0.quantity', 'unknownField']]);
   });
 
   test('the empty form asks for every field and a line', () => {

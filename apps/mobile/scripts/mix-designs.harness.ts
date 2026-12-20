@@ -10,7 +10,10 @@
 // needs the stack's database, auth and rest services. It creates its company
 // and owner invitation as `postgres` and deletes everything it created in the
 // end, whether the flow held or not.
-import { newMaterialInput } from '@cotizador/contracts/materials';
+import {
+  newMaterialInput,
+  type QuantityUnit,
+} from '@cotizador/contracts/materials';
 import { mixDesignInput } from '@cotizador/contracts/mix-designs';
 import { SQL } from 'bun';
 import { z } from 'zod';
@@ -140,15 +143,16 @@ async function cleanUp(): Promise<void> {
 }
 
 // A mix design with example numbers, not partner data.
-const input = (name: string, lines: [string, string][]) =>
+const input = (name: string, lines: [string, string, QuantityUnit][]) =>
   mixDesignInput.parse({
     name,
     strength_kg_cm2: '250',
     slump_cm: '12.5',
     max_aggregate_size_mm: '9.5',
-    lines: lines.map(([material_id, quantity_per_m3]) => ({
+    lines: lines.map(([material_id, quantity_per_m3, quantity_unit]) => ({
       material_id,
       quantity_per_m3,
+      quantity_unit,
     })),
   });
 
@@ -238,8 +242,8 @@ async function main(): Promise<void> {
     company_id,
     null,
     input('  Mezcla harness  ', [
-      [cement.material.id, '330.125'],
-      [sand.material.id, '800'],
+      [cement.material.id, '330.125', 'kg'],
+      [sand.material.id, '800', 'kg'],
     ]),
   );
   check(created.ok, 'the owner creates a mix design with two lines', created);
@@ -266,8 +270,8 @@ async function main(): Promise<void> {
     company_id,
     created.id,
     input('Mezcla harness', [
-      [cement.material.id, '345.5'],
-      [water.material.id, '205'],
+      [cement.material.id, '345.5', 'kg'],
+      [water.material.id, '205', 'l'],
     ]),
   );
   const afterEdit = await loadMixDesign(owner, company_id, created.id);
@@ -290,7 +294,7 @@ async function main(): Promise<void> {
     owner,
     company_id,
     null,
-    input('MEZCLA HARNESS', [[cement.material.id, '1']]),
+    input('MEZCLA HARNESS', [[cement.material.id, '1', 'kg']]),
   );
   check(
     !taken.ok && taken.error === 'duplicateName',
@@ -298,13 +302,30 @@ async function main(): Promise<void> {
     taken,
   );
 
+  // The cement is in kg; a line typed while it showed liters is refused.
+  const staleUnit = await saveMixDesign(
+    owner,
+    company_id,
+    created.id,
+    input('Mezcla harness', [[cement.material.id, '345.5', 'l']]),
+  );
+  const afterStale = await loadMixDesign(owner, company_id, created.id);
+  check(
+    !staleUnit.ok &&
+      staleUnit.error === 'unitMismatch' &&
+      afterStale.ok &&
+      afterStale.lines.length === 2,
+    'a line in a unit its material no longer takes is unitMismatch and changes nothing',
+    { staleUnit, afterStale },
+  );
+
   const copy = await saveMixDesign(
     owner,
     company_id,
     null,
     input('Mezcla harness (copia)', [
-      [cement.material.id, '345.5'],
-      [water.material.id, '205'],
+      [cement.material.id, '345.5', 'kg'],
+      [water.material.id, '205', 'l'],
     ]),
   );
   check(
@@ -361,7 +382,7 @@ async function main(): Promise<void> {
     anonymous,
     company_id,
     null,
-    input('Anónima', [[cement.material.id, '1']]),
+    input('Anónima', [[cement.material.id, '1', 'kg']]),
   );
   const anonList = await loadMixDesigns(anonymous, company_id);
   check(

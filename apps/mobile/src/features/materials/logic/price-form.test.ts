@@ -42,7 +42,7 @@ describe('priceFormSchema', () => {
   test('gives the insert body: exact cents, the unit, the bag kg as text and the ISO date', () => {
     expect(body(bag)).toEqual({
       material_id: CEMENT,
-      price_cents: 320050,
+      price_before_iva_cents: 320050,
       purchase_unit: 'bag',
       bag_kg: '50',
       valid_from: '2027-01-02',
@@ -52,7 +52,7 @@ describe('priceFormSchema', () => {
   test('a unit other than a bag sends no bag kg, whatever the hidden field holds', () => {
     expect(body({ ...bag, purchaseUnit: 't', bagKg: '50' })).toEqual({
       material_id: CEMENT,
-      price_cents: 320050,
+      price_before_iva_cents: 320050,
       purchase_unit: 't',
       bag_kg: null,
       valid_from: '2027-01-02',
@@ -60,7 +60,7 @@ describe('priceFormSchema', () => {
   });
 
   test('a price of zero is valid, for water from the plant own well', () => {
-    expect(body({ ...bag, price: '0' }).price_cents).toBe(0);
+    expect(body({ ...bag, price: '0' }).price_before_iva_cents).toBe(0);
   });
 
   test('the empty form asks for a price and a unit', () => {

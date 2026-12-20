@@ -24,8 +24,8 @@ export interface Material {
 export interface MaterialPrice {
   id: string;
   materialId: string;
-  /** Integer cents. */
-  priceCents: number;
+  /** Integer cents the plant pays before IVA. */
+  priceBeforeIvaCents: number;
   purchaseUnit: PurchaseUnit;
   /** The kg of one bag as exact text, only for a bag. */
   bagKg: string | null;
@@ -37,7 +37,7 @@ export interface MaterialPrice {
 export const MATERIAL_COLUMNS =
   'id, name, kind, quantity_unit, density_kg_per_m3';
 export const PRICE_COLUMNS =
-  'id, material_id, price_cents, purchase_unit, bag_kg, valid_from';
+  'id, material_id, price_before_iva_cents, purchase_unit, bag_kg, valid_from';
 
 // PostgREST returns a `numeric` as a JSON number. The screens only show it, so
 // it is kept as the text of that number; a string is kept as it came.
@@ -65,7 +65,7 @@ const priceRow = z
   .object({
     id: z.uuid(),
     material_id: z.uuid(),
-    price_cents: z.int().nonnegative(),
+    price_before_iva_cents: z.int().nonnegative(),
     purchase_unit: z.enum(PURCHASE_UNITS),
     bag_kg: numericText.nullable(),
     valid_from: z.iso.date(),
@@ -73,7 +73,7 @@ const priceRow = z
   .transform((row): MaterialPrice => ({
     id: row.id,
     materialId: row.material_id,
-    priceCents: row.price_cents,
+    priceBeforeIvaCents: row.price_before_iva_cents,
     purchaseUnit: row.purchase_unit,
     bagKg: row.bag_kg,
     validFrom: row.valid_from,

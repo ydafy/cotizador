@@ -29,7 +29,7 @@ const materialRow = {
 const priceRow = {
   id: PRICE,
   material_id: CEMENT,
-  price_cents: 24500,
+  price_before_iva_cents: 24500,
   purchase_unit: 'bag',
   bag_kg: 50,
   valid_from: '2026-12-01',
@@ -45,7 +45,7 @@ describe('loadMaterials', () => {
     expect(await loadMaterials(client, COMPANY)).toMatchObject({
       ok: true,
       materials: [{ id: CEMENT, name: 'Cemento CPC 40' }],
-      prices: [{ id: PRICE, priceCents: 24500, bagKg: '50' }],
+      prices: [{ id: PRICE, priceBeforeIvaCents: 24500, bagKg: '50' }],
     });
     const materials = requests.find((r) => r.path === '/rest/v1/materials');
     expect(materials?.query.get('company_id')).toBe(`eq.${COMPANY}`);
@@ -53,6 +53,8 @@ describe('loadMaterials', () => {
     const prices = requests.find((r) => r.path === '/rest/v1/material_prices');
     expect(prices?.query.get('company_id')).toBe(`eq.${COMPANY}`);
     expect(prices?.query.get('order')).toBe('valid_from.desc');
+    // Prices are stored before IVA (the column says so).
+    expect(prices?.query.get('select')).toContain('price_before_iva_cents');
     // The current price is picked on the device, never by the UTC view.
     expect(
       requests.some((r) => r.path === '/rest/v1/current_material_prices'),
@@ -195,7 +197,7 @@ describe('addMaterial', () => {
 describe('addMaterialPrice', () => {
   const input = newMaterialPriceInput.parse({
     material_id: CEMENT,
-    price_cents: 24500,
+    price_before_iva_cents: 24500,
     purchase_unit: 'bag',
     bag_kg: '50',
     valid_from: '2026-12-01',
@@ -205,7 +207,7 @@ describe('addMaterialPrice', () => {
     const { client, requests } = fakeClient(() => json(201, priceRow));
     expect(await addMaterialPrice(client, COMPANY, input)).toMatchObject({
       ok: true,
-      price: { id: PRICE, priceCents: 24500, validFrom: '2026-12-01' },
+      price: { id: PRICE, priceBeforeIvaCents: 24500, validFrom: '2026-12-01' },
     });
     const insert = requests[0];
     expect(insert?.method).toBe('POST');
@@ -213,7 +215,7 @@ describe('addMaterialPrice', () => {
     expect(insert?.body).toEqual({
       company_id: COMPANY,
       material_id: CEMENT,
-      price_cents: 24500,
+      price_before_iva_cents: 24500,
       purchase_unit: 'bag',
       bag_kg: '50',
       valid_from: '2026-12-01',

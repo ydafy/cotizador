@@ -83,6 +83,7 @@ export function MixDesignFormScreen({
           onSaved={onSaved}
           onCancel={onCancel}
           onAddPrice={onAddPrice}
+          onUnitMismatch={refresh}
         />
       ) : (
         <Box padding="l">

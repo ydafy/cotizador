@@ -259,6 +259,7 @@ export const saveMixDesign = (
       lines: input.lines.map((line) => ({
         material_id: line.material_id,
         quantity_per_m3: line.quantity_per_m3,
+        quantity_unit: line.quantity_unit,
       })),
     };
     const saved = await client.rpc(

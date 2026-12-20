@@ -1,3 +1,4 @@
+import type { QuantityUnit } from '@cotizador/contracts/materials';
 import {
   mixDesignInput,
   type MixDesignInput,
@@ -153,36 +154,44 @@ const formIssue = (
 /**
  * The mix design form (S5): the typed values become the save input through
  * the shared contract (mixDesignInput), so the name is trimmed and every
- * number reaches the database as exact text.
+ * number reaches the database as exact text. Each line carries the unit its
+ * material shows in the form (`unitOf`), the one the owner typed the quantity
+ * in; save_mix_design refuses it when the material's unit changed since.
  */
-export const mixDesignFormSchema = z
-  .object({
-    name: z.string(),
-    strength: z.string(),
-    slump: z.string(),
-    maxAggregateSize: z.string(),
-    lines: z.array(z.object({ materialId: z.string(), quantity: z.string() })),
-  })
-  .transform((values, context): MixDesignInput => {
-    const parsed = mixDesignInput.safeParse({
-      name: values.name,
-      strength_kg_cm2: values.strength,
-      slump_cm: values.slump,
-      max_aggregate_size_mm: values.maxAggregateSize,
-      lines: values.lines.map((line) => ({
-        material_id: line.materialId,
-        quantity_per_m3: line.quantity,
-      })),
+export const mixDesignFormSchema = (
+  unitOf: (materialId: string) => QuantityUnit | undefined,
+) =>
+  z
+    .object({
+      name: z.string(),
+      strength: z.string(),
+      slump: z.string(),
+      maxAggregateSize: z.string(),
+      lines: z.array(
+        z.object({ materialId: z.string(), quantity: z.string() }),
+      ),
+    })
+    .transform((values, context): MixDesignInput => {
+      const parsed = mixDesignInput.safeParse({
+        name: values.name,
+        strength_kg_cm2: values.strength,
+        slump_cm: values.slump,
+        max_aggregate_size_mm: values.maxAggregateSize,
+        lines: values.lines.map((line) => ({
+          material_id: line.materialId,
+          quantity_per_m3: line.quantity,
+          quantity_unit: unitOf(line.materialId),
+        })),
+      });
+      if (parsed.success) {
+        return parsed.data;
+      }
+      for (const issue of parsed.error.issues) {
+        const { path, message } = formIssue(values, issue);
+        context.addIssue({ code: 'custom', path, message });
+      }
+      return z.NEVER;
     });
-    if (parsed.success) {
-      return parsed.data;
-    }
-    for (const issue of parsed.error.issues) {
-      const { path, message } = formIssue(values, issue);
-      context.addIssue({ code: 'custom', path, message });
-    }
-    return z.NEVER;
-  });
 
 const fieldError = z.enum(fieldErrors);
 

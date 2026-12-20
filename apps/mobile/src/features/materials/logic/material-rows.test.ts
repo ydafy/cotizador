@@ -25,10 +25,10 @@ const sandRow = {
   quantity_unit: 'kg',
   density_kg_per_m3: 1550,
 };
-const priceRow = (validFrom: string, priceCents: number) => ({
+const priceRow = (validFrom: string, priceBeforeIvaCents: number) => ({
   id: `9b8a7c6d-5e4f-4a3b-9c2d-${validFrom.replaceAll('-', '').padStart(12, '0')}`,
   material_id: CEMENT,
-  price_cents: priceCents,
+  price_before_iva_cents: priceBeforeIvaCents,
   purchase_unit: 'bag',
   bag_kg: 50,
   valid_from: validFrom,
@@ -77,7 +77,7 @@ describe('parsePriceRows', () => {
       {
         id: priceRow('2026-12-01', 0).id,
         materialId: CEMENT,
-        priceCents: 24500,
+        priceBeforeIvaCents: 24500,
         purchaseUnit: 'bag',
         bagKg: '50',
         validFrom: '2026-12-01',
@@ -87,10 +87,16 @@ describe('parsePriceRows', () => {
 
   test('refuses cents that are not a whole non-negative number, or a bad date', () => {
     expect(
-      parsePriceRow({ ...priceRow('2026-12-01', 1), price_cents: 1.5 }),
+      parsePriceRow({
+        ...priceRow('2026-12-01', 1),
+        price_before_iva_cents: 1.5,
+      }),
     ).toBeNull();
     expect(
-      parsePriceRow({ ...priceRow('2026-12-01', 1), price_cents: -1 }),
+      parsePriceRow({
+        ...priceRow('2026-12-01', 1),
+        price_before_iva_cents: -1,
+      }),
     ).toBeNull();
     expect(
       parsePriceRow({ ...priceRow('2026-12-01', 1), valid_from: '01/12/2026' }),
@@ -111,7 +117,10 @@ describe('materialListItems', () => {
       ]) ?? [];
     const items = materialListItems(materials, prices, '2026-12-18');
     expect(
-      items.map((item) => [item.material.name, item.current?.priceCents]),
+      items.map((item) => [
+        item.material.name,
+        item.current?.priceBeforeIvaCents,
+      ]),
     ).toEqual([
       ['Cemento CPC 30R', 24500],
       ['Arena de río', undefined],

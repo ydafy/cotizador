@@ -55,7 +55,7 @@ const PRICE_ERRORS: Record<PesosError, PriceFieldError> = {
 // The contract's issue codes (packages/contracts) as this form's fields and
 // messages.
 const FIELD_BY_PATH = new Map<PropertyKey, keyof PriceFormValues>([
-  ['price_cents', 'price'],
+  ['price_before_iva_cents', 'price'],
   ['purchase_unit', 'purchaseUnit'],
   ['bag_kg', 'bagKg'],
   ['valid_from', 'validFrom'],
@@ -98,7 +98,7 @@ export const priceFormSchema = (materialId: MaterialId) =>
       const parsed = newMaterialPriceInput.safeParse({
         material_id: materialId,
         // A placeholder that passes, so the other fields are still checked.
-        price_cents: price.ok ? price.cents : 0,
+        price_before_iva_cents: price.ok ? price.cents : 0,
         purchase_unit: values.purchaseUnit,
         bag_kg:
           values.purchaseUnit === 'bag'

@@ -6,6 +6,7 @@ import { isRequestTimeout } from '@/shared/supabase/request-timeout';
 export type MixDesignErrorKey =
   | 'duplicateName'
   | 'duplicateMaterial'
+  | 'unitMismatch'
   | 'notFound'
   | 'notAllowed'
   | 'network'
@@ -81,6 +82,15 @@ export const mixDesignErrorKey = (
     message === 'mix_design_duplicate_material'
   ) {
     return 'duplicateMaterial';
+  }
+  // A line's unit is no longer its material's: the materials changed while
+  // the owner edited.
+  if (
+    step === 'save' &&
+    code === INVALID_PARAMETER &&
+    message === 'mix_design_line_unit_mismatch'
+  ) {
+    return 'unitMismatch';
   }
   if (code === NO_DATA_FOUND && message === 'mix_design_not_found') {
     return 'notFound';

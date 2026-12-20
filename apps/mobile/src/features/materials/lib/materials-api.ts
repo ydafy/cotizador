@@ -213,7 +213,7 @@ export const addMaterialPrice = (
     const body = {
       company_id: companyId,
       material_id: input.material_id,
-      price_cents: input.price_cents,
+      price_before_iva_cents: input.price_before_iva_cents,
       purchase_unit: input.purchase_unit,
       bag_kg: input.bag_kg,
       valid_from: input.valid_from,

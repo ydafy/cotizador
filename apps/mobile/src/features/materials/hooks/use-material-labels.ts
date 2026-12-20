@@ -37,16 +37,20 @@ export function useMaterialLabels() {
     quantityUnit: (material: Pick<Material, 'quantityUnit'>) =>
       t(`materials.quantityUnits.${material.quantityUnit}`),
     perUnit,
-    /** "$245.00 por bulto de 50 kg". */
-    priceWithUnit: (price: PriceUnit & Pick<MaterialPrice, 'priceCents'>) =>
+    /** "$245.00 por bulto de 50 kg sin IVA". */
+    priceWithUnit: (
+      price: PriceUnit & Pick<MaterialPrice, 'priceBeforeIvaCents'>,
+    ) =>
       t('materials.priceWithUnit', {
-        price: formatCents(price.priceCents),
+        price: formatCents(price.priceBeforeIvaCents),
         per: perUnit(price),
       }),
     /** "$3,590.00 / t", for the history. */
-    historyPrice: (price: PriceUnit & Pick<MaterialPrice, 'priceCents'>) =>
+    historyPrice: (
+      price: PriceUnit & Pick<MaterialPrice, 'priceBeforeIvaCents'>,
+    ) =>
       t('materials.detail.historyPrice', {
-        price: formatCents(price.priceCents),
+        price: formatCents(price.priceBeforeIvaCents),
         unit: t(`materials.unitShort.${price.purchaseUnit}`, {
           bagKg: bagKg(price),
         }),

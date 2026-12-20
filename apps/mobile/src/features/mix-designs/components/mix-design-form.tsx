@@ -33,7 +33,10 @@ import { availableMaterials, type MixMaterial } from '../logic/mix-design-rows';
  * one line per material. Parsed with the shared contract (mixDesignInput) and
  * saved through `onSave` in one transaction. A line whose material has no
  * price today says so and opens its price form (S12); what was typed stays.
- * A refusal keeps what was typed. No cost (S8).
+ * A refusal keeps what was typed. Each line is saved in the unit its
+ * material shows here; when the database says a unit changed meanwhile, the
+ * form asks for the materials again (`onUnitMismatch`) so the owner reviews
+ * the new units before saving again. No cost (S8).
  */
 export function MixDesignForm({
   initialValues,
@@ -44,6 +47,7 @@ export function MixDesignForm({
   onSaved,
   onCancel,
   onAddPrice,
+  onUnitMismatch,
 }: {
   initialValues: MixDesignFormValues;
   /** Every material of the company, to pick from. */
@@ -57,6 +61,8 @@ export function MixDesignForm({
   onSaved: (mixDesignId: string) => void;
   onCancel: () => void;
   onAddPrice: (materialId: string) => void;
+  /** Reads the materials again after a unit changed while editing. */
+  onUnitMismatch: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useAppTheme();
@@ -67,17 +73,23 @@ export function MixDesignForm({
   const [picking, setPicking] = useState(false);
   // The button and Enter can fire together: one save at a time.
   const [guard] = useState(createSubmitGuard);
+  const materialsById = new Map(materials.map((m) => [m.id, m]));
   const { control, handleSubmit, formState } = useForm<
     MixDesignFormValues,
     unknown,
     MixDesignInput
   >({
-    resolver: zodResolver(mixDesignFormSchema),
+    // Each line in the unit its material shows in this render. useForm takes
+    // the resolver of the latest render, so reloaded materials apply.
+    resolver: zodResolver(
+      mixDesignFormSchema(
+        (materialId) => materialsById.get(materialId)?.quantityUnit,
+      ),
+    ),
     defaultValues: initialValues,
   });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
-  const materialsById = new Map(materials.map((m) => [m.id, m]));
 
   const save = handleSubmit(async (input) => {
     setSubmitError(null);
@@ -86,6 +98,9 @@ export function MixDesignForm({
       onSaved(result.id);
     } else {
       setSubmitError(result.error);
+      if (result.error === 'unitMismatch') {
+        onUnitMismatch();
+      }
     }
   });
   const submit = () => {

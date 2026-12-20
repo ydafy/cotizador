@@ -45,6 +45,7 @@ export function NewMixDesignScreen({
           onSaved={onSaved}
           onCancel={onCancel}
           onAddPrice={onAddPrice}
+          onUnitMismatch={refresh}
         />
       ) : (
         <Box padding="l">

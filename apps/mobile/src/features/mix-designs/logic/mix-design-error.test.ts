@@ -54,6 +54,22 @@ describe('mixDesignErrorKey', () => {
     ).toBe('duplicateMaterial');
   });
 
+  test('a line whose material no longer takes its unit is unitMismatch, only on save', () => {
+    const mismatch = {
+      code: '22023',
+      message: 'mix_design_line_unit_mismatch',
+    };
+    expect(mixDesignErrorKey('save', mismatch, 400)).toBe('unitMismatch');
+    expect(mixDesignErrorKey('load', mismatch, 400)).toBe('unknown');
+    expect(
+      mixDesignErrorKey(
+        'save',
+        { code: '22023', message: 'mix_design_line_invalid' },
+        400,
+      ),
+    ).toBe('unknown');
+  });
+
   test('a mix design the caller cannot see is notFound', () => {
     expect(
       mixDesignErrorKey(

@@ -48,7 +48,9 @@ const input = mixDesignInput.parse({
   strength_kg_cm2: '250',
   slump_cm: '12.5',
   max_aggregate_size_mm: '9.5',
-  lines: [{ material_id: CEMENT, quantity_per_m3: '330.125' }],
+  lines: [
+    { material_id: CEMENT, quantity_per_m3: '330.125', quantity_unit: 'kg' },
+  ],
 });
 
 describe('loadMixDesigns', () => {
@@ -204,9 +206,16 @@ describe('saveMixDesign', () => {
       strength_kg_cm2: '250',
       slump_cm: '12.5',
       max_aggregate_size_mm: '9.5',
-      lines: [{ material_id: CEMENT, quantity_per_m3: '330.125' }],
+      lines: [
+        {
+          material_id: CEMENT,
+          quantity_per_m3: '330.125',
+          quantity_unit: 'kg',
+        },
+      ],
     });
     expect(call?.rawBody).toContain('"quantity_per_m3":"330.125"');
+    expect(call?.rawBody).toContain('"quantity_unit":"kg"');
   });
 
   test('edits the mix design it names', async () => {
@@ -231,6 +240,21 @@ describe('saveMixDesign', () => {
     expect(await saveMixDesign(client, COMPANY, null, input)).toEqual({
       ok: false,
       error: 'duplicateName',
+    });
+  });
+
+  test('a line whose material changed its unit is unitMismatch, without a report', async () => {
+    const { client } = fakeClient(() =>
+      json(400, {
+        code: '22023',
+        details: null,
+        hint: null,
+        message: 'mix_design_line_unit_mismatch',
+      }),
+    );
+    expect(await saveMixDesign(client, COMPANY, null, input)).toEqual({
+      ok: false,
+      error: 'unitMismatch',
     });
   });
 
