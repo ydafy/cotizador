@@ -21,16 +21,16 @@ Issue #147 of roadmap #145: desktop artboards for the owner's web panel (`apps/a
 
 ## Tasks
 
-| ID  | Specs          | Work                                                                                         | Route  | Commit |
-| --- | -------------- | -------------------------------------------------------------------------------------------- | ------ | ------ |
-| T1  | S1-S3, S7      | This document; `design/admin-desktop/01-entrar.html` with the shared desktop CSS             | inline |        |
-| T2  | S2, S4A, S6-S7 | Direction A: sidebar and detail drawer                                                       | worker |        |
-| T3  | S2, S4B, S6-S7 | Direction B: master-detail                                                                   | worker |        |
-| T4  | S2, S4C, S6-S7 | Direction C: batch price table                                                               | worker |        |
-| T5  | S8             | Maintainer reviews on the canvas and picks a direction                                       | human  |        |
-| T6  | S5, S7         | Setup wizard and home summary in the chosen direction                                        | inline |        |
-| T7  | S7             | Record the choice (`handoffs.json`, Log), comment on #148 and #150, issue for missing tokens | inline |        |
-| T8  | S9             | Pull request with the design and this document                                               | inline |        |
+| ID  | Specs          | Work                                                                                         | Route  | Commit  |
+| --- | -------------- | -------------------------------------------------------------------------------------------- | ------ | ------- |
+| T1  | S1-S3, S7      | This document; `design/admin-desktop/01-entrar.html` with the shared desktop CSS             | inline | eb740d7 |
+| T2  | S2, S4A, S6-S7 | Direction A: sidebar and detail drawer                                                       | worker | 28a45a4 |
+| T3  | S2, S4B, S6-S7 | Direction B: master-detail                                                                   | worker | a32376f |
+| T4  | S2, S4C, S6-S7 | Direction C: batch price table                                                               | worker | ea2baf3 |
+| T5  | S8             | Maintainer reviews on the canvas and picks a direction                                       | human  |         |
+| T6  | S5, S7         | Setup wizard and home summary in the chosen direction                                        | inline |         |
+| T7  | S7             | Record the choice (`handoffs.json`, Log), comment on #148 and #150, issue for missing tokens | inline |         |
+| T8  | S9             | Pull request with the design and this document                                               | inline |         |
 
 ## Log
 
@@ -38,3 +38,4 @@ Issue #147 of roadmap #145: desktop artboards for the owner's web panel (`apps/a
 - L2 (2026-12-20): Research. Basecamp's fidelity curve: spend fidelity where the risk is, so three directions for the layout and costs and one artboard for sign-in. Admin navigation: a sidebar scales past a few flat sections. Inline table editing fits short values changed often with few fields per row, which is a price; a new material with four fields fits a form. web.dev and MDN on SMS codes: one input with `autocomplete="one-time-code"`, a masked number, a clear resend path. Price history as a ledger with an effective date. Maintainer answers: S4, S5, S6. Scope comment posted on #147.
 - L3 (2026-12-20): Maintainer approved the plan: "me cierra, luz vrede. Igual me gusta mas siempre cuando ya esta como el boseto para opinar, epro luz verde master dale." (S8).
 - L4 (2026-12-20): Tokens the desktop needs that `design/system.md` lacks, for the issue in T7: breakpoints (the 1024 px layout), sidebar widths, table row height, a content max width, and elevation for the drawer (no shadow tokens exist; the artboards use a scrim and a border). The 44 px target in ADR 0008 is written for touch; the artboards keep it.
+- L5 (2026-12-20): Design `design/admin-desktop/` with `01-entrar.html` (sign-in, six frames) and three directions for the layout and costs: `02-lista-y-panel-lateral.html` (A), `03-maestro-detalle.html` (B) and `04-carga-en-lote.html` (C). Each direction has the same frames: list, key interaction, new price with a save error, new material with a field error, empty, loading and list error, and dark mode at 1024 px. Open questions from the drawing: B opens a material on landing or asks to pick one; C saves a batch all-or-none (recommended) with one date per batch, a bag unit inside a row and leaving with unsaved prices are not drawn; new copy not in mobile `es-MX.json` ("Buscar insumo", the stale-list notice, the batch strings). Waiting for the maintainer's review (T5).

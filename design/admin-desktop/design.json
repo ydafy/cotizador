@@ -1,0 +1,35 @@
+{
+  "title": "Panel del dueño en escritorio",
+  "brief": "Panel web del dueño (apps/admin) en la computadora: entrar con celular y código, el marco de la app y las pantallas de costos (insumos, precios con historial que nunca se edita, nuevo insumo). Traduce a pantalla ancha el flujo ya decidido para la app (costs-mix-designs S12) con los mismos textos y reglas: precios sin IVA, Programado / Vigente / Anterior, sin costo por m³. La barra lateral muestra solo Inicio e Insumos. Empresa de ejemplo: Concretos del Bajío.",
+  "feature": "odd/tasks/admin-desktop-design.md",
+  "artboards": [
+    {
+      "file": "01-entrar.html",
+      "title": "Entrar al panel",
+      "tradeoff": "Un solo artboard: la entrada no tiene una decisión que comparar. Una tarjeta con el mismo celular y código que la app, un solo campo de código que acepta pegar, y el aviso para el vendedor de #148.",
+      "width": 1440,
+      "height": 5780
+    },
+    {
+      "file": "02-lista-y-panel-lateral.html",
+      "title": "A · Lista y panel lateral",
+      "tradeoff": "La lista de insumos ocupa todo el ancho y el detalle se abre en un panel lateral sobre ella: el patrón de admin más conocido y el más fácil de construir; a cambio, el historial tapa la lista y comparar dos insumos pide abrir y cerrar.",
+      "width": 1440,
+      "height": 7680
+    },
+    {
+      "file": "03-maestro-detalle.html",
+      "title": "B · Maestro y detalle",
+      "tradeoff": "Lista a la izquierda y detalle a la derecha, con el historial siempre a la vista: recorrer los insumos es un clic por insumo y nunca se pierde la lista; a cambio, la lista queda angosta y a 1024 px las dos columnas aprietan.",
+      "width": 1440,
+      "height": 7680
+    },
+    {
+      "file": "04-carga-en-lote.html",
+      "title": "C · Carga de precios en lote",
+      "tradeoff": "Una tabla con todos los insumos donde el dueño escribe los precios nuevos de la lista del proveedor y guarda una vez: lo que la web hace mejor que el teléfono; a cambio, es lo más caro de construir y probar (validación por fila, qué pasa si falla una) y el historial queda a un clic.",
+      "width": 1440,
+      "height": 10410
+    }
+  ]
+}
