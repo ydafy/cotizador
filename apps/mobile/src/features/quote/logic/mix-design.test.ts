@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { filterMixDesigns, type MixDesign } from './mix-design';
+import { displayDecimal, filterMixDesigns, type MixDesign } from './mix-design';
 
 // Example mix designs for the tests, not real company data.
 const design = (
@@ -23,6 +23,28 @@ const designs = [
   design('e', 'Losa rápida', '300'),
 ];
 const ids = (list: MixDesign[]) => list.map((item) => item.id);
+
+describe('displayDecimal', () => {
+  test('drops trailing zeros of the fraction, and the point when none is left', () => {
+    expect(displayDecimal('12.50')).toBe('12.5');
+    expect(displayDecimal('19.0')).toBe('19');
+    expect(displayDecimal('250.00')).toBe('250');
+    expect(displayDecimal('9.500')).toBe('9.5');
+    expect(displayDecimal('0.50')).toBe('0.5');
+  });
+
+  test('keeps an integer, and its zeros, as it is', () => {
+    expect(displayDecimal('250')).toBe('250');
+    expect(displayDecimal('100')).toBe('100');
+    expect(displayDecimal('10')).toBe('10');
+  });
+
+  test('never rounds: every significant digit stays', () => {
+    expect(displayDecimal('12.345')).toBe('12.345');
+    expect(displayDecimal('9.05')).toBe('9.05');
+    expect(displayDecimal('100.10')).toBe('100.1');
+  });
+});
 
 describe('filterMixDesigns', () => {
   test('an empty or blank search keeps every design in order', () => {

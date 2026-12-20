@@ -4,7 +4,7 @@
 
 import type { TFunction } from 'i18next';
 
-import type { MixDesign } from './mix-design';
+import { displayDecimal, type MixDesign } from './mix-design';
 import {
   quoteProgress,
   readDistance,
@@ -92,7 +92,7 @@ export const recapRows = (t: T, form: QuoteForm): RecapRow[] => {
       value: form.mixDesign
         ? t('quote.mixDesign.recap', {
             name: form.mixDesign.name,
-            slump: form.mixDesign.slumpCm,
+            slump: displayDecimal(form.mixDesign.slumpCm),
           })
         : null,
       note: null,
@@ -134,9 +134,9 @@ export const recapRows = (t: T, form: QuoteForm): RecapRow[] => {
 /** "f'c 250 · Rev. 14 cm · TMA 19 mm": what tells two designs apart. */
 export const mixDesignCaption = (t: T, design: MixDesign): string =>
   t('quote.mixDesign.caption', {
-    strength: design.strengthKgCm2,
-    slump: design.slumpCm,
-    maxAggregateSize: design.maxAggregateSizeMm,
+    strength: displayDecimal(design.strengthKgCm2),
+    slump: displayDecimal(design.slumpCm),
+    maxAggregateSize: displayDecimal(design.maxAggregateSizeMm),
   });
 
 const SLAB_FIELDS: readonly SlabField[] = ['lengthM', 'widthM', 'thicknessCm'];

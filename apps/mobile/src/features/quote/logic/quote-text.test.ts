@@ -176,6 +176,20 @@ describe('recapRows', () => {
     ]);
   });
 
+  test('shows the slump as the database stores it, without trailing fractional zeros', () => {
+    const mixDesign: MixDesign = {
+      ...exampleMix,
+      slumpCm: '12.50',
+    };
+    const rows = recapRows(t, formWith({ type: 'chooseMixDesign', mixDesign }));
+    expect(rows[0]).toEqual({
+      key: 'mixDesign',
+      label: 'Diseño',
+      value: "f'c 250 · Rev. 12.5 cm",
+      note: null,
+    });
+  });
+
   test('a direct volume has no slab note', () => {
     const rows = recapRows(t, formWith(direct('6.5')));
     expect(rows[1]).toEqual({
@@ -195,6 +209,17 @@ describe('mixDesignCaption', () => {
     expect(mixDesignCaption(t, exampleDecimalMix)).toBe(
       "f'c 250 · Rev. 18 cm · TMA 9.5 mm",
     );
+  });
+
+  test('drops trailing fractional zeros of the exact text the database gives', () => {
+    expect(
+      mixDesignCaption(t, {
+        ...exampleMix,
+        strengthKgCm2: '250.00',
+        slumpCm: '12.50',
+        maxAggregateSizeMm: '19.0',
+      }),
+    ).toBe("f'c 250 · Rev. 12.5 cm · TMA 19 mm");
   });
 });
 
