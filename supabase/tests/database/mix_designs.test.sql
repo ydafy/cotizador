@@ -185,11 +185,18 @@ select results_eq(
   array[true],
   'an owner archives a mix design, and the database stamps the time'
 );
+-- A mix design archived at a fixed time other than now(): now() is fixed for the whole
+-- transaction, so only a distinct time proves an edit keeps the archive time instead of
+-- stamping it again.
+reset role;
+insert into public.mix_designs (id, company_id, name, strength_kg_cm2, slump_cm, max_aggregate_size_mm, archived_at) values
+  ('a2000000-0000-4000-8000-000000000002', 'ca000000-0000-4000-8000-000000000000', 'Archivada de ejemplo', 250, 10, 19, '2026-01-02 03:04:05+00');
+set local role authenticated;
 select results_eq(
   $$ update public.mix_designs set name = 'Mezcla archivada', archived_at = '2000-01-01'
-     where id = 'a2000000-0000-4000-8000-000000000001'
-     returning archived_at = now() $$,
-  array[true],
+     where id = 'a2000000-0000-4000-8000-000000000002'
+     returning archived_at $$,
+  array['2026-01-02 03:04:05+00'::timestamptz],
   'editing an archived mix design keeps its archive time'
 );
 select results_eq(
@@ -277,7 +284,9 @@ select is_empty(
 reset role;
 select results_eq(
   $$ select name, archived_at from public.mix_designs where company_id = 'ca000000-0000-4000-8000-000000000000' order by name $$,
-  $$ values ('Bombeable de ejemplo', null::timestamptz), ('Mezcla archivada', null) $$,
+  $$ values ('Bombeable de ejemplo', null::timestamptz),
+            ('Mezcla archivada', '2026-01-02 03:04:05+00'),
+            ('Mezcla renombrada', null) $$,
   'only company A''s owner changed company A''s mix designs'
 );
 

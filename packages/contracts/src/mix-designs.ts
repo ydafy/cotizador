@@ -2,7 +2,12 @@
 // Field names are the column names of the mix design tables.
 import { z } from 'zod';
 
-import { QUANTITY_MAX_SCALE, entityName, materialId } from './materials';
+import {
+  QUANTITY_MAX_SCALE,
+  entityName,
+  materialId,
+  quantityUnit,
+} from './materials';
 import { exactDecimal } from './primitives';
 
 /** f'c in kg/cm², a whole number such as "250". */
@@ -27,9 +32,14 @@ export const quantityPerM3 = exactDecimal({
 }).brand<'QuantityPerM3'>();
 export type QuantityPerM3 = z.infer<typeof quantityPerM3>;
 
+/**
+ * A line carries the unit its quantity was entered in. public.save_mix_design() refuses
+ * it with mix_design_line_unit_mismatch when the material's unit changed since.
+ */
 export const mixDesignLineInput = z.object({
   material_id: materialId,
   quantity_per_m3: quantityPerM3,
+  quantity_unit: quantityUnit,
 });
 export type MixDesignLineInput = z.infer<typeof mixDesignLineInput>;
 

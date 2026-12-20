@@ -16,8 +16,8 @@ const validMix = {
   slump_cm: '10',
   max_aggregate_size_mm: '19',
   lines: [
-    { material_id: CEMENT_ID, quantity_per_m3: '350' },
-    { material_id: WATER_ID, quantity_per_m3: '205.5' },
+    { material_id: CEMENT_ID, quantity_per_m3: '350', quantity_unit: 'kg' },
+    { material_id: WATER_ID, quantity_per_m3: '205.5', quantity_unit: 'l' },
   ],
 };
 
@@ -26,6 +26,7 @@ const exampleLines = (count: number) =>
   Array.from({ length: count }, (_, index) => ({
     material_id: `6f1c2b0e-8d4a-4c3b-9a5e-${index.toString().padStart(12, '0')}`,
     quantity_per_m3: '1',
+    quantity_unit: 'kg',
   }));
 
 describe('mixDesignInput', () => {
@@ -34,14 +35,22 @@ describe('mixDesignInput', () => {
       mixDesignInput.parse({
         ...validMix,
         max_aggregate_size_mm: '9.50',
-        lines: [{ material_id: CEMENT_ID, quantity_per_m3: '350.000' }],
+        lines: [
+          {
+            material_id: CEMENT_ID,
+            quantity_per_m3: '350.000',
+            quantity_unit: 'kg',
+          },
+        ],
       }) as unknown,
     ).toEqual({
       name: 'f′c 250 rev 10',
       strength_kg_cm2: '250',
       slump_cm: '10',
       max_aggregate_size_mm: '9.5',
-      lines: [{ material_id: CEMENT_ID, quantity_per_m3: '350' }],
+      lines: [
+        { material_id: CEMENT_ID, quantity_per_m3: '350', quantity_unit: 'kg' },
+      ],
     });
   });
 
@@ -60,20 +69,60 @@ describe('mixDesignInput', () => {
     [{ max_aggregate_size_mm: '19e0' }, 'an exponent'],
     [{ lines: [] }, 'no lines'],
     [
-      { lines: [{ material_id: CEMENT_ID, quantity_per_m3: '0' }] },
+      {
+        lines: [
+          { material_id: CEMENT_ID, quantity_per_m3: '0', quantity_unit: 'kg' },
+        ],
+      },
       'a zero quantity',
     ],
     [
-      { lines: [{ material_id: CEMENT_ID, quantity_per_m3: 350 }] },
+      {
+        lines: [
+          { material_id: CEMENT_ID, quantity_per_m3: 350, quantity_unit: 'kg' },
+        ],
+      },
       'a numeric quantity',
     ],
     [
-      { lines: [{ material_id: CEMENT_ID, quantity_per_m3: '1.2345' }] },
+      {
+        lines: [
+          {
+            material_id: CEMENT_ID,
+            quantity_per_m3: '1.2345',
+            quantity_unit: 'kg',
+          },
+        ],
+      },
       'a quantity with four decimals',
     ],
     [
-      { lines: [{ material_id: 'cement', quantity_per_m3: '350' }] },
+      {
+        lines: [
+          {
+            material_id: 'cement',
+            quantity_per_m3: '350',
+            quantity_unit: 'kg',
+          },
+        ],
+      },
       'a malformed material id',
+    ],
+    [
+      { lines: [{ material_id: CEMENT_ID, quantity_per_m3: '350' }] },
+      'a line without the unit its quantity was entered in',
+    ],
+    [
+      {
+        lines: [
+          {
+            material_id: CEMENT_ID,
+            quantity_per_m3: '350',
+            quantity_unit: 't',
+          },
+        ],
+      },
+      'a line in a unit a material quantity does not take',
     ],
   ])('rejects %p (%s)', (fields) => {
     expect(mixDesignInput.safeParse({ ...validMix, ...fields }).success).toBe(
@@ -85,9 +134,9 @@ describe('mixDesignInput', () => {
     const result = mixDesignInput.safeParse({
       ...validMix,
       lines: [
-        { material_id: CEMENT_ID, quantity_per_m3: '350' },
-        { material_id: WATER_ID, quantity_per_m3: '205' },
-        { material_id: CEMENT_ID, quantity_per_m3: '10' },
+        { material_id: CEMENT_ID, quantity_per_m3: '350', quantity_unit: 'kg' },
+        { material_id: WATER_ID, quantity_per_m3: '205', quantity_unit: 'l' },
+        { material_id: CEMENT_ID, quantity_per_m3: '10', quantity_unit: 'kg' },
       ],
     });
     expect(result.success).toBe(false);
@@ -134,8 +183,12 @@ describe('mixDesignInput', () => {
     const result = mixDesignInput.safeParse({
       ...validMix,
       lines: [
-        { material_id: CEMENT_ID, quantity_per_m3: '350' },
-        { material_id: CEMENT_ID.toUpperCase(), quantity_per_m3: '10' },
+        { material_id: CEMENT_ID, quantity_per_m3: '350', quantity_unit: 'kg' },
+        {
+          material_id: CEMENT_ID.toUpperCase(),
+          quantity_per_m3: '10',
+          quantity_unit: 'kg',
+        },
       ],
     });
     expect(result.success).toBe(false);

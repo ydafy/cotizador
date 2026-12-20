@@ -109,7 +109,7 @@ export type Database = {
           created_by: string;
           id: string;
           material_id: string;
-          price_cents: number;
+          price_before_iva_cents: number;
           purchase_unit: Database['public']['Enums']['purchase_unit'];
           valid_from: string;
         };
@@ -121,7 +121,7 @@ export type Database = {
           created_by: string;
           id?: string;
           material_id: string;
-          price_cents: number;
+          price_before_iva_cents: number;
           purchase_unit: Database['public']['Enums']['purchase_unit'];
           valid_from: string;
         };
@@ -132,7 +132,7 @@ export type Database = {
           created_by?: string;
           id?: string;
           material_id?: string;
-          price_cents?: number;
+          price_before_iva_cents?: number;
           purchase_unit?: Database['public']['Enums']['purchase_unit'];
           valid_from?: string;
         };
@@ -352,7 +352,7 @@ export type Database = {
           created_by: string;
           id: string;
           material_id: string;
-          price_cents: number;
+          price_before_iva_cents: number;
           purchase_unit: Database['public']['Enums']['purchase_unit'];
           valid_from: string;
         };

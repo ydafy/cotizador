@@ -102,13 +102,13 @@ describe('newMaterialPriceInput', () => {
     expect(
       newMaterialPriceInput.parse({
         material_id: MATERIAL_ID,
-        price_cents: 285_000,
+        price_before_iva_cents: 285_000,
         purchase_unit: 't',
         valid_from: '2026-12-17',
       }) as unknown,
     ).toEqual({
       material_id: MATERIAL_ID,
-      price_cents: 285_000,
+      price_before_iva_cents: 285_000,
       purchase_unit: 't',
       bag_kg: null,
       valid_from: '2026-12-17',
@@ -119,14 +119,14 @@ describe('newMaterialPriceInput', () => {
     expect(
       newMaterialPriceInput.parse({
         material_id: MATERIAL_ID,
-        price_cents: 26_500,
+        price_before_iva_cents: 26_500,
         purchase_unit: 'bag',
         bag_kg: '50',
         valid_from: '2027-01-01',
       }) as unknown,
     ).toEqual({
       material_id: MATERIAL_ID,
-      price_cents: 26_500,
+      price_before_iva_cents: 26_500,
       purchase_unit: 'bag',
       bag_kg: '50',
       valid_from: '2027-01-01',
@@ -137,7 +137,7 @@ describe('newMaterialPriceInput', () => {
     expect(
       newMaterialPriceInput.safeParse({
         material_id: MATERIAL_ID,
-        price_cents: 0,
+        price_before_iva_cents: 0,
         purchase_unit: 'l',
         valid_from: '2026-12-17',
       }).success,
@@ -145,45 +145,69 @@ describe('newMaterialPriceInput', () => {
   });
 
   test.each([
-    [{ price_cents: 26_500, purchase_unit: 'bag' }, 'a bag with no kg'],
     [
-      { price_cents: 26_500, purchase_unit: 'bag', bag_kg: null },
+      { price_before_iva_cents: 26_500, purchase_unit: 'bag' },
+      'a bag with no kg',
+    ],
+    [
+      { price_before_iva_cents: 26_500, purchase_unit: 'bag', bag_kg: null },
       'a bag with null kg',
     ],
     [
-      { price_cents: 26_500, purchase_unit: 'bag', bag_kg: '0' },
+      { price_before_iva_cents: 26_500, purchase_unit: 'bag', bag_kg: '0' },
       'a bag of zero kg',
     ],
     [
-      { price_cents: 26_500, purchase_unit: 'bag', bag_kg: 50 },
+      { price_before_iva_cents: 26_500, purchase_unit: 'bag', bag_kg: 50 },
       'a numeric bag kg',
     ],
     [
-      { price_cents: 285_000, purchase_unit: 't', bag_kg: '50' },
+      { price_before_iva_cents: 285_000, purchase_unit: 't', bag_kg: '50' },
       'a bag kg on a unit other than bag',
     ],
-    [{ price_cents: 285_000, purchase_unit: 'ton' }, 'an unknown unit'],
-    [{ price_cents: 2850.5, purchase_unit: 't' }, 'fractional cents'],
-    [{ price_cents: -1, purchase_unit: 't' }, 'a negative price'],
-    [{ price_cents: '285000', purchase_unit: 't' }, 'a price as a string'],
     [
-      { price_cents: 285_000, purchase_unit: 't', material_id: 'not-a-uuid' },
+      { price_before_iva_cents: 285_000, purchase_unit: 'ton' },
+      'an unknown unit',
+    ],
+    [
+      { price_before_iva_cents: 2850.5, purchase_unit: 't' },
+      'fractional cents',
+    ],
+    [{ price_before_iva_cents: -1, purchase_unit: 't' }, 'a negative price'],
+    [
+      { price_before_iva_cents: '285000', purchase_unit: 't' },
+      'a price as a string',
+    ],
+    [
+      {
+        price_before_iva_cents: 285_000,
+        purchase_unit: 't',
+        material_id: 'not-a-uuid',
+      },
       'a malformed material id',
     ],
     [
-      { price_cents: 285_000, purchase_unit: 't', valid_from: '2026-13-01' },
+      {
+        price_before_iva_cents: 285_000,
+        purchase_unit: 't',
+        valid_from: '2026-13-01',
+      },
       'an invalid date',
     ],
     [
       {
-        price_cents: 285_000,
+        price_before_iva_cents: 285_000,
         purchase_unit: 't',
         valid_from: '2026-12-17T10:00:00Z',
       },
       'a timestamp',
     ],
     [
-      { price_cents: 285_000, purchase_unit: 't', valid_from: undefined },
+      {
+        price_before_iva_cents: 285_000,
+        purchase_unit: 't',
+        valid_from: undefined,
+      },
       'a missing date',
     ],
   ])('rejects %p (%s)', (fields) => {

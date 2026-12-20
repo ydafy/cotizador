@@ -78,13 +78,15 @@ on public.materials to authenticated;
 -- Material prices, appended with the date each takes effect (S4). A date, not a
 -- timestamp: the owner enters the day a price starts, and one price per material and
 -- day is enough. `created_at` and `created_by` record when and who entered it.
--- `price_cents` may be zero, for a material the plant gets for free, such as water from
--- its own well; a fake one-cent price would be an invented number.
+-- `price_before_iva_cents` is what the plant pays before IVA: the owner enters material
+-- prices without it (maintainer's choice "Sin IVA (Recomendado)"). It may be zero, for a
+-- material the plant gets for free, such as water from its own well; a fake one-cent
+-- price would be an invented number.
 create table public.material_prices (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies (id),
   material_id uuid not null,
-  price_cents bigint not null check (price_cents >= 0),
+  price_before_iva_cents bigint not null check (price_before_iva_cents >= 0),
   purchase_unit public.purchase_unit not null,
   bag_kg numeric check (bag_kg > 0 and bag_kg < 'Infinity'),
   valid_from date not null check (isfinite(valid_from)),
@@ -99,7 +101,7 @@ create table public.material_prices (
 alter table public.material_prices enable row level security;
 
 grant select on public.material_prices to authenticated;
-grant insert (company_id, material_id, price_cents, purchase_unit, bag_kg, valid_from)
+grant insert (company_id, material_id, price_before_iva_cents, purchase_unit, bag_kg, valid_from)
 on public.material_prices to authenticated;
 
 -- The current price of each material: the row with the latest effective date that is
@@ -113,7 +115,7 @@ select distinct on (p.material_id)
   p.id,
   p.company_id,
   p.material_id,
-  p.price_cents,
+  p.price_before_iva_cents,
   p.purchase_unit,
   p.bag_kg,
   p.valid_from,
@@ -370,13 +372,19 @@ execute function private.stamp_mix_design_archive();
 -- Saves a mix design and its lines in one transaction (S5, T4): with no id it creates
 -- one, and with an id it edits that one in place, so a failure leaves neither a header
 -- without its lines nor a half-edited recipe. A duplicate is a create with the lines of
--- another mix design. `lines` is a JSON array of {material_id, quantity_per_m3}, with the
--- quantity as exact text (ADR 0004). It holds at most 50 lines, as the mixDesignInput
--- contract in packages/contracts, and each line is an object with a string material_id;
--- an empty array, too many lines, a malformed line, or a repeated material is refused by
--- name before any write. A material_id that is not a uuid, or a missing, non-numeric, or
--- non-positive quantity fails on its cast or check instead, and the save still writes
--- nothing. An edit updates the quantity of a line it keeps,
+-- another mix design. `lines` is a JSON array of {material_id, quantity_per_m3,
+-- quantity_unit}: the quantity as exact text (ADR 0004), and the unit ('kg' or 'l') the
+-- owner entered it in. It holds at most 50 lines, as the mixDesignInput contract in
+-- packages/contracts, and each line is an object whose material_id, quantity_per_m3 and
+-- quantity_unit are JSON strings. An empty array, too many lines, a malformed line (a
+-- quantity sent as a JSON number included), or a repeated material is refused by name
+-- before any write. A line whose unit is not its material's current quantity_unit is
+-- refused with mix_design_line_unit_mismatch, also before any write: the owner entered
+-- the quantity in a unit the material no longer uses. The materials are locked for share
+-- before that check, as add_mix_design_line_lock() locks them for the insert, so a
+-- concurrent unit change waits for this save and then sees its lines. A material_id that
+-- is not a uuid, or a non-numeric or non-positive quantity fails on its cast or check
+-- instead, and the save still writes nothing. An edit updates the quantity of a line it keeps,
 -- adds a new material and deletes a line it no longer lists. Archiving stays a plain
 -- update of archived_at, and an edit leaves archived_at as it is.
 --
@@ -415,6 +423,8 @@ begin
     from jsonb_array_elements(save_mix_design.lines) line
     where jsonb_typeof(line) <> 'object'
       or jsonb_typeof(line -> 'material_id') is distinct from 'string'
+      or jsonb_typeof(line -> 'quantity_per_m3') is distinct from 'string'
+      or jsonb_typeof(line -> 'quantity_unit') is distinct from 'string'
   ) then
     raise exception using errcode = '22023', message = 'mix_design_line_invalid';
   end if;
@@ -424,6 +434,29 @@ begin
     from jsonb_array_elements(save_mix_design.lines) line
   ) then
     raise exception using errcode = '22023', message = 'mix_design_duplicate_material';
+  end if;
+
+  -- Locked in id order, so two saves of the same materials never deadlock. A material
+  -- the caller cannot see locks nothing here and fails on the line's foreign key below.
+  perform 1
+  from public.materials m
+  where m.company_id = save_mix_design.company_id
+    and m.id in (
+      select (line ->> 'material_id')::uuid
+      from jsonb_array_elements(save_mix_design.lines) line
+    )
+  order by m.id
+  for share;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(save_mix_design.lines) line
+    join public.materials m
+      on m.company_id = save_mix_design.company_id
+      and m.id = (line ->> 'material_id')::uuid
+    where m.quantity_unit::text <> line ->> 'quantity_unit'
+  ) then
+    raise exception using errcode = '22023', message = 'mix_design_line_unit_mismatch';
   end if;
 
   if save_mix_design.mix_design_id is null then

@@ -22,7 +22,7 @@ insert into public.materials (id, company_id, name, kind, quantity_unit) values
   ('a1000000-0000-4000-8000-000000000001', 'ca000000-0000-4000-8000-000000000000', 'Cemento de ejemplo', 'cement', 'kg');
 insert into public.mix_designs (id, company_id, name, strength_kg_cm2, slump_cm, max_aggregate_size_mm) values
   ('a2000000-0000-4000-8000-000000000001', 'ca000000-0000-4000-8000-000000000000', 'Mezcla de ejemplo', 250, 10, 19);
-insert into public.material_prices (company_id, material_id, price_cents, purchase_unit, valid_from) values
+insert into public.material_prices (company_id, material_id, price_before_iva_cents, purchase_unit, valid_from) values
   ('ca000000-0000-4000-8000-000000000000', 'a1000000-0000-4000-8000-000000000001', 100, 'kg', '2026-01-01');
 
 set local role authenticated;
@@ -31,9 +31,9 @@ select throws_ok($$ insert into public.mix_design_lines (company_id, mix_design_
 select throws_ok($$ insert into public.materials (company_id, name, kind, quantity_unit, density_kg_per_m3) values ('ca000000-0000-4000-8000-000000000000', 'Densidad NaN', 'other', 'kg', 'NaN') $$, '23514', null, 'a density is not NaN');
 select throws_ok($$ insert into public.mix_designs (company_id, name, strength_kg_cm2, slump_cm, max_aggregate_size_mm) values ('ca000000-0000-4000-8000-000000000000', 'Revenimiento NaN', 250, 'NaN', 19) $$, '23514', null, 'a slump is not NaN');
 select throws_ok($$ insert into public.mix_designs (company_id, name, strength_kg_cm2, slump_cm, max_aggregate_size_mm) values ('ca000000-0000-4000-8000-000000000000', 'Agregado infinito', 250, 10, 'Infinity') $$, '23514', null, 'a maximum aggregate size is finite');
-select throws_ok($$ insert into public.material_prices (company_id, material_id, price_cents, purchase_unit, bag_kg, valid_from) values ('ca000000-0000-4000-8000-000000000000', 'a1000000-0000-4000-8000-000000000001', 1, 'bag', 'NaN', '2026-02-01') $$, '23514', null, 'the kg of a bag is not NaN');
-select throws_ok($$ insert into public.material_prices (company_id, material_id, price_cents, purchase_unit, valid_from) values ('ca000000-0000-4000-8000-000000000000', 'a1000000-0000-4000-8000-000000000001', 1, 'kg', '-infinity') $$, '23514', null, 'an effective date is finite (past)');
-select throws_ok($$ insert into public.material_prices (company_id, material_id, price_cents, purchase_unit, valid_from) values ('ca000000-0000-4000-8000-000000000000', 'a1000000-0000-4000-8000-000000000001', 1, 'kg', 'infinity') $$, '23514', null, 'an effective date is finite (future)');
+select throws_ok($$ insert into public.material_prices (company_id, material_id, price_before_iva_cents, purchase_unit, bag_kg, valid_from) values ('ca000000-0000-4000-8000-000000000000', 'a1000000-0000-4000-8000-000000000001', 1, 'bag', 'NaN', '2026-02-01') $$, '23514', null, 'the kg of a bag is not NaN');
+select throws_ok($$ insert into public.material_prices (company_id, material_id, price_before_iva_cents, purchase_unit, valid_from) values ('ca000000-0000-4000-8000-000000000000', 'a1000000-0000-4000-8000-000000000001', 1, 'kg', '-infinity') $$, '23514', null, 'an effective date is finite (past)');
+select throws_ok($$ insert into public.material_prices (company_id, material_id, price_before_iva_cents, purchase_unit, valid_from) values ('ca000000-0000-4000-8000-000000000000', 'a1000000-0000-4000-8000-000000000001', 1, 'kg', 'infinity') $$, '23514', null, 'an effective date is finite (future)');
 reset role;
 select throws_ok($$ truncate public.material_prices $$, 'P0001', 'material prices are append-only', 'nobody truncates prices, not even postgres');
 
