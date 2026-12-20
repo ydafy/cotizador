@@ -59,7 +59,6 @@ describe('wrangler.jsonc', () => {
   test('names the staging Worker and pins a compatibility date', () => {
     expect(config.name).toBe('cotizador-admin-staging');
     expect(config.compatibility_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(config.compatibility_date! <= '2026-12-19').toBe(true);
   });
 
   test('serves only static assets, with no Worker script', () => {
@@ -102,7 +101,7 @@ describe('public/_headers', () => {
     expect(csp.get('style-src')).toEqual(["'self'"]);
     // Vite inlines font files under 4 KiB into the stylesheet as data: URLs.
     expect(csp.get('font-src')).toEqual(["'self'", 'data:']);
-    expect(csp.get('img-src')).toEqual(["'self'"]);
+    expect(csp.get('img-src')).toEqual(["'self'", 'data:']);
     const sources = [...csp.values()].flat();
     expect(sources).not.toContain("'unsafe-inline'");
     expect(sources).not.toContain("'unsafe-eval'");

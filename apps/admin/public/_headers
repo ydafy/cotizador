@@ -7,12 +7,12 @@
 # Sentry ingest hosts of the US and the older unprefixed DSN formats. It needs
 # no 'unsafe-inline': index.html has no inline script or style, and React sets
 # `style` props through the DOM, which style-src does not cover. font-src allows
-# data: because Vite inlines font files under 4 KiB into the stylesheet as data:
-# URLs (the Greek Extended subset of Roboto Slab), and Chrome reports a CSP
+# data: and img-src allows data: because Vite inlines files under 4 KiB as data:
+# URLs (fonts such as the Greek Extended subset of Roboto Slab, and small images), and Chrome reports a CSP
 # violation for them on every page without it. A Sentry organization outside
 # the US region needs its own ingest host here.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.us.sentry.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.us.sentry.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
