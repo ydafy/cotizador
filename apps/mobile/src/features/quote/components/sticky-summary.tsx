@@ -3,9 +3,10 @@ import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
+import { Icon } from '@/shared/ui/icon';
 import { Sillar } from '@/shared/ui/sillar';
 
-import { CheckIcon, ChevronIcon } from './quote-icons';
+import { CheckIcon } from './quote-icons';
 
 /** Touch targets of ADR 0008. */
 const MIN_TOUCH = 44;
@@ -83,7 +84,7 @@ export function StickySummary({
             >
               {guide.goLabel}
             </Text>
-            <ChevronIcon color="onInverse" size={14} />
+            <Icon name="chevron" color="onInverse" size={14} />
           </Sillar>
         </Pressable>
       ) : (
@@ -141,7 +142,7 @@ export function StickySummary({
                 >
                   {openLabel}
                 </Text>
-                <ChevronIcon color="onInverse" size={14} />
+                <Icon name="chevron" color="onInverse" size={14} />
               </Box>
             ) : null}
           </Box>

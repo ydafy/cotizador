@@ -12,6 +12,7 @@ import {
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { AppHeader } from '@/shared/ui/app-header';
 import { Button } from '@/shared/ui/button';
+import { Notice } from '@/shared/ui/notice';
 import { Sillar } from '@/shared/ui/sillar';
 
 import { AffixField } from '../components/affix-field';
@@ -172,8 +173,7 @@ export function NewQuoteScreen({
         return <Text variant="body">{t('quote.mixDesign.loading')}</Text>;
       case 'failed':
         return (
-          <QuoteNotice
-            tone="danger"
+          <Notice
             title={t('quote.mixDesign.failedTitle')}
             message={t('quote.mixDesign.failedMessage')}
             actionLabel={t('quote.mixDesign.retry')}
@@ -184,7 +184,6 @@ export function NewQuoteScreen({
         if (mixDesigns.state.designs.length === 0) {
           return (
             <QuoteNotice
-              tone="warning"
               title={t('quote.mixDesign.emptyTitle')}
               message={t('quote.mixDesign.emptyMessage')}
             />
