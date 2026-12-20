@@ -513,3 +513,52 @@ revoke all on function public.save_mix_design(uuid, uuid, text, bigint, numeric,
 from public, anon, service_role;
 grant execute on function public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)
 to authenticated;
+
+-- The catalog a seller quotes from (issue #17, the seller's question from #19): the id,
+-- name, f'c, slump and maximum aggregate size of each mix design in use (not archived)
+-- of the caller's companies, for an active owner or seller. Never a line, material,
+-- price, cost, archive time or archived mix design.
+--
+-- A function, not a view or a seller policy on mix_designs: owners and sellers are both
+-- `authenticated`, so a column grant cannot give a seller fewer columns than an owner,
+-- and a security_invoker view needs the seller to read mix_designs itself, `*` included.
+-- SECURITY DEFINER reads the table past its owner-only policies, so the function checks
+-- the company itself through company_ids_with_role(), from auth.uid() and never from an
+-- argument. It is allowlisted in security_definer_functions.test.sql.
+--
+-- f'c, slump and aggregate size come as text, as Postgres stores them ("12.50" keeps its
+-- zero): a JSON number becomes a float in the app (ADR 0004), and the contracts read
+-- these fields as exact decimal strings.
+--
+-- Tests per role: supabase/tests/database/mix_design_catalog.test.sql.
+create function public.mix_design_catalog()
+returns table (
+  id uuid,
+  company_id uuid,
+  name text,
+  strength_kg_cm2 text,
+  slump_cm text,
+  max_aggregate_size_mm text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    m.id,
+    m.company_id,
+    m.name,
+    m.strength_kg_cm2::text,
+    m.slump_cm::text,
+    m.max_aggregate_size_mm::text
+  from public.mix_designs m
+  where m.archived_at is null
+    and m.company_id in (
+      select private.company_ids_with_role(array['owner', 'seller']::public.company_role[])
+    )
+  order by m.name, m.id
+$$;
+
+revoke all on function public.mix_design_catalog() from public, anon, service_role;
+grant execute on function public.mix_design_catalog() to authenticated;
