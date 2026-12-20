@@ -1,6 +1,6 @@
 # Companies, roles and invitations
 
-Status: active
+Status: closed
 
 Issue #16, the first step of the walking skeleton in roadmap #14. A company has owners and sellers. The owner invites sellers by phone number from the mobile app, and nobody signs in without an invitation. Sign-in is a one-time code by WhatsApp, with SMS as the fallback. v1 is the mobile app only.
 
@@ -25,7 +25,7 @@ Issue #16, the first step of the walking skeleton in roadmap #14. A company has 
 | T3  | S5                 | parent inline: bootstrap script and its tests, manual workflow (a control: needs `maintainer-approved`)                              | e37c240, 9ff34e1, 761d0d7, 8a940fe, 18a6199 (pre-rebase ids)          |
 | T4  | S2, S3             | parent inline: mobile Supabase client, encrypted session, phone and code screens, auth gate, claim                                   | 3e1a051, 2fdafa2, 0e4b5e9, aca47f8, 9bf77f5, 57b3e01 (pre-rebase ids) |
 | T5  | S6                 | parent inline: owner team screen in mobile: invite, list, revoke, remove                                                             | 2cc515b, 109871d, a259e20, e624b47 (pre-rebase ids)                   |
-| T6  | S9                 | parent inline after the glossary pull request merges: `docs/glossary.md` rows                                                        |                                                                       |
+| T6  | S9                 | parent inline after the glossary pull request merges: `docs/glossary.md` rows                                                        | this pull request                                                     |
 | T7  | S1-S8              | `gentle-ai-verify` (risk item 2), native review per security commit                                                                  | PR #115                                                               |
 
 ## Log
@@ -96,3 +96,4 @@ Issue #16, the first step of the walking skeleton in roadmap #14. A company has 
 - L42 (2026-12-18): The maintainer set up a Twilio Limited trial (a limited trial cannot create its own Verify service, so staging uses Twilio's shared trial Verify service, SMS only; WhatsApp needs Full access), the staging Auth phone provider (Twilio Verify, code length 6, expiry 300 s, no test numbers), the Before User Created hook (Postgres, `private.before_user_created`), and the `staging` GitHub environment values. The `bootstrap-company` workflow (run 50191518652) created "Concretos Piloto (staging)" with a pending owner invitation for the maintainer's phone. An EAS preview build of main for Android was started for the real-phone check.
 - L43 (2026-12-18): The first real send failed with Twilio error 572006 ("Trial accounts can only use predefined SMS templates"): staging's provider was "Twilio" (Programmable Messaging with Supabase's own text), not "Twilio Verify". Diagnosed through staging's public Auth API: `/auth/v1/settings` showed `sms_provider: twilio`, and an uninvited number still got the hook's 403. After the maintainer switched the provider to Twilio Verify, the code arrived by SMS on his phone and he signed in to the preview build on staging. `docs/go-live.md` should name "Twilio Verify" explicitly in the provider step, to be checked in the close-out pull request.
 - L44 (2026-12-18): The maintainer checked the preview build on his Android phone against staging: "si master todo, menos lo opcional, esoi luego lo hacemos. pero si todo luce bien, se ve bien". Confirmed: the greeting, company, owner role and **Equipo**; the SMS code; the session after closing and reopening the app; dark mode. Not done yet: inviting a second verified number as a seller and removing it on staging.
+- L45 (2026-12-20): The glossary pull request (#137) merged, so T6 adds the rows `rol` (`company_role`), `invitación` (`invitations`) and `membresía` (`memberships`), all `in code`, and updates `dueño` for the web admin panel decided on #14 (2026-12-19). The feature closes here. Left to the maintainer, outside this document: the seller invite and removal on staging with a second number verified in Twilio. Follow-ups: #100, #103, #105, #108, #109, #114, #116.
