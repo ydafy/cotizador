@@ -61,10 +61,10 @@ Expo and EAS:
 
 Cloudflare, for the admin. `deploy-admin.yml` builds `apps/admin` and deploys it with Wrangler to Cloudflare Workers static assets. A push to main updates the staging Worker `cotizador-admin-staging`, and each pull request from this repository gets a Worker Preview named `pr-<number>`.
 
-- [ ] Cloudflare account on the Workers Free plan, with a `workers.dev` subdomain chosen (Workers & Pages, Settings). The staging panel is at `https://cotizador-admin-staging.<subdomain>.workers.dev`.
-- [ ] API token from the **Edit Cloudflare Workers** template, with **Account Resources** set to this account only and **Zone Resources** set to **All zones from an account** with this account.
-- [ ] GitHub environment `admin-staging` (Settings, Environments) with no branch restriction, because pull request previews deploy from their own branches. Secrets: `CLOUDFLARE_API_TOKEN` and `SENTRY_AUTH_TOKEN`. Variables: `CLOUDFLARE_ACCOUNT_ID`, `VITE_APP_ENV` (`staging`), `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` of the staging Supabase project, `VITE_SENTRY_DSN`, `SENTRY_ORG`, and `SENTRY_PROJECT`. The run fails and names any value that is missing, and a build with a missing or invalid `VITE_*` variable fails.
-- [ ] Repository variable `ADMIN_STAGING_CONFIGURED` set to `true` once `admin-staging` holds its values. Until then every `deploy-admin` job is skipped.
+- [x] Cloudflare account on the Workers Free plan, with the `workers.dev` subdomain `alvaro-estrada-dev`. The staging panel is at `https://cotizador-admin-staging.alvaro-estrada-dev.workers.dev`.
+- [x] API token `github-actions-cotizador-admin` from the **Edit Cloudflare Workers** template, with the account policy set to this account only and the zone policy removed: a `workers.dev` deploy needs no zone permission. It expires after a year (December 2027): renew it and replace `CLOUDFLARE_API_TOKEN` before then.
+- [x] GitHub environment `admin-staging` (Settings, Environments) with no branch restriction, because pull request previews deploy from their own branches. Secrets: `CLOUDFLARE_API_TOKEN` and `SENTRY_AUTH_TOKEN`. Variables: `CLOUDFLARE_ACCOUNT_ID`, `VITE_APP_ENV` (`staging`), `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` of the staging Supabase project, `VITE_SENTRY_DSN`, `SENTRY_ORG`, and `SENTRY_PROJECT`. The run fails and names any value that is missing, and a build with a missing or invalid `VITE_*` variable fails.
+- [x] Repository variable `ADMIN_STAGING_CONFIGURED` set to `true` once `admin-staging` holds its values. Until then every `deploy-admin` job is skipped.
 - [ ] Production Worker for the admin, once the production Supabase project exists. It needs its own Worker name, a GitHub environment limited to `main`, and the production values.
 
 ## Environments
