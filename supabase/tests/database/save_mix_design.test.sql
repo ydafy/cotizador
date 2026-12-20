@@ -275,7 +275,7 @@ select throws_ok(
 select throws_ok(
   $$ select public.save_mix_design(
        'ca000000-0000-4000-8000-000000000000', null, 'Mezcla con id numérico', 250, 10, 19,
-       '[{"material_id": 1, "quantity_per_m3": "1"}]'
+       '[{"material_id": 1, "quantity_per_m3": "1", "quantity_unit": "kg"}]'
      ) $$,
   '22023', 'mix_design_line_invalid',
   'a line whose material id is not a string is refused by name'
@@ -285,7 +285,7 @@ select throws_ok(
        'ca000000-0000-4000-8000-000000000000', (select id from saved where label = 'original'),
        'Mezcla a medias', 200, 10, 19,
        '[{"material_id": "a1000000-0000-4000-8000-000000000001", "quantity_per_m3": "1", "quantity_unit": "kg"},
-         {"quantity_per_m3": "1"}]'
+         {"quantity_per_m3": "1", "quantity_unit": "kg"}]'
      ) $$,
   '22023', 'mix_design_line_invalid',
   'an edit with a line without a material id is refused by name'
