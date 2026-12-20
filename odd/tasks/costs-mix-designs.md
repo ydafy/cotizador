@@ -27,7 +27,7 @@ The owner enters the company's materials, their purchase prices with history, an
 | T2  | S7             | `packages/contracts` workspace with the Zod contracts and their tests                  | worker | 0777709          |
 | T3  | S2-S4, S6, S12 | Mobile: screen header, materials list, add a material, enter a price, history          | worker | b82520c          |
 | T7  | S11            | Names ignore case and surrounding spaces (SQL)                                         | worker | f42414b          |
-| T8  | S12            | Mobile: setup wizard over T3 and T4 screens, home summary                              |        |                  |
+| T8  | S12            | Mobile: setup wizard over T3 and T4 screens, home summary                              | worker | f77b5f7          |
 | T4  | S2, S5, S6     | Mobile: mix designs list, create, edit lines, duplicate, archive                       | worker | 642e61c, b29e94c |
 | T5  | S8             | Cost per m³, after the partners' rounding rule. Blocked on #15                         |        |                  |
 | T6  | S1-S12         | Verification (security item 2: RLS and grants) and native review                       | parent | 00aea5f          |
