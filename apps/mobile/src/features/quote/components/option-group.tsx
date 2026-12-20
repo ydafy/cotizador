@@ -13,8 +13,9 @@ export interface Option<T extends string> {
 
 /**
  * Two or three options side by side, one chosen (the artboard's `.opts`):
- * the volume mode and the 0.5 m³ step. Read as a radio group. After #17
- * merges, its `shared/ui/choice-group.tsx` may replace this one.
+ * the volume mode and the 0.5 m³ step. Read as a radio group. Not the shared
+ * `ChoiceGroup`, which always shows its label: the artboard shows none above
+ * the volume mode, so here only screen readers read it.
  */
 export function OptionGroup<T extends string>({
   label,

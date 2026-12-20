@@ -2,9 +2,8 @@ import type { Ref } from 'react';
 import { Pressable, type HostInstance } from 'react-native';
 
 import { Box, Text } from '@/shared/theme/theme';
+import { Icon } from '@/shared/ui/icon';
 import { Sillar } from '@/shared/ui/sillar';
-
-import { ChevronIcon } from './quote-icons';
 
 /** The artboard's `.item` min-height. */
 const MIN_HEIGHT = 64;
@@ -50,7 +49,7 @@ export function MixDesignButton({
             </Text>
             <Text variant="caption">{caption}</Text>
           </Box>
-          <ChevronIcon color="textSecondary" />
+          <Icon name="chevron" color="textSecondary" />
         </Sillar>
       )}
     </Pressable>
