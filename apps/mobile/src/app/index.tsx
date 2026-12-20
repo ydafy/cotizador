@@ -22,6 +22,9 @@ export default function Index() {
             }
           : undefined
       }
+      onNewQuote={() => {
+        router.push('/quote/new');
+      }}
       onSignOut={signOut}
     />
   );

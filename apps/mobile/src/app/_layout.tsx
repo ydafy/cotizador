@@ -108,6 +108,7 @@ function AuthGatedStack() {
     >
       <Stack.Protected guard={state.status === 'member'}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="quote/new" />
         <Stack.Protected
           guard={state.status === 'member' && canManageTeam(state.member.role)}
         >

@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>02 · Tres pasos cortos — Cotización del vendedor</title>
+<style>
+/*SHARED-START*/
+:root{
+  --color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;
+  --color-background:#eae4d3;--color-border:#857c6a;--color-danger:#b3261e;--color-divider:#d6cdb6;--color-focus:#1034a6;
+  --color-header:#1034a6;--color-inverse:#2a2926;--color-on-accent:#fff;--color-on-header:#fff;--color-on-inverse:#f7f4ec;
+  --color-on-inverse-muted:#bdb6a5;--color-success:#1e6b34;--color-surface:#f7f4ec;--color-surface-muted:#e6dfcc;
+  --color-text-muted:#5f594e;--color-text-primary:#2a2926;--color-text-secondary:#4f4b43;--color-warning:#a64b00;
+  --font-family-sans:system-ui,'Segoe UI','Roboto','Helvetica Neue','Arial',sans-serif;
+  --font-family-slab:'Roboto Slab','Rockwell','Georgia',serif;
+  --space-xs:4px;--space-s:8px;--space-m:12px;--space-l:16px;--space-xl:24px;--space-xxl:32px;
+  --chamfer-s:6px;--chamfer-m:8px;--chamfer-l:10px;--chamfer-xl:12px;
+  --border-width-default:1.5px;--border-width-strong:2px;--border-width-focus:3px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1440px;background:var(--color-surface-muted);color:var(--color-text-primary);font:400 15px/1.4 var(--font-family-sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,table{margin:0;padding:0}
+ul,ol{list-style:none}
+:focus-visible{outline:var(--border-width-focus) solid var(--color-focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.num{font-family:var(--font-family-slab);font-variant-numeric:tabular-nums lining-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Board */
+.board-head{padding:var(--space-xxl) 64px var(--space-s);display:flex;flex-direction:column;gap:var(--space-m);max-width:1312px}
+.board-head h1{font:700 34px/1.05 var(--font-family-slab)}
+.brief{font-size:15px;color:var(--color-text-secondary);max-width:960px}
+.trade{--c:var(--chamfer-xl);--edge:var(--color-divider);--fill:var(--color-surface);padding:var(--space-m) var(--space-l);display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xl)}
+.trade h2{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary);margin-bottom:var(--space-xs)}
+.legend{display:flex;gap:var(--space-s);flex-wrap:wrap;align-items:center;font-size:13px;color:var(--color-text-muted)}
+.row{padding:var(--space-xxl) 64px 0}
+.row>h2{font:700 22px/1.15 var(--font-family-slab);margin-bottom:var(--space-l)}
+.frames{display:flex;gap:64px}
+.frame{margin:0;width:390px;flex:none;display:flex;flex-direction:column;gap:var(--space-m)}
+.frame figcaption{min-height:84px;font-size:15px;color:var(--color-text-secondary)}
+.frame figcaption b{display:block;font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-primary);margin-bottom:2px}
+
+/* Phone */
+.phone{position:relative;width:390px;height:780px;border:var(--border-width-strong) solid var(--color-border);border-radius:32px;overflow:hidden;background:var(--color-background);display:flex;flex-direction:column}
+.appbar{flex:none;background:var(--color-header);color:var(--color-on-header);padding:0 var(--space-xs) var(--space-xs)}
+.sb{height:32px;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 var(--font-family-sans);padding:0 var(--space-l)}
+/* ScreenHeader: left slot (back), centered title, right slot (contextual action). */
+.hdr{display:grid;grid-template-columns:80px minmax(0,1fr) 80px;align-items:center;min-height:48px}
+.hdr-l{display:flex;justify-content:flex-start}
+.hdr-r{display:flex;justify-content:flex-end}
+.hdr-t{font:700 17px/1.2 var(--font-family-slab);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr-btn{min-width:44px;min-height:44px;border:0;background:none;padding:0 var(--space-s);color:var(--color-on-header);display:flex;align-items:center;justify-content:center;font:700 16px/1.25 var(--font-family-sans);cursor:pointer}
+.hdr-btn .i{width:22px;height:22px}
+.hdr-btn:focus-visible{outline-color:var(--color-on-header);outline-offset:-3px}
+.scroll{flex:1;overflow:auto;padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-l)}
+.stack{display:flex;flex-direction:column;gap:var(--space-s)}
+.stack-xs{display:flex;flex-direction:column;gap:var(--space-xs)}
+.title{font:700 17px/1.2 var(--font-family-slab)}
+.heading{font:700 22px/1.15 var(--font-family-slab)}
+.label{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.caption{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.body{font:400 15px/1.4 var(--font-family-sans)}
+.between{display:flex;align-items:center;justify-content:space-between;gap:var(--space-s)}
+
+/* Sillar: chamfered block, edge and fill as two clipped layers (01-sillar.html). */
+.ch{--c:var(--chamfer-m);--bw:var(--border-width-default);--edge:var(--color-border);--fill:var(--color-surface);position:relative;isolation:isolate;background:var(--edge);
+  clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c))}
+.ch::before{--ci:calc(var(--c) - var(--bw) * .586);content:"";position:absolute;inset:var(--bw);z-index:-1;background:var(--fill);
+  clip-path:polygon(var(--ci) 0,calc(100% - var(--ci)) 0,100% var(--ci),100% calc(100% - var(--ci)),calc(100% - var(--ci)) 100%,var(--ci) 100%,0 calc(100% - var(--ci)),0 var(--ci))}
+.ch:focus-visible,.ch.is-focus{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-7px;--edge:var(--color-focus);--bw:var(--border-width-focus)}
+.card{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-s)}
+
+/* Button */
+.btn{--c:var(--chamfer-l);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);min-height:48px;width:100%;border:0;padding:0 var(--space-l);display:flex;align-items:center;justify-content:center;gap:var(--space-s);font:700 16px/1.25 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer;text-decoration:none}
+.btn:active{--fill:var(--color-surface-muted)}
+.btn.primary{--bw:var(--border-width-default);--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.btn.primary:active{--fill:var(--color-accent-pressed)}
+.btn.primary:focus-visible,.btn.primary.is-focus{--edge:var(--color-text-primary);outline-color:var(--color-on-accent)}
+.btn:disabled{--edge:var(--color-divider);--fill:var(--color-surface-muted);color:var(--color-text-muted);cursor:not-allowed}
+.btn.auto{width:auto}
+.btn .i{width:18px;height:18px}
+.link{min-height:44px;background:none;border:0;padding:0;display:inline-flex;align-items:center;gap:var(--space-xs);color:var(--color-accent-text);font:700 15px/1.3 var(--font-family-sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.icon-btn{width:44px;height:44px;flex:none;border:0;background:none;color:var(--color-text-secondary);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.icon-btn .i{width:18px;height:18px}
+
+/* TextField: square, no chamfer */
+.field{display:flex;flex-direction:column;gap:var(--space-xs)}
+.input{min-height:44px;display:flex;align-items:center;gap:var(--space-s);background:var(--color-surface);border:var(--border-width-default) solid var(--color-border);padding:0 var(--space-m)}
+.input input{flex:1;min-width:0;height:41px;border:0;background:none;padding:0;font:400 16px/1.4 var(--font-family-sans);color:var(--color-text-primary)}
+.input input:focus{outline:none}
+.input input::placeholder{color:var(--color-text-muted)}
+.input .affix{font:400 15px/1 var(--font-family-sans);color:var(--color-text-secondary);flex:none}
+.input:focus-within,.input.is-focus{border:var(--border-width-focus) solid var(--color-focus);padding:0 calc(var(--space-m) - 1.5px)}
+.input.is-error{border-color:var(--color-danger)}
+.err{font:400 13px/1.4 var(--font-family-sans);color:var(--color-danger)}
+.hint{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.input .i{width:18px;height:18px;color:var(--color-text-secondary)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-s)}
+
+/* Options (radio group) */
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-s)}
+.opts.two{grid-template-columns:1fr 1fr}
+.opt{--c:var(--chamfer-s);--edge:var(--color-border);--fill:var(--color-surface);min-height:44px;border:0;padding:0 var(--space-s);font:600 14px/1.2 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
+.opt[aria-checked="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.opt[aria-checked="true"]:focus-visible,.opt[aria-checked="true"].is-focus{--edge:var(--color-text-primary);outline-color:var(--color-on-accent)}
+
+/* Pill */
+.pill{display:inline-flex;align-items:center;gap:var(--space-xs);padding:var(--space-xs) var(--space-m);background:var(--color-inverse);color:var(--color-on-inverse);font:600 14px/1.3 var(--font-family-sans);white-space:nowrap}
+.pill.warning{background:var(--color-warning);color:var(--color-on-accent)}
+.pill .i{width:14px;height:14px}
+
+/* List items */
+.list{display:flex;flex-direction:column;gap:var(--space-s)}
+.item{--c:var(--chamfer-xl);--edge:var(--color-border);display:flex;align-items:center;gap:var(--space-m);min-height:64px;padding:var(--space-m);color:inherit;text-decoration:none;width:100%;border:0;text-align:left;font:inherit;cursor:pointer}
+.item-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.item-t b{font-weight:700}
+.item .chev{width:18px;height:18px;flex:none;color:var(--color-text-secondary)}
+.price{font:700 15px/1.3 var(--font-family-slab)}
+
+/* Notices */
+.notice{--c:var(--chamfer-m);--bw:var(--border-width-strong);--edge:var(--color-warning);--fill:var(--color-surface);padding:var(--space-m);display:flex;gap:var(--space-s);align-items:flex-start}
+.notice>.i{width:20px;height:20px;flex:none;color:var(--color-warning);margin-top:1px}
+.notice .t{font-weight:700;color:var(--color-warning)}
+.notice.danger{--edge:var(--color-danger)}
+.notice.danger>.i,.notice.danger .t{color:var(--color-danger)}
+.notice.info{--edge:var(--color-border)}
+.notice.info>.i,.notice.info .t{color:var(--color-text-secondary)}
+.notice-b{display:flex;flex-direction:column;gap:var(--space-xs);flex:1;min-width:0}
+.toast{--c:var(--chamfer-m);--edge:var(--color-inverse);--fill:var(--color-inverse);color:var(--color-on-inverse);padding:var(--space-m);display:flex;gap:var(--space-s);align-items:flex-start}
+.toast .i{width:20px;height:20px;flex:none}
+.warn-line{display:flex;gap:var(--space-xs);align-items:center;font:700 13px/1.3 var(--font-family-sans);color:var(--color-warning)}
+.warn-line .i{width:16px;height:16px;flex:none}
+
+/* Bottom action bar */
+.actions{flex:none;display:flex;gap:var(--space-s);padding:var(--space-m) var(--space-l) var(--space-l);background:var(--color-surface);border-top:var(--border-width-default) solid var(--color-divider)}
+.actions .btn.primary{flex:2}
+.actions .btn{flex:1}
+
+/* Tables */
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-secondary);text-align:left;padding:var(--space-s) var(--space-xs);border-bottom:var(--border-width-default) solid var(--color-border)}
+.tbl td{padding:var(--space-s) var(--space-xs);border-bottom:var(--border-width-default) solid var(--color-divider);vertical-align:top}
+.tbl .r{text-align:right}
+.tbl tr:last-child td{border-bottom:0}
+
+/* Overlays */
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--color-inverse) 60%,transparent);display:flex;padding:var(--space-xl) var(--space-l);z-index:2}
+.scrim.center{align-items:center}
+.scrim.bottom{align-items:flex-end;padding:0}
+.dialog{--c:var(--chamfer-xl);--edge:var(--color-border);width:100%;padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-m)}
+.sheet{width:100%;background:var(--color-border);padding-top:var(--border-width-strong);clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%,0 12px)}
+.sheet-in{background:var(--color-surface);clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 11px,100% 100%,0 100%,0 11px);padding:var(--space-s) var(--space-l) var(--space-l);display:flex;flex-direction:column;gap:var(--space-m);max-height:640px;overflow:auto}
+.grab{width:40px;height:4px;background:var(--color-border);margin:0 auto}
+
+/* Mix lines */
+.line{display:grid;grid-template-columns:1fr 120px 44px;gap:var(--space-s);align-items:center;padding:var(--space-s) 0;border-bottom:var(--border-width-default) solid var(--color-divider)}
+.line:last-child{border-bottom:0}
+.line .nm{display:flex;flex-direction:column;gap:2px;min-width:0}
+.line .nm b{font-weight:700}
+.line .input{padding:0 var(--space-s)}
+.line .input input{text-align:right}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-s)}
+.fact{display:flex;flex-direction:column;gap:2px}
+.fact .v{font:700 17px/1.2 var(--font-family-slab)}
+
+/* Skeleton (static, no motion) */
+.sk{--c:var(--chamfer-xl);--edge:var(--color-divider);--fill:var(--color-surface);height:64px;padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-s);justify-content:center}
+.sk i{display:block;height:12px;background:var(--color-divider)}
+.sk i:first-child{width:60%}.sk i:last-child{width:35%}
+
+/* Progress */
+.progress{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-xs)}
+.progress li{display:flex;flex-direction:column;gap:var(--space-xs);font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.progress li::before{content:"";display:block;height:8px;background:var(--color-border)}
+.progress li.done::before,.progress li.now::before{background:var(--color-accent)}
+.progress li.now{color:var(--color-text-primary)}
+.i{display:inline-block}
+/*SHARED-END*/
+
+/* Seller quote additions (same tokens) */
+.phone [hidden]{display:none!important}
+.three>.field{min-width:0}
+.calc .input{padding:0 var(--space-s)}
+.calc .input:focus-within{padding:0 calc(var(--space-s) - 1.5px)}
+.sec{display:flex;flex-direction:column;gap:var(--space-s)}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-s)}
+.sw-row{display:flex;align-items:center;gap:var(--space-m);min-height:56px;padding:0 var(--space-m);border-bottom:var(--border-width-default) solid var(--color-divider)}
+.sw-row:last-child{border-bottom:0}
+.sw-row .lbl{flex:1;font:400 16px/1.3 var(--font-family-sans)}
+.sw{--c:var(--chamfer-s);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface-muted);width:52px;height:32px;flex:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center}
+.sw i{display:block;width:20px;height:20px;margin-left:6px;background:var(--color-border);clip-path:polygon(4px 0,16px 0,20px 4px,20px 16px,16px 20px,4px 20px,0 16px,0 4px)}
+.sw[aria-checked="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent)}
+.sw[aria-checked="true"] i{margin-left:26px;background:var(--color-on-accent)}
+.services{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:0}
+.calc{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-m)}
+.exact{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-s);padding-top:var(--space-s);border-top:var(--border-width-default) solid var(--color-divider)}
+.exact .v{font:700 22px/1.15 var(--font-family-slab)}
+.sum{flex:none;background:var(--color-inverse);color:var(--color-on-inverse);padding:var(--space-m) var(--space-l) var(--space-l);display:flex;flex-direction:column;gap:var(--space-xs)}
+.sum .meta{font:400 13px/1.4 var(--font-family-sans);color:var(--color-on-inverse-muted)}
+.sum .what{font:600 14px/1.3 var(--font-family-sans)}
+.sum .total{font:700 28px/1 var(--font-family-slab);margin-top:var(--space-xs)}
+.strip{flex:none;background:var(--color-inverse);color:var(--color-on-inverse);padding:var(--space-s) var(--space-l);display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-s)}
+.strip .what{font:600 14px/1.3 var(--font-family-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip .total{font:700 17px/1.2 var(--font-family-slab);white-space:nowrap}
+.stepper{flex:none;background:var(--color-surface);padding:var(--space-m) var(--space-l);border-bottom:var(--border-width-default) solid var(--color-divider);display:flex;flex-direction:column;gap:var(--space-s)}
+.recap{--c:var(--chamfer-xl);--edge:var(--color-inverse);--fill:var(--color-inverse);color:var(--color-on-inverse);padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-m)}
+.recap dl{display:grid;grid-template-columns:auto 1fr;gap:var(--space-s) var(--space-l);margin:0}
+.recap dt{font:400 13px/1.4 var(--font-family-sans);color:var(--color-on-inverse-muted)}
+.recap dd{margin:0;font:600 15px/1.4 var(--font-family-sans);text-align:right}
+.recap .big{font:700 34px/1.05 var(--font-family-slab)}
+.recap .meta{font:400 13px/1.4 var(--font-family-sans);color:var(--color-on-inverse-muted)}
+.recap hr{border:0;border-top:var(--border-width-default) solid var(--color-on-inverse-muted);margin:0;opacity:.5}
+.edit-row{display:flex;justify-content:space-between;align-items:center}
+.notes{padding:var(--space-xxl) 64px 64px;max-width:1312px;display:flex;flex-direction:column;gap:var(--space-s)}
+.notes h2{font:700 22px/1.15 var(--font-family-slab)}
+.notes li{list-style:disc;margin-left:var(--space-xl);font-size:15px;color:var(--color-text-secondary)}
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 2.5 18.5 17.5H1.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 8v4.5M10 14.5v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M13 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1.8" fill="currentColor"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/><circle cx="16" cy="10" r="1.8" fill="currentColor"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M3 10.5l4.5 4.5L17 5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 20 20"><path d="M3 5h14v12H3zM3 8.5h14M7 3v4M13 3v4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-err" viewBox="0 0 20 20"><path d="M6 2h8l4 4v8l-4 4H6l-4-4V6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 6v5M10 13.2v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 20 20"><path d="M6 2h8l4 4v8l-4 4H6l-4-4V6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5.5M10 5.6v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 20 20"><path d="M3 17h3.5L16 7.5 12.5 4 3 13.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+</svg>
+<main>
+
+<header class="board-head"><h1>02 · Tres pasos cortos</h1><p class="brief">La misma cotización en tres pasos: mezcla y volumen, servicios y distancia, resumen. Una franja oscura arriba de los botones muestra lo elegido y "Precio pendiente" en cada paso.</p>
+<div class="ch trade"><div><h2>A favor</h2><p>Cada paso cabe sin desplazarse y el vendedor sabe dónde va (L15: "sabe donde esta parado"). El resumen final es una pantalla limpia para mostrarle al cliente.</p></div><div><h2>En contra</h2><p>Para cambiar un dato mientras negocia hay que volver de paso, y el resumen del paso 3 queda a dos toques. Son más pantallas y estados que construir y probar (atrás, salir a medias).</p></div></div>
+<p class="legend">Teléfono 390 × 780 · Concretos del Bajío (datos de ejemplo)</p></header>
+<section class="row"><h2>Flujo</h2><div class="frames">
+<figure class="frame"><figcaption><b>Paso 1 · Mezcla y volumen</b>La losa da 1.536 m³ exactos y el vendedor elige 2 m³. Prueba cambiar los números.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="stepper"><div class="between"><span class="label">Paso 1 de 3</span><span class="caption">Mezcla y volumen</span></div>
+<ol class="progress" aria-label="Avance"><li class="now" aria-current="step">Mezcla y volumen</li><li class="">Servicios</li><li class="">Resumen</li></ol></div><div class="scroll"><div class="sec"><span class="label" id="mix-l">Diseño de mezcla</span>
+<button class="ch item" aria-labelledby="mix-l mix-v"><span class="item-t" id="mix-v"><b>f'c 250</b><span class="caption">Rev. 14 cm · TMA 3/4"</span></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+</div><div class="sec"><span class="label">Volumen</span><div class="opts two" role="radiogroup" aria-label="Cómo capturas el volumen">
+<button class="ch opt" role="radio" aria-checked="false" data-mode="direct">m³ directo</button>
+<button class="ch opt" role="radio" aria-checked="true" data-mode="slab">Losa</button></div>
+<div data-direct hidden><div class="field"><label class="sr" for="d-31">Volumen en m³</label>
+<div class="input"><input id="d-31" inputmode="decimal" value="" placeholder="Por ejemplo 6.5"><span class="affix">m³</span></div>
+<p class="hint">En pasos de 0.5 m³</p></div></div>
+<div data-slabwrap ><div class="ch calc" data-slab data-pick="up">
+<div class="three">
+<div class="field"><label class="label" for="s32">Largo</label><div class="input"><input id="s32" data-k="l" inputmode="decimal" value="4"><span class="affix">m</span></div></div><div class="field"><label class="label" for="s33">Ancho</label><div class="input"><input id="s33" data-k="w" inputmode="decimal" value="3.2"><span class="affix">m</span></div></div><div class="field"><label class="label" for="s34">Espesor</label><div class="input"><input id="s34" data-k="t" inputmode="decimal" value="12"><span class="affix">cm</span></div></div>
+</div>
+<p class="err" data-err hidden></p>
+<div class="exact" data-out><span class="label">Volumen exacto</span><span class="v num" data-exact>—</span></div>
+<div class="sec" data-choice><span class="label">¿Cuánto cotizas?</span><div class="opts two" role="radiogroup" aria-label="Volumen a cotizar" data-opts></div><p class="hint" data-hint></p></div>
+</div></div></div></div><div class="strip" role="status" aria-live="polite"><span class="what">2 m³ · f'c 250</span><span class="total">Precio pendiente</span></div><div class="actions"><button class="ch btn primary">Siguiente</button></div></div></figure>
+<figure class="frame"><figcaption><b>Paso 2 · Servicios y distancia</b>Interruptores para cada servicio y la distancia en km.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="stepper"><div class="between"><span class="label">Paso 2 de 3</span><span class="caption">Servicios y distancia</span></div>
+<ol class="progress" aria-label="Avance"><li class="done">Mezcla y volumen</li><li class="now" aria-current="step">Servicios</li><li class="">Resumen</li></ol></div><div class="scroll"><div class="sec"><span class="label">Servicios</span><div class="ch services" role="group" aria-label="Servicios">
+<div class="sw-row"><span class="lbl" id="sv-Bombeo-35">Bombeo</span><button class="ch sw" role="switch" aria-checked="true" aria-label="Bombeo" data-svc="Bombeo"><i></i></button></div><div class="sw-row"><span class="lbl" id="sv-Fibra-36">Fibra</span><button class="ch sw" role="switch" aria-checked="true" aria-label="Fibra" data-svc="Fibra"><i></i></button></div><div class="sw-row"><span class="lbl" id="sv-Impermeabilizante-37">Impermeabilizante</span><button class="ch sw" role="switch" aria-checked="false" aria-label="Impermeabilizante" data-svc="Impermeabilizante"><i></i></button></div>
+</div></div><div class="field"><label class="label" for="k-38">Distancia a la obra</label>
+<div class="input"><input id="k-38" inputmode="numeric" value="12" placeholder="Por ejemplo 12"><span class="affix">km</span></div>
+</div></div><div class="strip" role="status" aria-live="polite"><span class="what">2 m³ · f'c 250 · Bombeo · Fibra</span><span class="total">Precio pendiente</span></div><div class="actions"><button class="ch btn">Atrás</button><button class="ch btn primary">Siguiente</button></div></div></figure>
+<figure class="frame"><figcaption><b>Paso 3 · Resumen</b>Todo lo elegido en un bloque para enseñarle al cliente. Cada parte se edita desde aquí.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="stepper"><div class="between"><span class="label">Paso 3 de 3</span><span class="caption">Resumen</span></div>
+<ol class="progress" aria-label="Avance"><li class="done">Mezcla y volumen</li><li class="done">Servicios</li><li class="now" aria-current="step">Resumen</li></ol></div><div class="scroll"><div class="ch recap"><dl><dt>Diseño</dt><dd>f'c 250 · Rev. 14 cm</dd><dt>Volumen</dt><dd>2 m³ <span class="meta">(losa de 1.536 m³)</span></dd><dt>Servicios</dt><dd>Bombeo · Fibra</dd><dt>Distancia</dt><dd>12 km</dd></dl><hr><span class="meta">Total</span><span class="big">Precio pendiente</span><span class="meta">Aparece cuando haya una tarifa publicada.</span></div>
+<div class="edit-row"><button class="link"><svg class="i" aria-hidden="true" style="width:16px;height:16px"><use href="#i-edit"/></svg>Cambiar mezcla o volumen</button></div><div class="edit-row"><button class="link"><svg class="i" aria-hidden="true" style="width:16px;height:16px"><use href="#i-edit"/></svg>Cambiar servicios o distancia</button></div></div><div class="actions"><button class="ch btn">Atrás</button><button class="ch btn primary">Listo</button></div></div></figure>
+</div></section>
+<section class="row"><h2>Bordes</h2><div class="frames">
+<figure class="frame"><figcaption><b>Paso 1 · m³ directo</b>Cuando el cliente ya sabe cuánto pide, captura el volumen y sigue.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="stepper"><div class="between"><span class="label">Paso 1 de 3</span><span class="caption">Mezcla y volumen</span></div>
+<ol class="progress" aria-label="Avance"><li class="now" aria-current="step">Mezcla y volumen</li><li class="">Servicios</li><li class="">Resumen</li></ol></div><div class="scroll"><div class="sec"><span class="label" id="mix-l">Diseño de mezcla</span>
+<button class="ch item" aria-labelledby="mix-l mix-v"><span class="item-t" id="mix-v"><b>f'c 200</b><span class="caption">Rev. 10 cm · TMA 3/4"</span></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+</div><div class="sec"><span class="label">Volumen</span><div class="opts two" role="radiogroup" aria-label="Cómo capturas el volumen">
+<button class="ch opt" role="radio" aria-checked="true" data-mode="direct">m³ directo</button>
+<button class="ch opt" role="radio" aria-checked="false" data-mode="slab">Losa</button></div>
+<div data-direct ><div class="field"><label class="sr" for="d-39">Volumen en m³</label>
+<div class="input"><input id="d-39" inputmode="decimal" value="6.5" placeholder="Por ejemplo 6.5"><span class="affix">m³</span></div>
+<p class="hint">En pasos de 0.5 m³</p></div></div>
+<div data-slabwrap hidden><div class="ch calc" data-slab data-pick="up">
+<div class="three">
+<div class="field"><label class="label" for="s40">Largo</label><div class="input"><input id="s40" data-k="l" inputmode="decimal" value=""><span class="affix">m</span></div></div><div class="field"><label class="label" for="s41">Ancho</label><div class="input"><input id="s41" data-k="w" inputmode="decimal" value=""><span class="affix">m</span></div></div><div class="field"><label class="label" for="s42">Espesor</label><div class="input"><input id="s42" data-k="t" inputmode="decimal" value=""><span class="affix">cm</span></div></div>
+</div>
+<p class="err" data-err hidden></p>
+<div class="exact" data-out><span class="label">Volumen exacto</span><span class="v num" data-exact>—</span></div>
+<div class="sec" data-choice><span class="label">¿Cuánto cotizas?</span><div class="opts two" role="radiogroup" aria-label="Volumen a cotizar" data-opts></div><p class="hint" data-hint></p></div>
+</div></div></div></div><div class="strip" role="status" aria-live="polite"><span class="what">6.5 m³ · f'c 200</span><span class="total">Precio pendiente</span></div><div class="actions"><button class="ch btn primary">Siguiente</button></div></div></figure>
+<figure class="frame"><figcaption><b>Paso 1 · Falta algo</b>Si toca Siguiente sin diseño, el error aparece en el campo y no avanza.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="stepper"><div class="between"><span class="label">Paso 1 de 3</span><span class="caption">Mezcla y volumen</span></div>
+<ol class="progress" aria-label="Avance"><li class="now" aria-current="step">Mezcla y volumen</li><li class="">Servicios</li><li class="">Resumen</li></ol></div><div class="scroll"><div class="sec"><span class="label" id="mix-l">Diseño de mezcla</span>
+<button class="ch item" aria-labelledby="mix-l mix-v"><span class="item-t" id="mix-v"><b>Elige un diseño</b><span class="caption">Resistencia, revenimiento y agregado</span></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+</div><p class="err" style="margin-top:calc(-1 * var(--space-s))">Elige un diseño de mezcla para seguir.</p><div class="sec"><span class="label">Volumen</span><div class="opts two" role="radiogroup" aria-label="Cómo capturas el volumen">
+<button class="ch opt" role="radio" aria-checked="true" data-mode="direct">m³ directo</button>
+<button class="ch opt" role="radio" aria-checked="false" data-mode="slab">Losa</button></div>
+<div data-direct ><div class="field"><label class="sr" for="d-43">Volumen en m³</label>
+<div class="input"><input id="d-43" inputmode="decimal" value="7" placeholder="Por ejemplo 6.5"><span class="affix">m³</span></div>
+<p class="hint">En pasos de 0.5 m³</p></div></div>
+<div data-slabwrap hidden><div class="ch calc" data-slab data-pick="up">
+<div class="three">
+<div class="field"><label class="label" for="s44">Largo</label><div class="input"><input id="s44" data-k="l" inputmode="decimal" value=""><span class="affix">m</span></div></div><div class="field"><label class="label" for="s45">Ancho</label><div class="input"><input id="s45" data-k="w" inputmode="decimal" value=""><span class="affix">m</span></div></div><div class="field"><label class="label" for="s46">Espesor</label><div class="input"><input id="s46" data-k="t" inputmode="decimal" value=""><span class="affix">cm</span></div></div>
+</div>
+<p class="err" data-err hidden></p>
+<div class="exact" data-out><span class="label">Volumen exacto</span><span class="v num" data-exact>—</span></div>
+<div class="sec" data-choice><span class="label">¿Cuánto cotizas?</span><div class="opts two" role="radiogroup" aria-label="Volumen a cotizar" data-opts></div><p class="hint" data-hint></p></div>
+</div></div></div></div><div class="strip" role="status" aria-live="polite"><span class="what">7 m³ · sin diseño</span><span class="total">Precio pendiente</span></div><div class="actions"><button class="ch btn primary">Siguiente</button></div></div></figure>
+<figure class="frame"><figcaption><b>Sin diseños o sin conexión</b>El paso 1 no puede avanzar sin diseños de mezcla.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="stepper"><div class="between"><span class="label">Paso 1 de 3</span><span class="caption">Mezcla y volumen</span></div>
+<ol class="progress" aria-label="Avance"><li class="now" aria-current="step">Mezcla y volumen</li><li class="">Servicios</li><li class="">Resumen</li></ol></div><div class="scroll"><div class="ch notice"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg><div class="notice-b"><span class="t">Aún no hay diseños de mezcla</span><span class="body">El dueño de la planta los da de alta. Sin un diseño no puedes cotizar.</span></div></div><div class="ch notice danger"><svg class="i" aria-hidden="true"><use href="#i-err"/></svg><div class="notice-b"><span class="t">No pudimos cargar los diseños</span><span class="body">Revisa tu conexión e intenta de nuevo.</span><button class="link">Reintentar</button></div></div></div><div class="strip" role="status" aria-live="polite"><span class="what">Sin diseño · sin volumen</span><span class="total">Precio pendiente</span></div><div class="actions"><button class="ch btn primary" disabled>Siguiente</button></div></div></figure>
+</div></section>
+<section class="notes"><h2>Qué no muestra este diseño, a propósito</h2><ul>
+<li>Ningún precio: el total dice "Precio pendiente" hasta que existan las fórmulas de los socios (#15) y la tarifa publicada (#18).</li>
+<li>Sin redondeo automático: la losa muestra el volumen exacto y el vendedor elige el paso de 0.5 m³ de abajo o de arriba (ADR 0004).</li>
+<li>Sin % de desperdicio ni número de ollas: dependen de la pregunta 17 de #15 y de la capacidad de la olla (7 u 8 m³).</li>
+<li>Los diseños de mezcla son datos de ejemplo; los reales los da de alta el dueño (#17).</li>
+<li>La calculadora funciona: cambia largo, ancho o espesor y toca los servicios. La cuenta es exacta con enteros en mm³.</li></ul></section>
+</main>
+<script>
+(() => {
+  // Exact slab volume: inputs become integer millimetres, the volume integer mm³ (ADR 0004: no floats).
+  const HALF = 500000000n; // 0.5 m³ in mm³
+  const parse = (s, places) => {
+    s = s.trim(); if (!s) return { empty: true };
+    const m = /^(\d+)(?:\.(\d+))?$/.exec(s); if (!m) return { err: "Escribe solo números." };
+    const frac = m[2] || ""; if (frac.length > places) return { err: places === 3 ? "Usa hasta 3 decimales en metros." : "Usa hasta 1 decimal en centímetros." };
+    const v = BigInt(m[1] + frac.padEnd(places, "0")); if (v === 0n) return { err: "Debe ser mayor que 0." };
+    return { v };
+  };
+  const fmt = (mm3) => { const i = mm3 / 1000000000n, f = (mm3 % 1000000000n).toString().padStart(9, "0").replace(/0+$/, ""); return i.toString() + (f ? "." + f : ""); };
+  document.querySelectorAll("[data-slab]").forEach((box) => {
+    const get = (k) => box.querySelector('[data-k="' + k + '"]');
+    const run = () => {
+      const l = parse(get("l").value, 3), w = parse(get("w").value, 3), t = parse(get("t").value, 1);
+      const errs = [["Largo", l], ["Ancho", w], ["Espesor", t]].filter(([, r]) => r.err).map(([n, r]) => n + ": " + r.err);
+      const err = box.querySelector("[data-err]"); err.hidden = !errs.length; err.textContent = errs.join(" ");
+      [l, w, t].forEach((r, i) => get("lwt"[i]).parentElement.classList.toggle("is-error", !!r.err));
+      const out = box.querySelector("[data-exact]"), opts = box.querySelector("[data-opts]"), hint = box.querySelector("[data-hint]"), choice = box.querySelector("[data-choice]");
+      if (errs.length || l.empty || w.empty || t.empty) { out.textContent = "—"; choice.hidden = true; return; }
+      const vol = l.v * w.v * t.v; // m→mm (×1000) twice and cm→mm (×10): every factor already in mm
+      out.textContent = fmt(vol) + " m³"; choice.hidden = false;
+      const lo = vol / HALF * HALF, exact = lo === vol, hi = exact ? vol : lo + HALF;
+      const list = exact ? [hi] : lo === 0n ? [hi] : [lo, hi];
+      const pick = box.dataset.pick;
+      opts.innerHTML = list.map((v, i) => '<button class="ch opt" role="radio" data-v="' + fmt(v) + '" aria-checked="' + (list.length === 1 || (pick === "up" ? i === 1 : i === 0)) + '">' + fmt(v) + ' m³</button>').join("");
+      opts.style.gridTemplateColumns = list.length === 1 ? "1fr" : "";
+      hint.textContent = exact ? "Coincide con un paso de 0.5 m³." : lo === 0n ? "Menos de 0.5 m³: solo puedes cotizar 0.5 m³." : "Elige el paso de 0.5 m³ de abajo o de arriba.";
+      opts.querySelectorAll(".opt").forEach((b) => b.addEventListener("click", () => { box.dataset.pick = b === opts.firstElementChild && list.length > 1 ? "down" : "up"; run(); sync(box); }));
+      sync(box);
+    };
+    box.querySelectorAll("input").forEach((i) => i.addEventListener("input", run)); run();
+  });
+  function sync(box) {
+    const phone = box.closest(".phone"); const what = phone && phone.querySelector("[data-sum-what]"); if (!what) return;
+    const sel = box.querySelector('[data-opts] [aria-checked="true"]'); what.textContent = (sel ? sel.dataset.v + " m³" : "Sin volumen") + " · f'c 250";
+  }
+  document.querySelectorAll('[role="switch"]').forEach((b) => b.addEventListener("click", () => {
+    b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true");
+    const phone = b.closest(".phone"), meta = phone.querySelector("[data-sum-meta]"); if (!meta) return;
+    const on = [...phone.querySelectorAll('[role="switch"][aria-checked="true"]')].map((x) => x.dataset.svc);
+    const km = meta.dataset.km || "12 km"; meta.textContent = (on.length ? on.join(" · ") : "Sin servicios") + " · " + km;
+  }));
+  document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener("click", () => {
+    const g = b.parentElement; g.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-checked", x === b));
+    const sc = b.closest(".scroll"); const d = sc.querySelector("[data-direct]"), s = sc.querySelector("[data-slabwrap]");
+    if (d && s) { d.hidden = b.dataset.mode !== "direct"; s.hidden = b.dataset.mode !== "slab"; }
+  }));
+})();
+</script>
+</body>
+</html>

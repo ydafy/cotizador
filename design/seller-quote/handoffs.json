@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "03-una-pantalla-guiada.html",
+  "handoffs": {
+    "03-una-pantalla-guiada.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-19T01:03:31.876Z",
+      "startedAt": "2026-12-19T01:03:38.598Z",
+      "implementedAt": "2026-12-19T01:18:55.270Z",
+      "feature": "odd/tasks/seller-quote.md",
+      "note": "T3: pantalla Nueva cotización en apps/mobile (4979d0d). Falta revisión en dispositivo."
+    }
+  }
+}
