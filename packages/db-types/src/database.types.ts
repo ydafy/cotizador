@@ -398,6 +398,17 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      mix_design_catalog: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          company_id: string;
+          id: string;
+          max_aggregate_size_mm: string;
+          name: string;
+          slump_cm: string;
+          strength_kg_cm2: string;
+        }[];
+      };
       save_mix_design: {
         Args: {
           company_id: string;
