@@ -2,8 +2,8 @@ import type { MixDesign } from '../logic/mix-design';
 
 /**
  * Where the quote reads the company's mix designs (S1.4). The screen depends
- * on this port only. Until #17 merges, the route passes the sample catalog;
- * T4 passes one that reads the mix_designs table of #17.
+ * on this port only; the route passes the Supabase one
+ * (`supabase-mix-design-catalog.ts`), and tests pass their own.
  */
 export interface MixDesignCatalog {
   /**

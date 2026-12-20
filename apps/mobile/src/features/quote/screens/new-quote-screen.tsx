@@ -64,12 +64,10 @@ type StepChoice = 'below' | 'above' | 'only';
  */
 export function NewQuoteScreen({
   catalog,
-  sampleData,
   onBack,
 }: {
+  /** Pass a stable catalog: a new one reads the mix designs again. */
   catalog: MixDesignCatalog;
-  /** The catalog holds sample data, so the picker says so (T4 removes it). */
-  sampleData: boolean;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
@@ -431,7 +429,6 @@ export function NewQuoteScreen({
           setPickerOpen(false);
         }}
         emptyText={t('quote.mixDesign.noMatches')}
-        footnote={sampleData ? t('quote.mixDesign.sampleNotice') : undefined}
       />
 
       <CustomerSummarySheet

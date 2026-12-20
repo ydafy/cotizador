@@ -16,6 +16,15 @@ export interface MixDesign {
   maxAggregateSizeMm: string;
 }
 
+/**
+ * Exact decimal text as the picker shows it: trailing zeros of the fraction
+ * dropped, and the point when no fraction is left ("12.50" is "12.5", "19.0"
+ * is "19", "250" stays "250"). Display only: it never rounds or parses the
+ * number, so every significant digit stays (ADR 0004).
+ */
+export const displayDecimal = (text: string): string =>
+  text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+
 // A phone keyboard may type a typographic apostrophe or an acute accent for the
 // one in "f'c".
 const APOSTROPHES = /[’‘´`]/g;
