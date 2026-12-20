@@ -1,16 +1,16 @@
 # Containers of the system
 
-Reference for the deployable parts of Cotizador, the people who use them, and the external systems they depend on, at the container level of the C4 model. It shows the state of `main`. A dashed edge or a box marked "planned" is not built yet. `scripts/guards/docs-index.ts` fails when an app under `apps/` is missing from the diagram. A pull request that adds a data store, an external service, or a flow updates the diagram in the same pull request.
+Reference for the deployable parts of Cotizador, the people who use them, and the external systems they depend on, at the container level of the C4 model. It shows the state of `main`. A dashed edge or a box marked "planned" is not built yet. Version 1 ships the mobile app only: the owner works from the phone, and the admin waits for a later version (#14). `scripts/guards/docs-index.ts` fails when an app under `apps/` is missing from the diagram. A pull request that adds a data store, an external service, or a flow updates the diagram in the same pull request.
 
 ```mermaid
 flowchart TB
   seller(["Seller (vendedor)<br/>quotes from a phone"])
-  owner(["Owner (dueño)<br/>sets costs, publishes tariffs, answers approvals"])
+  owner(["Owner (dueño)<br/>sets costs and mix designs, publishes tariffs, answers approvals, from the phone"])
   maintainer(["Maintainer<br/>develops and deploys"])
 
   subgraph system["Cotizador"]
     mobile["Mobile app<br/>apps/mobile<br/>Expo, React Native<br/>quotes, approval requests"]
-    admin["Admin<br/>apps/admin<br/>React, Vite<br/>costs, mix designs, tariffs"]
+    admin["Admin<br/>apps/admin<br/>React, Vite<br/>not in version 1"]
     shared["Shared code<br/>packages/<br/>TypeScript<br/>database types, design tokens"]
     db[("Supabase<br/>supabase/<br/>Postgres with RLS, Auth<br/>every row scoped to a company")]
   end
@@ -25,9 +25,9 @@ flowchart TB
 
   seller -- "uses" --> mobile
   owner -- "uses" --> mobile
-  owner -- "uses" --> admin
+  owner -. "uses after version 1 (planned)" .-> admin
   maintainer -- "pushes code, approves deploys" --> ci
-  mobile -. "reads and writes data, HTTPS (planned)" .-> db
+  mobile -- "signs in, reads and writes data, HTTPS" --> db
   admin -. "reads and writes data, HTTPS (planned)" .-> db
   mobile -- "imports at build time" --> shared
   admin -- "imports at build time" --> shared
