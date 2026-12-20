@@ -7,7 +7,7 @@
         "SENTRY_AUTH_TOKEN",
         "SENTRY_ORG",
         "SENTRY_PROJECT",
-        "VERCEL_GIT_COMMIT_SHA"
+        "ADMIN_DEPLOY"
       ],
       "outputs": ["dist/**"]
     },

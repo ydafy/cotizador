@@ -1,6 +1,6 @@
 # Go-live checklist
 
-What production needs before the pilot company uses the app. The pilot company works on production: the production Supabase project, the `production` EAS profile, and a real WhatsApp and SMS provider. Staging is for the maintainer's own tests. v1 ships on Android only, through the Google Play internal testing track. The iOS items wait in [After v1: iOS](#after-v1-ios). Whenever a change adds a secret, an account, an environment variable, or a Dashboard setting, add it here in the same commit. Tick an item only when it is done and checked.
+What production needs before the pilot company uses the app. The pilot company works on production: the production Supabase project, the `production` EAS profile, and a real WhatsApp and SMS provider. Staging is for the maintainer's own tests. The mobile app ships on Android only, through the Google Play internal testing track. v1 also includes the owner's web panel, `apps/admin` (#14). The iOS items wait in [After v1: iOS](#after-v1-ios). Whenever a change adds a secret, an account, an environment variable, or a Dashboard setting, add it here in the same commit. Tick an item only when it is done and checked.
 
 ## Accounts and ownership
 
@@ -27,7 +27,7 @@ GitHub:
 - [ ] Renovate GitHub app installed on this repository only, and its onboarding pull request merged.
 - [x] CodeRabbit app enabled for this repository.
 - [x] Add `coderabbit-gate` to the `main` ruleset's required checks once CodeRabbit has reviewed one pull request.
-- [ ] The maintainer watches the repository, so the `ci-failure` issue that `main-failure-alert.yml` opens when `ci`, `deploy-staging` or `deploy-production` fails on main reaches their email.
+- [ ] The maintainer watches the repository, so the `ci-failure` issue that `main-failure-alert.yml` opens when `ci`, `deploy-staging`, `deploy-admin` or `deploy-production` fails on main reaches their email.
 
 Supabase:
 
@@ -48,7 +48,7 @@ Sentry:
 
 - [x] Projects for the mobile app (React Native) and the admin (React): slugs `cotizador-mobile` and `cotizador-admin` in the organization `unu-zl`. These slugs are the values of `SENTRY_PROJECT` and `SENTRY_ORG`, not DSNs. Each project's DSN, a URL from its Client Keys (DSN) settings, goes in `EXPO_PUBLIC_SENTRY_DSN` or `VITE_SENTRY_DSN`.
 - [x] Organization settings, Security & Privacy: Require Data Scrubber, Require Using Default Scrubbers, and Prevent Storing of IP Addresses on.
-- [ ] An organization auth token for source map uploads, stored as `SENTRY_AUTH_TOKEN` in EAS (sensitive) and Vercel, next to `SENTRY_ORG` and `SENTRY_PROJECT`.
+- [ ] An organization auth token for source map uploads, stored as `SENTRY_AUTH_TOKEN` in EAS (sensitive) and in the GitHub environment `admin-staging`, next to `SENTRY_ORG` and `SENTRY_PROJECT`.
 
 Expo and EAS:
 
@@ -59,15 +59,19 @@ Expo and EAS:
 - [ ] `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the EAS `production` environment, once the production Supabase project exists.
 - [ ] Google Play: the app created, its first build uploaded by hand (Google requires it before uploads through the API), and a service account key added to the EAS credentials.
 
-Vercel:
+Cloudflare, for the admin. `deploy-admin.yml` builds `apps/admin` and deploys it with Wrangler to Cloudflare Workers static assets. A push to main updates the staging Worker `cotizador-admin-staging`, and each pull request from this repository gets a Worker Preview named `pr-<number>`.
 
-- [ ] Project with root directory `apps/admin` and the Vite preset. Variables for Production and Preview: `VITE_APP_ENV` (`production` or `staging`), `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`. A build with a missing or invalid `VITE_*` variable fails.
+- [ ] Cloudflare account on the Workers Free plan, with a `workers.dev` subdomain chosen (Workers & Pages, Settings). The staging panel is at `https://cotizador-admin-staging.<subdomain>.workers.dev`.
+- [ ] API token from the **Edit Cloudflare Workers** template, with **Account Resources** set to this account only and **Zone Resources** set to **All zones from an account** with this account.
+- [ ] GitHub environment `admin-staging` (Settings, Environments) with no branch restriction, because pull request previews deploy from their own branches. Secrets: `CLOUDFLARE_API_TOKEN` and `SENTRY_AUTH_TOKEN`. Variables: `CLOUDFLARE_ACCOUNT_ID`, `VITE_APP_ENV` (`staging`), `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` of the staging Supabase project, `VITE_SENTRY_DSN`, `SENTRY_ORG`, and `SENTRY_PROJECT`. The run fails and names any value that is missing, and a build with a missing or invalid `VITE_*` variable fails.
+- [ ] Repository variable `ADMIN_STAGING_CONFIGURED` set to `true` once `admin-staging` holds its values. Until then every `deploy-admin` job is skipped.
+- [ ] Production Worker for the admin, once the production Supabase project exists. It needs its own Worker name, a GitHub environment limited to `main`, and the production values.
 
 ## Environments
 
 - [ ] Every environment variable of both apps validated at startup. A missing one stops the app or the deploy.
 - [ ] Staging and production keys kept apart. The apps hold only public keys.
-- [ ] Secrets stored in the EAS environments, the admin host, and GitHub Actions, never in the repository.
+- [ ] Secrets stored in the EAS environments and the GitHub environments, never in the repository. Cloudflare holds no secret of the admin.
 
 ## Database
 
@@ -116,7 +120,7 @@ The mobile app reads the minimum supported version for its platform from `public
 
 ## After v1: iOS
 
-v1 ships on Android only. These items wait until the iOS release.
+In v1 the mobile app ships on Android only. These items wait until the iOS release.
 
 - [ ] Apple Developer Program account.
 - [ ] App Store Connect: the app created, and its credentials set with `bunx eas-cli credentials` so the release workflow can submit to TestFlight.

@@ -70,19 +70,20 @@ export const parseEnv = (
 /**
  * The message that stops a deploy build whose variables are invalid, or
  * `undefined` to let the build continue (S12, "a missing variable stops the
- * deploy"). vite.config.ts calls it. Only Vercel builds (`VERCEL` set) stop:
- * local and e2e builds go on, so the configuration error screen stays testable.
+ * deploy"). vite.config.ts calls it. Only deploy builds stop: the deploy
+ * workflow sets `ADMIN_DEPLOY=1`, on any host. Local and e2e builds go on, so
+ * the configuration error screen stays testable.
  */
 export const deployEnvError = (
   source: Partial<Record<EnvVariable, string | undefined>>,
   processEnv: Record<string, string | undefined>,
 ): string | undefined => {
-  if (!processEnv.VERCEL) return undefined;
+  if (processEnv.ADMIN_DEPLOY !== '1') return undefined;
   const result = parseEnv(source);
   if (result.ok) return undefined;
   return (
     `The deploy stops: these VITE_* variables are missing or invalid: ${result.invalidVariables.join(', ')}. ` +
-    'Set them in the Vercel project for this environment (docs/go-live.md).'
+    'Set them in the GitHub environment of this deploy (docs/go-live.md).'
   );
 };
 
