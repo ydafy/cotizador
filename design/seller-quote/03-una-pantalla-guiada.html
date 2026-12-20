@@ -293,7 +293,7 @@ ul,ol{list-style:none}
 <div class="q-h"><span class="ch q-n" aria-hidden="true"><b>4</b><svg class="i"><use href="#i-check"/></svg></span><label class="q-t" id="qt57" for="qk56">Distancia a la obra</label><span class="q-st" data-q-st>Pendiente</span></div>
 <div class="field"><div class="input"><input id="qk56" data-q-km inputmode="decimal" value="" placeholder="Por ejemplo 12"><span class="affix">km</span></div>
 <p class="err" data-q-km-err hidden></p></div></section></div><div class="sum q-sum" role="status" aria-live="polite" data-q-sum>
-<button class="ch q-go" data-q-go ><span data-q-go-t>Falta: diseño de mezcla, volumen y distancia</span><span class="q-more" style="flex:none">Ir<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></button>
+<button class="ch q-go" data-q-go ><span data-q-go-t>Falta: diseño de mezcla · 3 datos</span><span class="q-more" style="flex:none">Ir<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></button>
 <p class="q-ready" data-q-ready hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Todo listo para enseñárselo al cliente</p>
 <button class="q-open" data-q-open aria-haspopup="dialog"><span class="what" data-q-what>Sin volumen · sin diseño</span><span class="meta" data-q-meta>Sin servicios</span><span class="q-total"><span class="total">Precio pendiente</span><span class="q-more">Ver resumen<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></span><span class="meta">Aparece cuando haya una tarifa publicada.</span></button></div><div class="scrim bottom" data-q-sheet hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qs58"><div class="sheet-in">
 <div class="grab"></div><div class="between"><h3 class="title" id="qs58">Resumen para tu cliente</h3><button class="icon-btn" aria-label="Cerrar resumen" data-q-close><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -423,7 +423,7 @@ ul,ol{list-style:none}
 <div class="q-h"><span class="ch q-n" aria-hidden="true"><b>4</b><svg class="i"><use href="#i-check"/></svg></span><label class="q-t" id="qt101" for="qk100">Distancia a la obra</label><span class="q-st" data-q-st>Pendiente</span></div>
 <div class="field"><div class="input is-error"><input id="qk100" data-q-km inputmode="decimal" value="doce" placeholder="Por ejemplo 12"><span class="affix">km</span></div>
 <p class="err" data-q-km-err >Escribe la distancia en kilómetros, con números.</p></div></section></div><div class="sum q-sum" role="status" aria-live="polite" data-q-sum>
-<button class="ch q-go" data-q-go ><span data-q-go-t>Falta: volumen y distancia</span><span class="q-more" style="flex:none">Ir<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></button>
+<button class="ch q-go" data-q-go ><span data-q-go-t>Falta: volumen · 2 datos</span><span class="q-more" style="flex:none">Ir<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></button>
 <p class="q-ready" data-q-ready hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Todo listo para enseñárselo al cliente</p>
 <button class="q-open" data-q-open aria-haspopup="dialog"><span class="what" data-q-what>Sin volumen · f'c 250</span><span class="meta" data-q-meta>Sin servicios</span><span class="q-total"><span class="total">Precio pendiente</span><span class="q-more">Ver resumen<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></span><span class="meta">Aparece cuando haya una tarifa publicada.</span></button></div><div class="scrim bottom" data-q-sheet hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qs102"><div class="sheet-in">
 <div class="grab"></div><div class="between"><h3 class="title" id="qs102">Resumen para tu cliente</h3><button class="icon-btn" aria-label="Cerrar resumen" data-q-close><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -499,7 +499,6 @@ ul,ol{list-style:none}
   // 03: section checks, the "Falta:" line, the jump to the first missing field and the customer sheet.
   // Required: mix, volume, distance. Services are optional: never "Falta", check once one is on.
   const NAMES = { mix: "diseño de mezcla", vol: "volumen", km: "distancia" };
-  const joinY = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " y " + a[a.length - 1]);
   const dec = (s, places) => { const m = /^(\d+)(?:\.(\d+))?$/.exec(s.trim()); if (!m || (m[2] || "").length > places) return null; return BigInt(m[1] + (m[2] || "").padEnd(places, "0")); };
   const say = (input, p, msg, hint) => {
     input.parentElement.classList.toggle("is-error", !!msg);
@@ -552,7 +551,7 @@ ul,ol{list-style:none}
     const missing = ["mix", "vol", "km"].filter((key) => !done[key]);
     phone.dataset.missing = missing.join(" ");
     const go = phone.querySelector("[data-q-go]"), ready = phone.querySelector("[data-q-ready]");
-    if (go) { go.hidden = !missing.length; ready.hidden = !!missing.length; go.querySelector("[data-q-go-t]").textContent = "Falta: " + joinY(missing.map((key) => NAMES[key])); }
+    if (go) { go.hidden = !missing.length; ready.hidden = !!missing.length; go.querySelector("[data-q-go-t]").textContent = "Falta: " + NAMES[missing[0]] + (missing.length > 1 ? " · " + missing.length + " datos" : ""); }
     const what = [s.vol ? s.vol + " m³" : "sin volumen", s.mix ? s.mix[0] : "sin diseño"].join(" · ");
     phone.querySelector("[data-q-what]").textContent = what.charAt(0).toUpperCase() + what.slice(1);
     phone.querySelector("[data-q-meta]").textContent = (s.svc.length ? s.svc.join(" · ") : "Sin servicios") + (s.km ? " · " + s.km + " km" : "");
