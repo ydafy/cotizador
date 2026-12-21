@@ -7,6 +7,7 @@
     "./auth-api": "./src/auth-api.ts",
     "./auth-error": "./src/auth-error.ts",
     "./failure-report": "./src/failure-report.ts",
+    "./fetch-timeout": "./src/fetch-timeout.ts",
     "./membership": "./src/membership.ts",
     "./otp-code": "./src/otp-code.ts",
     "./request-timeout": "./src/request-timeout.ts",

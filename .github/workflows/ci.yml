@@ -1,7 +1,7 @@
 # CI (odd/tasks/setup.md, S9). The job names are the required checks of the `main`
 # ruleset: rename a job only together with the ruleset.
 #   check            lint, format check, typecheck and unit tests (`bun run check`)
-#   database         pgTAP, generated types, migration lint and harnesses on a local stack
+#   database         pgTAP, generated types, migration lint, harnesses and admin sign-in e2e on a local stack
 #   e2e              Playwright specs against the admin builds
 #   commits          every commit message of a pull request
 #   migration-order  new migrations sort after every migration on the base branch
@@ -72,6 +72,20 @@ jobs:
         if: ${{ !cancelled() }}
       - run: bun run verify:harnesses
         if: ${{ !cancelled() }}
+      # Admin sign-in against this stack (playwright.auth.config.ts). It builds the
+      # admin with the stack's URL and publishable key, and seeds and deletes its
+      # own rows. It runs after the harnesses, which use the same test numbers.
+      - run: bunx playwright install --with-deps chromium
+        if: ${{ !cancelled() }}
+      - run: bun run test:e2e:auth
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-auth-test-results
+          # The outputDir of playwright.auth.config.ts.
+          path: test-results/e2e-auth/
+          retention-days: 14
 
   # Every backend call is a placeholder, so the job needs no stack and no secrets
   # (playwright.config.ts).

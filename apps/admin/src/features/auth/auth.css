@@ -1,0 +1,165 @@
+/*
+ * Sign-in at /entrar (design/admin-desktop/01-entrar.html) and the owner's
+ * name and sign-out in the top bar. Values come from the variables of
+ * @cotizador/design-tokens/tokens.css; the --admin-* ones in
+ * src/shared/theme/global.css have no token yet.
+ */
+
+/* The brand at the left and the card centered at the right; at 1024 px the brand narrows. */
+.sign-in {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  min-height: 100vh;
+}
+
+.sign-in__brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--space-xxl) var(--admin-auth-brand-padding-inline);
+  background: var(--color-header);
+  color: var(--color-on-header);
+}
+
+.sign-in__mark {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.sign-in__brand-name {
+  margin: 0;
+  font: var(--typography-display);
+  letter-spacing: var(--typography-display-letter-spacing);
+}
+
+.sign-in__brand-lead {
+  max-width: var(--admin-auth-brand-text-width);
+  margin: 0;
+  font: var(--typography-body-font-weight) var(--typography-title-font-size) /
+    var(--typography-body-line-height) var(--font-family-sans);
+}
+
+.sign-in__brand-foot {
+  margin: 0;
+  font: var(--typography-caption);
+}
+
+.sign-in__brand :focus-visible {
+  outline-color: var(--color-on-header);
+}
+
+.sign-in__main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xxl);
+}
+
+.sign-in__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  width: var(--admin-auth-card-width);
+  max-width: 100%;
+}
+
+.sign-in__lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.sign-in__title {
+  margin: 0;
+  font: var(--typography-heading);
+  letter-spacing: var(--typography-heading-letter-spacing);
+}
+
+.sign-in__text {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.sign-in__card > .icon {
+  width: var(--admin-icon-size-xl);
+  height: var(--admin-icon-size-xl);
+  color: var(--color-text-secondary);
+}
+
+/* Resend, SMS and change number, below a divider. */
+.sign-in__more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding-top: var(--space-s);
+  border-top: var(--border-width-default) solid var(--color-divider);
+}
+
+.sign-in__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xl);
+}
+
+.sign-in__caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+.sign-in__notice-text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+/* A number or a code, in the slab face with digits of one width. */
+.num {
+  font-family: var(--font-family-slab);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The code field: one input, taller, with spaced digits. */
+.otp-field .field__box {
+  min-height: var(--admin-otp-min-height);
+}
+
+.otp-field .field__input {
+  font: var(--typography-total);
+  letter-spacing: var(--admin-otp-letter-spacing);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The owner's name and sign-out, at the right of the top bar. */
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  font: var(--typography-caption);
+}
+
+.account__name {
+  font-weight: var(--typography-label-font-weight);
+}
+
+.header-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--admin-target-min-size);
+  padding: 0 var(--space-s);
+  border: 0;
+  background: none;
+  color: var(--color-on-header);
+  font: var(--typography-button-font-weight) var(--typography-label-font-size) /
+    1 var(--font-family-sans);
+  cursor: pointer;
+}
+
+.header-action .icon {
+  width: var(--admin-icon-size-m);
+  height: var(--admin-icon-size-m);
+}

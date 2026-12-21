@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test';
 
 import { ADMIN_MISSING_ENV_URL } from '../../playwright.config';
 import { blockExternalTraffic } from './block-external-traffic';
+import { fakeOwnerSession, OWNER_NAME } from './fake-owner-session';
 
 test('shows the brand header, the environment badge, and the placeholder', async ({
   page,
   baseURL,
 }) => {
   const blocked = await blockExternalTraffic(page, baseURL ?? '');
+  await fakeOwnerSession(page);
   const response = await page.goto('/');
 
   expect(response?.ok()).toBe(true);
@@ -16,6 +18,7 @@ test('shows the brand header, the environment badge, and the placeholder', async
     header.getByText('Cotizador · Panel', { exact: true }),
   ).toBeVisible();
   await expect(header.getByText('Local', { exact: true })).toBeVisible();
+  await expect(header.getByText(OWNER_NAME, { exact: true })).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Inicio' }),
   ).toBeVisible();
@@ -23,9 +26,27 @@ test('shows the brand header, the environment badge, and the placeholder', async
     page.getByText('Estamos preparando el panel.', { exact: false }),
   ).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  // Without a DSN, Sentry stays off: the page calls nobody.
+  // Without a DSN, Sentry stays off: the page calls only the faked Supabase reads.
   expect(blocked).toEqual([]);
 });
+
+for (const path of ['/insumos', '/no-existe']) {
+  test(`sends a visitor without a session from ${path} to /entrar, without calling anyone`, async ({
+    page,
+    baseURL,
+  }) => {
+    const blocked = await blockExternalTraffic(page, baseURL ?? '');
+    await page.goto(path);
+
+    await expect(page).toHaveURL(/\/entrar$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Entra con tu celular' }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Número de celular')).toBeFocused();
+    await expect(page.getByRole('banner')).toHaveCount(0);
+    expect(blocked).toEqual([]);
+  });
+}
 
 test('stops at the configuration error screen when a required variable is missing', async ({
   page,
