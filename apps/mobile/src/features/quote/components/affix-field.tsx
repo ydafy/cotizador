@@ -8,7 +8,7 @@ import {
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 
 /** The artboard's input height; at least the 44 px touch target of ADR 0008. */
-const MIN_TOUCH_HEIGHT = 44;
+export const MIN_TOUCH_HEIGHT = 44;
 
 /**
  * A square number field with its unit after the value (the artboard's

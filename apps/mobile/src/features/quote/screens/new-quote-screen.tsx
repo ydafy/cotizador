@@ -19,16 +19,21 @@ import {
   CatalogErrorIllustration,
   EmptyCatalogIllustration,
 } from '@/shared/ui/illustrations/catalog-illustrations';
+import { DistanceIcon } from '@/shared/ui/illustrations/service-icons';
 import { Notice } from '@/shared/ui/notice';
 import { Sillar } from '@/shared/ui/sillar';
 
-import { AffixField } from '../components/affix-field';
+import {
+  AffixField,
+  MIN_TOUCH_HEIGHT as DISTANCE_INPUT_HEIGHT,
+} from '../components/affix-field';
 import { CustomerSummarySheet } from '../components/customer-summary-sheet';
 import { MixDesignButton } from '../components/mix-design-button';
 import { MixDesignPicker } from '../components/mix-design-picker';
 import { OptionGroup, type Option } from '../components/option-group';
 import { QuoteNotice } from '../components/quote-notice';
 import { QuoteSection, type SectionState } from '../components/quote-section';
+import { ServiceIcon } from '../components/service-icon';
 import { SlabCalculator } from '../components/slab-calculator';
 import { StickySummary, type SummaryGuide } from '../components/sticky-summary';
 import { SwitchRow } from '../components/switch-row';
@@ -446,6 +451,7 @@ export function NewQuoteScreen({
                 <SwitchRow
                   key={service}
                   label={t(`quote.services.${service}`)}
+                  icon=<ServiceIcon service={service} />
                   value={form.services[service]}
                   onValueChange={(on) => {
                     dispatch({ type: 'setService', service, on });
@@ -464,24 +470,32 @@ export function NewQuoteScreen({
             highlighted={highlighted('distance')}
             {...trackY('distance')}
           >
-            <AffixField
-              label={t('quote.sections.distance')}
-              labelHidden
-              affix={t('quote.units.km')}
-              value={form.distanceKm}
-              onChangeText={(text) => {
-                dispatch({ type: 'setDistance', text });
-              }}
-              placeholder={t('quote.distance.placeholder')}
-              keyboardType="number-pad"
-              error={
-                distance.status === 'missing' && distance.error
-                  ? t(`quote.distance.errors.${distance.error}`)
-                  : null
-              }
-              inputRef={distanceRef}
-              onFocus={revealFocusedField}
-            />
+            {/* The icon goes before the field, centered on the input, not on its message (T8). */}
+            <Box flexDirection="row" alignItems="flex-start" gap="m">
+              <Box height={DISTANCE_INPUT_HEIGHT} justifyContent="center">
+                <DistanceIcon />
+              </Box>
+              <Box flex={1} minWidth={0}>
+                <AffixField
+                  label={t('quote.sections.distance')}
+                  labelHidden
+                  affix={t('quote.units.km')}
+                  value={form.distanceKm}
+                  onChangeText={(text) => {
+                    dispatch({ type: 'setDistance', text });
+                  }}
+                  placeholder={t('quote.distance.placeholder')}
+                  keyboardType="number-pad"
+                  error={
+                    distance.status === 'missing' && distance.error
+                      ? t(`quote.distance.errors.${distance.error}`)
+                      : null
+                  }
+                  inputRef={distanceRef}
+                  onFocus={revealFocusedField}
+                />
+              </Box>
+            </Box>
           </QuoteSection>
 
           {onBack ? (
