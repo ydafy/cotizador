@@ -1,0 +1,73 @@
+import { Field } from '@base-ui/react/field';
+import { useId, type ComponentProps, type ReactNode } from 'react';
+
+import { Icon } from './icon';
+
+export interface TextFieldProps extends Omit<
+  ComponentProps<'input'>,
+  'className' | 'prefix'
+> {
+  label: ReactNode;
+  /** Help below the field, read as its description. */
+  hint?: ReactNode;
+  /** Marks the field invalid and is announced as an alert. */
+  error?: ReactNode;
+  /** An icon at the start of the field, such as the phone. */
+  prefix?: ReactNode;
+}
+
+/**
+ * A square text field on Base UI's Field: the label, the input, the hint and
+ * the error. The input points to the hint and the error with
+ * `aria-describedby`, and an error sets `aria-invalid`.
+ */
+export function TextField({
+  id,
+  label,
+  hint,
+  error,
+  prefix,
+  ...inputProps
+}: TextFieldProps) {
+  const fallbackId = useId();
+  const inputId = id ?? fallbackId;
+  const hintId = `${inputId}-hint`;
+  const errorId = `${inputId}-error`;
+  const invalid = error !== undefined && error !== null && error !== false;
+  const describedBy =
+    [hint ? hintId : null, invalid ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  return (
+    <Field.Root className="field" invalid={invalid}>
+      <Field.Label className="field__label">{label}</Field.Label>
+      <div
+        className={invalid ? 'field__box field__box--invalid' : 'field__box'}
+      >
+        {prefix ? (
+          <span className="field__prefix" aria-hidden="true">
+            {prefix}
+          </span>
+        ) : null}
+        <Field.Control
+          {...inputProps}
+          id={inputId}
+          className="field__input"
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={describedBy}
+        />
+      </div>
+      {hint ? (
+        <Field.Description id={hintId} className="field__hint">
+          {hint}
+        </Field.Description>
+      ) : null}
+      {invalid ? (
+        <Field.Error id={errorId} className="field__error" match role="alert">
+          <Icon name="err" />
+          <span>{error}</span>
+        </Field.Error>
+      ) : null}
+    </Field.Root>
+  );
+}
