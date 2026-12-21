@@ -1,6 +1,9 @@
 import type { Database } from '@cotizador/db-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+/** The generated database types, for an app that builds its own client. */
+export type AppDatabase = Database;
+
 /** The app's Supabase client, typed by the generated database types. */
 export type AppSupabaseClient = SupabaseClient<Database>;
 
