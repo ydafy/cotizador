@@ -14,17 +14,25 @@ The maintainer's UI/UX feedback on the owner's home, 2026-12-20. Branch `feat/ow
 - S6. Bottom tabs. The maintainer: "porque no usamos el bottom tab navegator, siento que estamos como queriando meter todo nomas en una pantalla, creoq ue es hora de implementar eso y los stacks". Each tab has its own stack. Owner tabs: Inicio, Catálogo, Equipo, Cuenta. Seller tabs: Inicio, Cuenta. Cotizaciones becomes a tab when a quote list exists (L4).
 - S7. Catálogo. Materials and mix designs share one tab with a "Mezclas | Insumos" selector at the top that opens on Mezclas (L2).
 - S8. The blue accent marks the active tab; the primary action stays ink (#165).
+- S9. Feedback after saving. The maintainer: "me meto a la pestana de neva mezlca, llenos los datos y le doy guardar mezcla Me lleva a otra pantalla y aqui no se que es, ni si ya termine o que sigue". Saving a new material or mix design returns to where the owner started (the list, or the setup wizard) with a success notice naming it, and marks the new row (L5: "De regreso, con aviso").
+- S10. The mix design form shows numbered sections, "1 Datos" and "2 Insumos", on one screen, like the seller quote (L5: "Secciones numeradas"). Each mix line sits in its own card: "Insumo N", the material, and the quantity with its unit. The maintainer: "siento que el disneo lo podemos mejorrar, esta muy plano [...] para que el usairo identifique en 1 segundo insumo 1 e insumo 2".
+- S11. Forms (new and edit material, new price, new and edit mix design) hide the tab bar. Cancel and save sit in a dock in the screen background with a top divider edge, not a white block (L5: "Dock y sin pestañas").
+- S12. The price date uses the platform date picker (`@react-native-community/datetimepicker`, the version bundled with the Expo SDK), keeping the stored value a local `YYYY-MM-DD` date. The maintainer: "el campo donde se pone la fecha, porque no usamos el ipico para que se abra un teclado como para ese formato".
 
 ## Tasks
 
-| ID  | Specs  | What                                                                                     | Route  | Commit  |
-| --- | ------ | ---------------------------------------------------------------------------------------- | ------ | ------- |
-| T1  | S5     | Setup mode from "no active mix design"; pending items from missing prices (logic, tests) | worker | a7c8073 |
-| T2  | S6, S7 | Tabs and per-tab stacks for owner and seller; Catálogo with Mezclas and Insumos          | worker |         |
-| T3  | S1, S4 | Home: setup-only state and the set-up home                                               |        |         |
-| T4  | S2     | Cuenta tab with the profile card and sign out                                            |        |         |
-| T5  | S3     | Setup card description in two tones                                                      |        |         |
-| T6  | all    | Maestro flows and docs updated to the new navigation                                     |        |         |
+| ID  | Specs  | What                                                                                     | Route  | Commit                    |
+| --- | ------ | ---------------------------------------------------------------------------------------- | ------ | ------------------------- |
+| T1  | S5     | Setup mode from "no active mix design"; pending items from missing prices (logic, tests) | worker | a7c8073                   |
+| T2  | S6, S7 | Tabs and per-tab stacks for owner and seller; Catálogo with Mezclas and Insumos          | worker | 6a6565b                   |
+| T3  | S1, S4 | Home: setup-only state and the set-up home                                               | worker | f583c8b, 9f07b6f, b502733 |
+| T4  | S2     | Cuenta tab with the profile card and sign out                                            | worker | f583c8b, 9f07b6f, b502733 |
+| T5  | S3     | Setup card description in two tones                                                      | worker | f583c8b, 9f07b6f, b502733 |
+| T7  | S9     | Return with a success notice after saving a new material or mix design                   |        |                           |
+| T8  | S10    | Mix design form: numbered sections and one card per line                                 |        |                           |
+| T9  | S11    | Forms hide the tab bar; cancel and save in a dock                                        |        |                           |
+| T10 | S12    | Platform date picker for the price date                                                  |        |                           |
+| T6  | all    | Maestro flows and docs updated to the new navigation                                     |        |                           |
 
 ## Log
 
@@ -32,3 +40,4 @@ The maintainer's UI/UX feedback on the owner's home, 2026-12-20. Branch `feat/ow
 - L2 (2026-12-20): Materials and mix designs: the parent recommended one Catálogo tab, because they are edited rather rarely, a mix design is made of materials, and tabs are few. The maintainer accepted ("cual prefeires tu master ?").
 - L3 (2026-12-20): Design `design/owner-home/` with `01-tarjeta-de-perfil.html`, `02-accion-primero.html`, and `03-panel-de-planta.html`. The maintainer chose "me gusta tu idea del 1-2": the home of 02 and the profile card of 01 in Cuenta. Found while explaining the flow: today `setupProgress` derives the step from the data, so a new material without a price would send a set-up owner back to step 2 (and, with S4, hide the tabs). The parent proposed S5; the maintainer: "me late, dale".
 - L4 (2026-12-20): The artboards show a Cotizaciones tab, but no quote list exists yet, so the tab would only repeat the home's "Nueva cotización". The parent leaves it out until a quote list exists.
+- L5 (2026-12-20): The maintainer's feedback on the forms, verbatim: "en insumos y mezclas, al momento de hacer una nueva de esas dos siento que falta un feedback o algo [...] me meto a la pestana de neva mezlca, llenos los datos y le doy guardar mezcla Me lleva a otra pantalla y aqui no se que es, ni si ya termine o que sigue, la unica manera es hacer el swape back y ya te llevva al inicio por asi decirlo, pero esta confuso, aqui es odne yo pienso que podemos meter un wizard [...] OTRA en mezalcas, cuando agregas insumos, siento que el disneo lo podemos mejorrar, esta muy plano entonces se confunde [...] el componente donde estan los botones de 'cancelar' y 'guardar mezcla/insumo' SIENTO QUE LE PODMEOS METER UN MEJOR DISENO, me refiero al background de color blanco que tiene [...] una, quitar el background y que queden como flotando, y otra darle un diseno tipo dock, para que qeude despegado del boton tab navegator [...] EN la pantalla de agregar precio en un insumo, el campo donde se pone la fecha, porque no usamos el ipico para que se abra un teclado como para ese formato". The maintainer chose: "De regreso, con aviso (Recomendado)", "Secciones numeradas (Recomendado)", "Dock y sin pestañas (Recomendado)". Specs S9-S12.
