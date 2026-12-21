@@ -3,11 +3,12 @@
   "chosen": "03-tinta-y-azul.html",
   "handoffs": {
     "03-tinta-y-azul.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": true,
       "sentAt": "2026-12-21T00:12:54.322Z",
       "startedAt": "2026-12-21T00:13:41.026Z",
-      "implementedAt": null
+      "implementedAt": "2026-12-21T00:19:34.917Z",
+      "note": "PR #165: new action/actionPressed/onAction tokens; mobile primary Button in ink. Native app, no loopback preview; check on a device."
     }
   }
 }
