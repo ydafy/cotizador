@@ -9,10 +9,6 @@ import { z } from 'zod';
 import { pricedMaterialIds } from '@/shared/dated-prices';
 import { sortedCopy } from '@/shared/sorted-copy';
 
-// Moved to shared so the setup's pending items use the same rule; the screens
-// keep importing it from here.
-export { pricedMaterialIds };
-
 /** A mix design header (S5). Its numbers are exact text, as Postgres stores them. */
 export interface MixDesign {
   id: string;

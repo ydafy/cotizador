@@ -1,3 +1,4 @@
+import { pricedMaterialIds } from '@/shared/dated-prices';
 import { describe, expect, test } from 'bun:test';
 
 import {
@@ -10,7 +11,6 @@ import {
   parseMixDesignRows,
   parseMixMaterialRows,
   parseMixPriceRows,
-  pricedMaterialIds,
   type MixDesign,
   type MixDesignLine,
   type MixMaterial,

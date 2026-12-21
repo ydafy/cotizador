@@ -11,7 +11,7 @@ import { MixDesignForm } from '../components/mix-design-form';
 import { ReadState } from '../components/read-state';
 import { useMixDesignActions, useMixMaterials } from '../hooks/use-mix-designs';
 import { EMPTY_MIX_DESIGN_FORM } from '../logic/mix-design-form';
-import { pricedMaterialIds } from '../logic/mix-design-rows';
+import { pricedMaterialIds } from '@/shared/dated-prices';
 
 /**
  * A new mix design (S5), with nothing typed. The form waits for the

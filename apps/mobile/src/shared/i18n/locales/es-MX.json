@@ -369,7 +369,7 @@
         "bagKgFormat": "Escribe solo números, con punto para los decimales, como 42.5.",
         "bagKgTooManyDecimals": "Usa hasta 3 decimales.",
         "bagKgNotPositive": "Los kg del bulto deben ser más que cero.",
-        "dateInvalid": "Revisa la fecha: escribe día/mes/año, como 18/12/2026.",
+        "dateInvalid": "Revisa la fecha.",
         "unknownField": "Revisa este dato."
       }
     },
