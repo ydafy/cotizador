@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import {
   isoDateParts,
+  localDateFromIso,
   localIsoDate,
   msUntilNextLocalMidnight,
   parseTypedDate,
@@ -117,5 +118,51 @@ describe('isoDateParts', () => {
 
   test('is null for text that is not an ISO date', () => {
     expect(isoDateParts('01/12/2026')).toBeNull();
+  });
+});
+
+describe('localDateFromIso (S12: the date the platform picker shows)', () => {
+  test("is that day on the device's calendar, months and days unpadded", () => {
+    process.env.TZ = 'America/Mexico_City';
+    const date = localDateFromIso('2027-01-02');
+    expect(date?.getFullYear()).toBe(2027);
+    expect(date?.getMonth()).toBe(0);
+    expect(date?.getDate()).toBe(2);
+  });
+
+  test('goes back to the same ISO date through localIsoDate', () => {
+    for (const tz of [
+      'America/Mexico_City',
+      'Pacific/Kiritimati',
+      'Pacific/Pago_Pago',
+    ]) {
+      process.env.TZ = tz;
+      for (const iso of [
+        '2026-12-20',
+        '2027-01-02',
+        '2028-02-29',
+        '0999-06-15',
+      ]) {
+        const date = localDateFromIso(iso);
+        expect(date).not.toBeNull();
+        expect(localIsoDate(date ?? new Date(0))).toBe(iso);
+      }
+    }
+  });
+
+  test('is null for text that is not an existing ISO date', () => {
+    for (const iso of ['', '20/12/2026', '2027-02-29', '2026-13-01']) {
+      expect(localDateFromIso(iso)).toBeNull();
+    }
+  });
+});
+
+describe('localIsoDate of a picked date (S12)', () => {
+  test('a late-evening pick stays on its local day, never the UTC one', () => {
+    process.env.TZ = 'America/Mexico_City';
+    // 23:30 on 20 Dec in Mexico City is 05:30 on 21 Dec in UTC.
+    const picked = new Date(2026, 11, 20, 23, 30);
+    expect(picked.toISOString().slice(0, 10)).toBe('2026-12-21');
+    expect(localIsoDate(picked)).toBe('2026-12-20');
   });
 });

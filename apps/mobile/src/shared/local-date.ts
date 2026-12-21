@@ -69,3 +69,28 @@ export const parseTypedDate = (typed: string): string | null => {
   }
   return `${padYear(year)}-${pad(month)}-${pad(day)}`;
 };
+
+/**
+ * An ISO date as a Date on that day of the device's calendar, for the
+ * platform date picker (S12), or null when that day does not exist. It sits
+ * at local noon, so no clock change at midnight moves it to another day, and
+ * it never goes through UTC: `localIsoDate` gives the same ISO date back.
+ */
+export const localDateFromIso = (iso: string): Date | null => {
+  const parts = isoDateParts(iso);
+  if (!parts) {
+    return null;
+  }
+  const { year, month, day } = parts;
+  // setFullYear keeps years 0 to 99, which the Date constructor reads as 19xx.
+  const date = new Date(2000, 0, 1, 12, 0, 0, 0);
+  date.setFullYear(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+};
