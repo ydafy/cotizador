@@ -52,6 +52,27 @@ function useKeyboardTop(): number | null {
 }
 
 /**
+ * Where `view` starts on the screen, the frame of the keyboard's top, and how
+ * wide it is. On edge-to-edge Android the window starts below the status bar,
+ * so the view is measured on the page, which starts at the top of the screen.
+ * On iOS the window is the screen.
+ */
+function measureOnScreen(
+  view: HostInstance,
+  done: (top: number, width: number) => void,
+) {
+  if (Platform.OS === 'android') {
+    view.measure((_x, _y, width, _height, _pageX, pageY) => {
+      done(pageY, width);
+    });
+    return;
+  }
+  view.measureInWindow((_x, y, width) => {
+    done(y, width);
+  });
+}
+
+/**
  * Sign-in, step 1: the phone number. The code goes by WhatsApp first (S2).
  * The plant drawing above the field shrinks, or hides, to keep the field and
  * "Enviar código" above the keyboard (T5).
@@ -120,7 +141,10 @@ export function PhoneScreen({
         ref={slotRef}
         gap="m"
         onLayout={() => {
-          slotRef.current?.measureInWindow((_x, y, width) => {
+          if (!slotRef.current) {
+            return;
+          }
+          measureOnScreen(slotRef.current, (y, width) => {
             setSlot((prev) =>
               prev.top === y && prev.width === width ? prev : { top: y, width },
             );
