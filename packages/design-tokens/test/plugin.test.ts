@@ -100,3 +100,21 @@ test('a new base group reaches the TS theme', () => {
     'export const radius = {',
   );
 }, 60_000);
+
+test('the desktop groups reach the CSS but not the TS theme', () => {
+  const source = tokens();
+  for (const name of ['breakpoint', 'layout']) {
+    at(source, ...BASE)[name] = {
+      $type: 'dimension',
+      probe: { $value: { value: 1, unit: 'px' } },
+    };
+  }
+  const result = build('desktop-groups', source);
+  expect(result.exitCode).toBe(0);
+  const ts = readFileSync(join(result.dir, 'tokens.ts'), 'utf8');
+  expect(ts).not.toContain('export const breakpoint');
+  expect(ts).not.toContain('export const layout');
+  const css = readFileSync(join(result.dir, 'tokens.css'), 'utf8');
+  expect(css).toContain('--breakpoint-probe: 1px;');
+  expect(css).toContain('--layout-probe: 1px;');
+}, 60_000);
