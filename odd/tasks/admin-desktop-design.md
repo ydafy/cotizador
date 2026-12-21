@@ -29,19 +29,19 @@ Issue #147 of roadmap #145: desktop artboards for the owner's web panel (`apps/a
 
 ## Tasks
 
-| ID  | Specs          | Work                                                                                         | Route  | Commit  |
-| --- | -------------- | -------------------------------------------------------------------------------------------- | ------ | ------- |
-| T1  | S1-S3, S7      | This document; `design/admin-desktop/01-entrar.html` with the shared desktop CSS             | inline | eb740d7 |
-| T2  | S2, S4A, S6-S7 | Direction A: sidebar and detail drawer                                                       | worker | 28a45a4 |
-| T3  | S2, S4B, S6-S7 | Direction B: master-detail                                                                   | worker | a32376f |
-| T4  | S2, S4C, S6-S7 | Direction C: batch price table                                                               | worker | ea2baf3 |
-| T9  | S2, S6-S7, S10 | A with cards and a price trend: `05-a-fichas-con-tendencia.html`                             | worker |         |
-| T10 | S2, S6-S7, S10 | A with a list grouped by kind: `06-a-lista-por-tipo.html`                                    | worker |         |
-| T11 | S11-S12        | Long history in the drawer: frames 2b and 2c of `05-a-fichas-con-tendencia.html`             | worker |         |
-| T5  | S8             | Maintainer reviews on the canvas and picks a direction                                       | human  |         |
-| T6  | S5, S7         | Setup wizard and home summary in the chosen direction                                        | inline |         |
-| T7  | S7             | Record the choice (`handoffs.json`, Log), comment on #148 and #150, issue for missing tokens | inline |         |
-| T8  | S9             | Pull request with the design and this document                                               | inline |         |
+| ID  | Specs          | Work                                                                                         | Route  | Commit                                 |
+| --- | -------------- | -------------------------------------------------------------------------------------------- | ------ | -------------------------------------- |
+| T1  | S1-S3, S7      | This document; `design/admin-desktop/01-entrar.html` with the shared desktop CSS             | inline | eb740d7                                |
+| T2  | S2, S4A, S6-S7 | Direction A: sidebar and detail drawer                                                       | worker | 28a45a4                                |
+| T3  | S2, S4B, S6-S7 | Direction B: master-detail                                                                   | worker | a32376f                                |
+| T4  | S2, S4C, S6-S7 | Direction C: batch price table                                                               | worker | ea2baf3                                |
+| T9  | S2, S6-S7, S10 | A with cards and a price trend: `05-a-fichas-con-tendencia.html`                             | worker | 6028f8a, 996e741                       |
+| T10 | S2, S6-S7, S10 | A with a list grouped by kind: `06-a-lista-por-tipo.html`                                    | worker | 6028f8a                                |
+| T11 | S11-S12        | Long history in the drawer: frames 2b and 2c of `05-a-fichas-con-tendencia.html`             | worker | a8fe0a2                                |
+| T5  | S8             | Maintainer reviews on the canvas and picks a direction                                       | human  | human (L6, L8)                         |
+| T6  | S5, S7         | Setup wizard and home summary in the chosen direction                                        | inline | 746913f, 41b4d5a, 81f86e1              |
+| T7  | S7             | Record the choice (`handoffs.json`, Log), comment on #148 and #150, issue for missing tokens | inline | #163, #167, comments on #148 #150 #151 |
+| T8  | S9             | Pull request with the design and this document                                               | inline |                                        |
 
 ## Log
 
@@ -55,3 +55,4 @@ Issue #147 of roadmap #145: desktop artboards for the owner's web panel (`apps/a
 - L8 (2026-12-20): Maintainer chose 05 with the grid and chips (S11) after comparing horizontal rows per kind with "Ver todos" (1b, 1c) against the filtered grid (1d, 1e). Agent view on rows: they hide cards past the fifth, and in the sample the hidden one was the old price that needed attention. Asked about a long history (S12). Agent view: a material changes price a few times a year, so 20 rows take years, not months; a modal on top of the drawer stacks two overlays, so the drawer keeps the latest prices and expands the rest in place, grouped by year. Setup wizard and home summary (T6) start now in the 05 style.
 - L9 (2026-12-20): T11 done (a8fe0a2): frames 2b and 2c of 05 show a 14-price history that expands in place by year. T6 drawn: `07-inicio.html` (summary; setup card while a step is missing; welcome for a new company) and `08-asistente.html` (the three steps inside the shell; one price at a time, #163 stays out). The workers used es-MX strings where they exist instead of the brief's labels ("Configura tu planta", "Continuar configuración", "Salir", "Atrás", "Siguiente: precios"), and frame 1 of 07 has every price set, because one material without a price is step 2 (costs S12). Open: wizard inside the shell or full screen; whether Inicio shows a trend for cement; the loading and error states of Inicio and the wizard are not drawn; the list behind the drawer in 05 frames 2, 2b, 2c and 3 still shows the grouped grid of frame 1, not the chosen grid of 1d.
 - L10 (2026-12-20): Maintainer: "mAaster Tu deccide, laas preguuntas esas, tu conetsatlas, yo no sabria deicr". Decisions recorded as S13. Next: polish (05 drawer frames over the 1d grid; loading and error states of 07 and 08), then T7 and T8.
+- L11 (2026-12-20): Polish done (81f86e1): the drawer and palette frames of 05 show the chosen 1d grid; 07 and 08 have loading and error frames; captions carry the S13 decisions. T7: the artboards to implement are 01 (sign-in, #148), 05 frames 1d, 1e, 2, 2b, 2c and 3 (Insumos, #150), 07 (Inicio, #150) and 08 (wizard: steps 1 and 2 with #150, step 3 with #151). 02, 03, 04 and 06 are alternatives kept for the record. The missing desktop tokens are #167. The canvas reads designs only from the main checkout, so a copy of `design/admin-desktop/` sits there untracked during the review; the worktree is the source.
