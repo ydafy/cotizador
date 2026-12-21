@@ -14,10 +14,15 @@ export type FetchLike = (
 const timeoutError = () =>
   Object.assign(new Error(REQUEST_TIMEOUT_MESSAGE), { name: 'AbortError' });
 
+// Statuses whose Response must have a null body (Fetch standard).
+const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
+
 /**
- * A fetch that aborts a request with no answer after `ms` and fails with the
- * timeout error, instead of waiting forever. The caller's own signal still
- * aborts it, with the fetch's own error.
+ * A fetch that aborts a request whose answer, body included, does not finish
+ * within `ms`, and fails with the timeout error instead of waiting forever. It
+ * reads the body inside the deadline and returns it buffered: Supabase answers
+ * are small, and a body that stalls after the headers is aborted too. The
+ * caller's own signal still aborts it, with the fetch's own error.
  */
 export const withTimeout =
   (fetchImpl: FetchLike, ms: number): FetchLike =>
@@ -38,7 +43,18 @@ export const withTimeout =
       outer?.addEventListener('abort', forward, { once: true });
     }
     try {
-      return await fetchImpl(input, { ...init, signal: controller.signal });
+      const response = await fetchImpl(input, {
+        ...init,
+        signal: controller.signal,
+      });
+      const body = NULL_BODY_STATUSES.has(response.status)
+        ? null
+        : await response.arrayBuffer();
+      return new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
     } catch (error) {
       throw timedOut ? timeoutError() : error;
     } finally {

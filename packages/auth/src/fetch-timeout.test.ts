@@ -16,7 +16,53 @@ const stalledFetch = (_input: string | URL | Request, init?: RequestInit) =>
     });
   });
 
+// A fetch whose headers arrive at once and whose body never ends; the body
+// errors only when the signal aborts, as fetch does.
+const stalledBodyFetch = (
+  _input: string | URL | Request,
+  init?: RequestInit,
+) => {
+  const body = new ReadableStream<Uint8Array>({
+    start(stream) {
+      stream.enqueue(new TextEncoder().encode('{"partial":'));
+      init?.signal?.addEventListener('abort', () => {
+        stream.error(init.signal?.reason);
+      });
+    },
+  });
+  return Promise.resolve(new Response(body, { status: 200 }));
+};
+
 describe('withTimeout', () => {
+  test('aborts a body that stalls after the headers, within the timeout', async () => {
+    const started = Date.now();
+    const error: unknown = await withTimeout(
+      stalledBodyFetch,
+      30,
+    )('http://127.0.0.1/x')
+      .then((response) => response.text())
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      name: 'AbortError',
+      message: REQUEST_TIMEOUT_MESSAGE,
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  test('keeps the status and headers of an answer with no body', async () => {
+    const response = await withTimeout(
+      async () =>
+        new Response(null, {
+          status: 204,
+          headers: { 'content-range': '0-0/1' },
+        }),
+      1_000,
+    )('http://127.0.0.1/x');
+    expect(response.status).toBe(204);
+    expect(response.headers.get('content-range')).toBe('0-0/1');
+    expect(await response.text()).toBe('');
+  });
+
   test('aborts a stalled request after the timeout', async () => {
     const started = Date.now();
     const error: unknown = await withTimeout(
