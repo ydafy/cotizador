@@ -303,3 +303,29 @@ async function renderAt(
     </EnvProvider>,
   );
 }
+
+describe('the shell for anyone but an owner', () => {
+  const seller: SessionValue['state'] =
+    OWNER_SESSION.state.status === 'member'
+      ? {
+          status: 'member',
+          member: { ...OWNER_SESSION.state.member, role: 'seller' },
+        }
+      : OWNER_SESSION.state;
+
+  test.each<[string, SessionValue['state']]>([
+    ['the stored session is read', { status: 'loading' }],
+    ['the membership is checked', { status: 'checking' }],
+    ['nobody is signed in', { status: 'signed-out' }],
+    ['a seller is signed in', seller],
+    ['the user has no company', { status: 'no-membership' }],
+    ['the check failed', { status: 'failed', error: 'network' }],
+  ])('renders no shell or route while %s', async (_label, state) => {
+    for (const path of ['/', '/insumos']) {
+      const html = await renderAt(path, state);
+      expect(html).not.toContain('<header');
+      expect(html).not.toContain('<nav');
+      expect(html).not.toContain('class="page__title"');
+    }
+  });
+});
