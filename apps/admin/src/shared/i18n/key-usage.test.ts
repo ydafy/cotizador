@@ -51,6 +51,27 @@ describe('es-MX strings', () => {
     expect(missing).toEqual([]);
   });
 
+  // odd/tasks/admin-auth.md, S2: sign-in reads exactly as in the mobile app.
+  test("the auth strings are the mobile app's, unchanged", () => {
+    const mobile: unknown = JSON.parse(
+      readFileSync(
+        join(
+          SRC_ROOT,
+          '..',
+          '..',
+          'mobile',
+          'src',
+          'shared',
+          'i18n',
+          'locales',
+          'es-MX.json',
+        ),
+        'utf8',
+      ),
+    );
+    expect(isRecord(mobile) ? mobile.auth : undefined).toEqual(esMX.auth);
+  });
+
   test('no string in es-MX is empty', () => {
     const empty: string[] = [];
     const walk = (node: unknown, path: string) => {
