@@ -30,6 +30,7 @@ export function AffixField({
   keyboardType = 'decimal-pad',
   compact = false,
   inputRef,
+  onFocus,
   testID,
 }: {
   label: string;
@@ -46,6 +47,8 @@ export function AffixField({
   /** Narrow padding, for three fields in a row. */
   compact?: boolean;
   inputRef?: Ref<TextInputInstance>;
+  /** Called after the field takes focus. */
+  onFocus?: () => void;
   testID?: string;
 }) {
   const theme = useAppTheme();
@@ -86,6 +89,7 @@ export function AffixField({
           accessibilityHint={error ?? undefined}
           onFocus={() => {
             setFocused(true);
+            onFocus?.();
           }}
           onBlur={() => {
             setFocused(false);

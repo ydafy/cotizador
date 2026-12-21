@@ -15,6 +15,7 @@ export interface SlabFieldView {
   invalid: boolean;
   onChangeText: (text: string) => void;
   inputRef?: Ref<TextInputInstance>;
+  onFocus?: () => void;
 }
 
 /**
@@ -59,6 +60,7 @@ export function SlabCalculator<T extends string>({
             onChangeText={field.onChangeText}
             invalid={field.invalid}
             inputRef={field.inputRef}
+            onFocus={field.onFocus}
           />
         ))}
       </Box>

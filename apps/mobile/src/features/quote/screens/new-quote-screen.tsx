@@ -3,7 +3,9 @@ import { useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
+  KeyboardAvoidingView,
   ScrollView,
+  TextInput,
   type HostInstance,
   type ScrollViewInstance,
   type TextInputInstance,
@@ -28,6 +30,7 @@ import { SwitchRow } from '../components/switch-row';
 import { useKeyboardVisible } from '../hooks/use-keyboard-visible';
 import { useMixDesignCatalog } from '../hooks/use-mix-design-catalog';
 import type { MixDesignCatalog } from '../lib/mix-design-catalog';
+import { scrollToReveal } from '../logic/keyboard-scroll';
 import { filterMixDesigns } from '../logic/mix-design';
 import {
   EMPTY_QUOTE_FORM,
@@ -84,6 +87,9 @@ export function NewQuoteScreen({
   const keyboardVisible = useKeyboardVisible();
 
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const contentRef = useRef<HostInstance>(null);
+  const scrollY = useRef(0);
+  const viewportHeight = useRef(0);
   const sectionY = useRef<Partial<Record<QuoteSectionKey, number>>>({});
   const mixButtonRef = useRef<HostInstance>(null);
   const directRef = useRef<TextInputInstance>(null);
@@ -114,16 +120,44 @@ export function NewQuoteScreen({
     },
   });
 
+  /**
+   * Scrolls the focused field into the visible part of the scroll view. While
+   * the keyboard is open, that part ends at the keyboard (T3).
+   */
+  const revealFocusedField = () => {
+    const input = TextInput.State.currentlyFocusedInput();
+    const content = contentRef.current;
+    if (!input || !content) {
+      return;
+    }
+    input.measureLayout(
+      content,
+      (_left, top, _width, height) => {
+        const y = scrollToReveal(
+          { top, bottom: top + height },
+          { scrollY: scrollY.current, height: viewportHeight.current },
+          theme.spacing.l,
+        );
+        if (y !== null) {
+          scrollY.current = y;
+          scrollRef.current?.scrollTo({ y, animated: true });
+        }
+      },
+      // A field outside this screen, such as the picker's search.
+      () => {},
+    );
+  };
+
   const jumpToMissing = () => {
     const [next] = progress.missing;
     if (next === undefined) {
       return;
     }
     setTarget(next);
-    scrollRef.current?.scrollTo({
-      y: Math.max(0, (sectionY.current[next] ?? 0) - theme.spacing.s),
-      animated: true,
-    });
+    const y = Math.max(0, (sectionY.current[next] ?? 0) - theme.spacing.s);
+    // The field's focus below reveals it from where the jump lands.
+    scrollY.current = y;
+    scrollRef.current?.scrollTo({ y, animated: true });
     if (next === 'mixDesign') {
       if (mixButtonRef.current) {
         AccessibilityInfo.sendAccessibilityEvent(mixButtonRef.current, 'focus');
@@ -236,12 +270,29 @@ export function NewQuoteScreen({
   }
 
   return (
-    <Box flex={1} backgroundColor="background">
+    // Expo apps are edge-to-edge, so Android no longer resizes the window for
+    // the keyboard: padding on both platforms leaves the screen the part above it.
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+    >
       {/* The header is dark blue in both modes, so the status bar text is always light. */}
       <StatusBar style="light" />
       <AppHeader />
-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled">
-        <Box padding="l" gap="xl">
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          scrollY.current = event.nativeEvent.contentOffset.y;
+        }}
+        onLayout={(event) => {
+          // The keyboard opening shrinks the scroll view and hides the summary.
+          viewportHeight.current = event.nativeEvent.layout.height;
+          revealFocusedField();
+        }}
+      >
+        <Box ref={contentRef} padding="l" gap="xl">
           <Text variant="title" accessibilityRole="header">
             {t('quote.title')}
           </Text>
@@ -290,6 +341,7 @@ export function NewQuoteScreen({
                     : null
                 }
                 inputRef={directRef}
+                onFocus={revealFocusedField}
               />
             ) : (
               <SlabCalculator
@@ -304,6 +356,7 @@ export function NewQuoteScreen({
                     dispatch({ type: 'setSlabField', field, text });
                   },
                   inputRef: slabRefs[field],
+                  onFocus: revealFocusedField,
                 }))}
                 errorLine={
                   volume.status === 'missing'
@@ -375,6 +428,7 @@ export function NewQuoteScreen({
                   : null
               }
               inputRef={distanceRef}
+              onFocus={revealFocusedField}
             />
           </QuoteSection>
 
@@ -448,6 +502,6 @@ export function NewQuoteScreen({
         priceHint={t('quote.summary.pricePendingHint')}
         keepEditingLabel={t('quote.recap.keepEditing')}
       />
-    </Box>
+    </KeyboardAvoidingView>
   );
 }
