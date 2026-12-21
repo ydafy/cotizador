@@ -34,7 +34,7 @@ export default function TabsLayout() {
   const { role } = session.member;
   const tabs = tabsFor(role);
   return (
-    <SetupModeReporter report={setSetupMode}>
+    <SetupModeReporter report={setSetupMode} mode={setupMode}>
       <Tabs
         tabBar={renderTabBar}
         screenOptions={{

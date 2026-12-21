@@ -4,7 +4,25 @@ import { useMember } from '@/features/auth/hooks/session-provider';
 import { HomeScreen } from '@/features/home/screens/home-screen';
 import { useReportSetupMode } from '@/features/navigation/hooks/setup-mode-context';
 import { canSetUpPlant } from '@/features/setup/logic/setup-rules';
-import { SetupHomeSection } from '@/features/setup/screens/setup-home-section';
+import {
+  SetupHomeSection,
+  type OwnerHomeParts,
+} from '@/features/setup/screens/setup-home-section';
+
+// Each pending item opens its fix in Inicio's own stack, so going back
+// returns to the home (S5).
+const openMaterialPrice = (id: string) => {
+  router.push({ pathname: '/materials/[id]/price', params: { id } });
+};
+const openMaterials = () => {
+  router.push('/materials');
+};
+const openMixDesign = (id: string) => {
+  router.push({ pathname: '/mix-designs/[id]', params: { id } });
+};
+const openMixDesigns = () => {
+  router.push('/mix-designs');
+};
 
 export default function Index() {
   const session = useMember();
@@ -14,25 +32,38 @@ export default function Index() {
     return null;
   }
   const { member } = session;
-  return (
+  const home = (parts: OwnerHomeParts) => (
     <HomeScreen
       displayName={member.displayName}
       companyName={member.companyName}
       role={member.role}
-      ownerSection={
-        canSetUpPlant(member.role) ? (
-          <SetupHomeSection
-            companyId={member.companyId}
-            onOpenSetup={() => {
-              router.push('/setup');
-            }}
-            onModeChange={reportSetupMode}
-          />
-        ) : undefined
-      }
+      setup={parts.setup}
       onNewQuote={() => {
         router.push('/quote/new');
       }}
-    />
+      onOpenAccount={() => {
+        router.navigate('/account');
+      }}
+    >
+      {parts.sections}
+    </HomeScreen>
+  );
+  if (!canSetUpPlant(member.role)) {
+    return home({});
+  }
+  return (
+    <SetupHomeSection
+      companyId={member.companyId}
+      onOpenSetup={() => {
+        router.push('/setup');
+      }}
+      onOpenMaterial={openMaterialPrice}
+      onOpenMaterials={openMaterials}
+      onOpenMixDesign={openMixDesign}
+      onOpenMixDesigns={openMixDesigns}
+      onModeChange={reportSetupMode}
+    >
+      {home}
+    </SetupHomeSection>
   );
 }

@@ -1,58 +1,105 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Box, Text } from '@/shared/theme/theme';
 import { Notice } from '@/shared/ui/notice';
 
+import { AttentionList } from '../components/attention-list';
+import { PlantFigures } from '../components/plant-figures';
 import { SetupCard } from '../components/setup-card';
-import { SetupSummaryCard } from '../components/setup-summary-card';
 import { useSetup } from '../hooks/use-setup';
-import type { SetupMode } from '../logic/setup-progress';
+import { inSetupMode, type SetupMode } from '../logic/setup-progress';
+
+/** The owner's parts of the home, for the layout `children` renders. */
+export interface OwnerHomeParts {
+  /**
+   * While the owner sets up the plant, or before the first answer: the only
+   * content of the home (S4). Undefined once the plant is set up.
+   */
+  setup?: ReactNode;
+  /** Once set up, or when the first read failed: what goes below "Nueva cotización" (S1). */
+  sections?: ReactNode;
+}
 
 /**
- * The owner's part of the home (S12): while the setup is not complete, the
- * "Configura tu planta" card that opens the wizard at the step the data is
- * at; once there is a material, the summary of what was entered. It reads on
- * focus, so it is current when the owner comes back from the wizard, and
- * reports the setup mode to `onModeChange` each time it changes (S4).
+ * The owner's part of the home. While the company has no active mix design,
+ * only the "Configura tu planta" card, which opens the wizard at the step the
+ * data is at (S4); after that, "Necesita tu atención" and "Tu planta" (S1,
+ * S5). It reads on focus, so it is current when the owner comes back from a
+ * fix, and reports the setup mode to `onModeChange` each time it changes.
+ * `children` lays the parts out.
  */
 export function SetupHomeSection({
   companyId,
   onOpenSetup,
+  onOpenMaterial,
+  onOpenMaterials,
+  onOpenMixDesign,
+  onOpenMixDesigns,
   onModeChange,
+  children,
 }: {
   companyId: string;
   onOpenSetup: () => void;
+  /** Opens the fix of the only material without a current price. */
+  onOpenMaterial: (id: string) => void;
+  onOpenMaterials: () => void;
+  onOpenMixDesign: (id: string) => void;
+  onOpenMixDesigns: () => void;
   onModeChange?: (mode: SetupMode) => void;
+  children: (parts: OwnerHomeParts) => ReactNode;
 }) {
   const { t } = useTranslation();
   const { setup, mode, error, refresh } = useSetup(companyId);
   useEffect(() => {
     onModeChange?.(mode);
   }, [mode, onModeChange]);
-  return (
-    <Box gap="m">
-      {error ? (
-        <Notice
-          title={t('setup.loadFailed')}
-          message={t(`setup.errors.${error}`)}
-          actionLabel={t('setup.retry')}
-          onAction={refresh}
+
+  const notice = error ? (
+    <Notice
+      title={t('setup.loadFailed')}
+      message={t(`setup.errors.${error}`)}
+      actionLabel={t('setup.retry')}
+      onAction={refresh}
+    />
+  ) : null;
+
+  if (setup === null) {
+    // Before the first answer the tab bar stays hidden, as in setup mode; a
+    // first read that failed shows the home with the error and the tabs.
+    return error
+      ? children({ sections: notice })
+      : children({
+          setup: <Text variant="caption">{t('setup.loading')}</Text>,
+        });
+  }
+  if (inSetupMode(setup.summary) && setup.progress !== 'complete') {
+    return children({
+      setup: (
+        <Box gap="m">
+          {notice}
+          <SetupCard
+            step={setup.progress}
+            summary={setup.summary}
+            onOpen={onOpenSetup}
+          />
+        </Box>
+      ),
+    });
+  }
+  return children({
+    sections: (
+      <Box gap="l">
+        {notice}
+        <AttentionList
+          pending={setup.pending}
+          onOpenMaterial={onOpenMaterial}
+          onOpenMaterials={onOpenMaterials}
+          onOpenMixDesign={onOpenMixDesign}
+          onOpenMixDesigns={onOpenMixDesigns}
         />
-      ) : null}
-      {setup === null && !error ? (
-        <Text variant="caption">{t('setup.loading')}</Text>
-      ) : null}
-      {setup && setup.progress !== 'complete' ? (
-        <SetupCard
-          step={setup.progress}
-          summary={setup.summary}
-          onOpen={onOpenSetup}
-        />
-      ) : null}
-      {setup && setup.summary.materialCount > 0 ? (
-        <SetupSummaryCard summary={setup.summary} />
-      ) : null}
-    </Box>
-  );
+        <PlantFigures summary={setup.summary} />
+      </Box>
+    ),
+  });
 }

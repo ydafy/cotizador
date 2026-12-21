@@ -1,15 +1,21 @@
+import { typography } from '@cotizador/design-tokens';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 
 import type { AppEnv } from '@/shared/env';
 import { useEnv } from '@/shared/env-context';
+import { initials } from '@/shared/initials';
 import type { CompanyRole } from '@/shared/supabase/types';
 import { Box, Text } from '@/shared/theme/theme';
+import { ActionBlock } from '@/shared/ui/action-block';
 import { AppHeader } from '@/shared/ui/app-header';
-import { Button } from '@/shared/ui/button';
+import { InitialsBlock } from '@/shared/ui/initials-block';
 import { Pill } from '@/shared/ui/pill';
+
+/** The 44 px touch target of ADR 0008, around the 32 px initials. */
+const MIN_TOUCH = 44;
 
 function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
   const { t } = useTranslation();
@@ -22,57 +28,100 @@ function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
 }
 
 /**
- * Home, the Inicio tab: who is signed in, for which company and with which
- * role, and a new quote for every member the route passes `onNewQuote` to.
- * The route passes `ownerSection` (the owner's setup card and summary, S12)
- * only to an owner. The team, the catalog and the sign out are tabs (S6).
+ * Home, the Inicio tab. With `setup` (the owner setting up the plant, S4) it
+ * shows only that, under "Hola, {nombre}", with the member's initials in the
+ * header opening the account, since the tab bar is hidden. Otherwise (S1): a
+ * short greeting with the role and the company, the "Nueva cotización" block,
+ * and `children`, the owner's sections. A seller gets the greeting and the
+ * block only.
  */
 export function HomeScreen({
   displayName,
   companyName,
   role,
   onNewQuote,
-  ownerSection,
+  onOpenAccount,
+  setup,
+  children,
 }: {
   displayName: string;
   companyName: string;
   role: CompanyRole;
-  onNewQuote?: () => void;
-  ownerSection?: ReactNode;
+  onNewQuote: () => void;
+  onOpenAccount: () => void;
+  setup?: ReactNode;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { appEnv } = useEnv();
+  const greeting = t('home.greeting', { name: displayName });
   return (
     <Box flex={1} backgroundColor="background">
       {/* The header is dark blue in both modes, so the status bar text is always light. */}
       <StatusBar style="light" />
       <AppHeader>
-        <EnvBadge appEnv={appEnv} />
+        <Box flexDirection="row" alignItems="center" gap="s">
+          <EnvBadge appEnv={appEnv} />
+          {setup ? (
+            <Pressable
+              onPress={onOpenAccount}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.openAccount')}
+              testID="home-account"
+              style={({ pressed }) => ({
+                minWidth: MIN_TOUCH,
+                minHeight: MIN_TOUCH,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <InitialsBlock initials={initials(displayName)} size="header" />
+            </Pressable>
+          ) : null}
+        </Box>
       </AppHeader>
       <ScrollView>
-        <Box padding="l" gap="m">
-          <Box gap="xs">
-            <Text
-              variant="title"
-              accessibilityRole="header"
-              testID="home-greeting"
-            >
-              {t('home.greeting', { name: displayName })}
+        {setup ? (
+          <Box padding="l" gap="l">
+            <Text variant="label" color="textMuted" testID="home-greeting">
+              {greeting}
             </Text>
-            <Text variant="body" testID="home-company">
-              {companyName}
+            {setup}
+            <Text variant="caption" color="textMuted" textAlign="center">
+              {t('home.setupLater')}
             </Text>
-            <Text variant="label">{t(`roles.${role}`)}</Text>
           </Box>
-          {onNewQuote ? (
-            <Button
-              label={t('home.newQuote')}
+        ) : (
+          <Box padding="l" gap="l">
+            <Box gap="xs">
+              {/* The theme has no heading variant; display in the heading token's size. */}
+              <Text
+                variant="display"
+                fontSize={typography.heading.fontSize}
+                lineHeight={typography.heading.lineHeight}
+                accessibilityRole="header"
+                testID="home-greeting"
+              >
+                {greeting}
+              </Text>
+              <Text variant="caption" color="textMuted" testID="home-company">
+                {t('home.roleAtCompany', {
+                  role: t(`roles.${role}`),
+                  company: companyName,
+                })}
+              </Text>
+            </Box>
+            <ActionBlock
+              kicker={t('home.newQuoteKicker')}
+              title={t('home.newQuote')}
+              caption={t('home.newQuoteCaption')}
               onPress={onNewQuote}
               testID="home-new-quote"
             />
-          ) : null}
-          {ownerSection}
-        </Box>
+            {children}
+          </Box>
+        )}
       </ScrollView>
     </Box>
   );

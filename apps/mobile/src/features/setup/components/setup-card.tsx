@@ -4,15 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { Text } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 import { Sillar } from '@/shared/ui/sillar';
+import { TwoToneText } from '@/shared/ui/two-tone-text';
 
 import type { SetupStep, SetupSummary } from '../logic/setup-progress';
 
-import { SetupSteps } from './setup-steps';
+import { SetupStepList } from './setup-step-list';
 
 /**
- * The home's "Configura tu planta" card while the setup is not complete
- * (S12): the step the data is at, what is missing, and the button that opens
- * the wizard there.
+ * The home's "Configura tu planta" card while the owner sets up the plant
+ * (S4, the artboard's `.setup`): what to do, in two tones (S3), the three
+ * steps with the one the data is at marked, and one button that opens the
+ * wizard there.
  */
 export function SetupCard({
   step,
@@ -24,22 +26,14 @@ export function SetupCard({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const missing =
-    step === 'prices'
-      ? summary.withoutPriceCount === 1
-        ? t('setup.card.missing.pricesOne')
-        : t('setup.card.missing.pricesMany', {
-            count: summary.withoutPriceCount,
-          })
-      : t(`setup.card.missing.${step}`);
   return (
     <Sillar
       chamfer="xl"
-      borderWidth="strong"
-      edge="accentBorder"
+      edge="divider"
       fill="surface"
-      padding="m"
-      gap="m"
+      paddingHorizontal="l"
+      paddingVertical="l"
+      gap="l"
     >
       {/* The theme has no heading variant; display in the heading token's size. */}
       <Text
@@ -50,18 +44,16 @@ export function SetupCard({
       >
         {t('setup.title')}
       </Text>
-      <Text variant="body">{missing}</Text>
-      <SetupSteps view={step} summary={summary} />
+      <TwoToneText
+        lead={t('setup.card.leadIn')}
+        rest={t('setup.card.leadRest')}
+      />
+      <SetupStepList current={step} summary={summary} />
       <Button
-        label={
-          summary.materialCount === 0
-            ? t('setup.card.start')
-            : t('setup.card.resume')
-        }
+        label={t(`setup.card.continue.${step}`)}
         onPress={onOpen}
         testID="home-setup"
       />
-      <Text variant="caption">{t('setup.card.ownerOnly')}</Text>
     </Sillar>
   );
 }
