@@ -3,13 +3,16 @@ import { describe, expect, test } from 'bun:test';
 import {
   canAdvance,
   initialView,
+  inSetupMode,
   nextView,
+  pendingItems,
   previousStep,
   setupProgress,
   setupStep,
   setupSummary,
   stepMarks,
   stepNumber,
+  type PendingFacts,
   type SetupFacts,
 } from './setup-progress';
 
@@ -231,6 +234,150 @@ describe('setupProgress', () => {
       'mixDesigns',
     );
     expect(setupProgress(summary)).toBe('complete');
+  });
+});
+
+describe('inSetupMode (S5: setup lasts while there is no active mix design)', () => {
+  test('no mix design is setup mode, even with every material priced', () => {
+    const summary = setupSummary(
+      facts({
+        materials: [cement, sand],
+        prices: [price(cement.id, '2026-12-01'), price(sand.id, '2026-12-01')],
+      }),
+      TODAY,
+    );
+    expect(inSetupMode(summary)).toBe(true);
+  });
+
+  test('one active mix design ends setup mode, even with materials without a price', () => {
+    const summary = setupSummary(
+      facts({
+        materials: [cement, sand],
+        prices: [price(cement.id, '2027-01-01')],
+        mixDesigns: [activeMix],
+      }),
+      TODAY,
+    );
+    expect(summary.withoutPriceCount).toBe(2);
+    expect(inSetupMode(summary)).toBe(false);
+  });
+
+  test('only archived mix designs is still setup mode', () => {
+    const summary = setupSummary(
+      facts({
+        materials: [cement],
+        prices: [price(cement.id, '2026-12-01')],
+        mixDesigns: [archivedMix],
+      }),
+      TODAY,
+    );
+    expect(inSetupMode(summary)).toBe(true);
+  });
+});
+
+const mix = (id: string, name: string, archivedAt: string | null = null) => ({
+  id,
+  name,
+  archivedAt,
+});
+const line = (mixDesignId: string, materialId: string) => ({
+  mixDesignId,
+  materialId,
+});
+const pending = (overrides: Partial<PendingFacts>): PendingFacts => ({
+  materials: [],
+  prices: [],
+  mixDesigns: [],
+  lines: [],
+  ...overrides,
+});
+
+describe('pendingItems (S5: "Necesita tu atención")', () => {
+  const water = { id: 'm-water', name: 'Agua' };
+  const gravel = { id: 'm-gravel', name: 'Grava 3/4' };
+
+  test('every material priced: nothing pending', () => {
+    expect(
+      pendingItems(
+        pending({
+          materials: [cement],
+          prices: [price(cement.id, '2026-12-01')],
+          mixDesigns: [mix('x-250', "f'c 250")],
+          lines: [line('x-250', cement.id)],
+        }),
+        TODAY,
+      ),
+    ).toEqual({
+      materialsWithoutPrice: { count: 0, names: [] },
+      mixDesignsWithoutPrice: { count: 0, names: [] },
+    });
+  });
+
+  test('one material without a price: its name', () => {
+    expect(
+      pendingItems(
+        pending({
+          materials: [cement, sand],
+          prices: [price(cement.id, '2026-12-01')],
+        }),
+        TODAY,
+      ).materialsWithoutPrice,
+    ).toEqual({ count: 1, names: ['Arena de río'] });
+  });
+
+  test('three materials without a price: the count and the first two names', () => {
+    expect(
+      pendingItems(
+        pending({
+          materials: [cement, sand, water, gravel],
+          prices: [price(cement.id, '2026-12-01')],
+        }),
+        TODAY,
+      ).materialsWithoutPrice,
+    ).toEqual({ count: 3, names: ['Agua', 'Arena de río'] });
+  });
+
+  test('a material whose only price is scheduled has no current price', () => {
+    const scheduledOnly = pending({
+      materials: [cement],
+      prices: [price(cement.id, '2026-12-19')],
+    });
+    expect(pendingItems(scheduledOnly, TODAY).materialsWithoutPrice).toEqual({
+      count: 1,
+      names: ['Cemento CPC 40'],
+    });
+    expect(
+      pendingItems(scheduledOnly, '2026-12-19').materialsWithoutPrice,
+    ).toEqual({
+      count: 0,
+      names: [],
+    });
+  });
+
+  test('active mix designs that use a material without a price: the count and the first name', () => {
+    expect(
+      pendingItems(
+        pending({
+          materials: [cement, sand],
+          prices: [price(cement.id, '2026-12-01')],
+          mixDesigns: [
+            mix('x-300', "f'c 300"),
+            mix('x-250', "f'c 250"),
+            mix('x-200', "f'c 200"),
+            mix('x-150', "f'c 150", '2026-12-10T18:00:00Z'),
+          ],
+          lines: [
+            line('x-300', cement.id),
+            line('x-300', sand.id),
+            line('x-250', sand.id),
+            line('x-200', cement.id),
+            // Archived: it does not count.
+            line('x-150', sand.id),
+          ],
+        }),
+        TODAY,
+      ).mixDesignsWithoutPrice,
+    ).toEqual({ count: 2, names: ["f'c 250"] });
   });
 });
 
