@@ -1,6 +1,6 @@
 # Owner home and bottom tabs (issue #169)
 
-Status: active
+Status: closed
 
 The maintainer's UI/UX feedback on the owner's home, 2026-12-20. Branch `feat/owner-home-tabs` in worktree `cotizador-worktrees/costs-mix-designs`. Read `## Specs` and `## Log` before work. Design: `design/owner-home/`.
 
@@ -40,7 +40,7 @@ The maintainer's UI/UX feedback on the owner's home, 2026-12-20. Branch `feat/ow
 | T12 | S14    | Shared toast for saves, archives and new prices                                          | worker | b1106b5, 5fdb185          |
 | T13 | S15    | New material opens its price form, with "Ahora no"                                       | worker | b1106b5, 5fdb185          |
 | T14 | S16    | Compact row labels                                                                       | worker | b1106b5, 5fdb185          |
-| T6  | all    | Maestro flows and docs updated to the new navigation                                     |        |                           |
+| T6  | all    | Maestro flows and docs updated to the new navigation                                     | worker | 88ed869                   |
 
 ## Log
 
@@ -51,3 +51,4 @@ The maintainer's UI/UX feedback on the owner's home, 2026-12-20. Branch `feat/ow
 - L5 (2026-12-20): The maintainer's feedback on the forms, verbatim: "en insumos y mezclas, al momento de hacer una nueva de esas dos siento que falta un feedback o algo [...] me meto a la pestana de neva mezlca, llenos los datos y le doy guardar mezcla Me lleva a otra pantalla y aqui no se que es, ni si ya termine o que sigue, la unica manera es hacer el swape back y ya te llevva al inicio por asi decirlo, pero esta confuso, aqui es odne yo pienso que podemos meter un wizard [...] OTRA en mezalcas, cuando agregas insumos, siento que el disneo lo podemos mejorrar, esta muy plano entonces se confunde [...] el componente donde estan los botones de 'cancelar' y 'guardar mezcla/insumo' SIENTO QUE LE PODMEOS METER UN MEJOR DISENO, me refiero al background de color blanco que tiene [...] una, quitar el background y que queden como flotando, y otra darle un diseno tipo dock, para que qeude despegado del boton tab navegator [...] EN la pantalla de agregar precio en un insumo, el campo donde se pone la fecha, porque no usamos el ipico para que se abra un teclado como para ese formato". The maintainer chose: "De regreso, con aviso (Recomendado)", "Secciones numeradas (Recomendado)", "Dock y sin pestañas (Recomendado)". Specs S9-S12.
 - L6 (2026-12-21): The maintainer checked T7-T10 on the iPhone ("si definitiva mente esta mejor") and asked, verbatim: "rceo que deveriamos usar mas skeletons, a mi me gustan mucho y tiene dato cientifico que los usarios perciben que la app va mas rapido cunado se usan esqueletons [...] porque no usamos toast o el tipico que cunado se guarda algo apareca como una notifiacion in app [...] porque cuanto garegamos un insumo, no pasamos la pantalla 'precios' de inmediato [...] una etiqueta de 'nuevo' que ojo no me gusta com se ve la etiqueda su bachgorund es demasiado graned siento y en general el tamano es demasiado grande, pasa lo imso con el disneeo de 'sin precio'". The maintainer chose: "Siempre, con \"Ahora no\" (Recomendado)", "Ahora, en #169 (Recomendado)", "Componente + pantallas del dueño ahora (Recomendado)". Specs S13-S16.
 - L7 (2026-12-21): Coordination with the ui-polish session (`feat/ui-polish`, seller-quote worktree): it builds no seller tabs, toast or skeleton, and takes #174 for the quote after this branch merges; #136 belongs to another session, as the maintainer said there. Tab names, the maintainer chose "Perfil para los dos; vendedor Cotizar (Recomendado)": owner Inicio, Catálogo, Equipo, Perfil; seller Cotizar (the new quote screen as the tab's root) and Perfil. This replaces the names in S6 and S2's "Cuenta".
+- L8 (2026-12-21): The maintainer checked T11-T14 and the tab names on the iPhone ("luce muuy bien") and chose to merge now and keep improving in new branches. T6: the three Maestro flows follow the new navigation. An e2e APK built on EAS from this branch's app code (9de9d7b) ran on emulator-5554 after `db:reset`: sign-in, setup-wizard and seller-quote, 3 of 3 passed in 2 min 4 s. `bun run check` passes (16 of 16; mobile 525 tests). Native review assess for the range from `e24b2a4`: medium, not due.
