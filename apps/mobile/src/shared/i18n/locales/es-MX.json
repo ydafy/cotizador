@@ -35,7 +35,12 @@
   },
   "home": {
     "greeting": "Hola, {{name}}",
-    "newQuote": "Nueva cotización"
+    "roleAtCompany": "{{role}} · {{company}}",
+    "openAccount": "Tu cuenta",
+    "setupLater": "Cuando termines, aquí verás tus cotizaciones, tu catálogo y tu equipo.",
+    "newQuoteKicker": "Cotizar",
+    "newQuote": "Nueva cotización",
+    "newQuoteCaption": "Mezcla, volumen y servicios en una pantalla"
   },
   "catalog": {
     "title": "Catálogo",
@@ -47,6 +52,7 @@
   },
   "account": {
     "title": "Cuenta",
+    "profileLabel": "{{name}}, {{company}}, {{role}}",
     "signOut": "Cerrar sesión"
   },
   "quote": {
@@ -549,15 +555,42 @@
       "noPriceYet": "Aún no tienes precios vigentes."
     },
     "card": {
-      "missing": {
-        "materials": "Antes de cotizar, captura lo que usa tu planta: tus insumos, sus precios y tus mezclas por m³. Puedes salir cuando quieras y seguir después.",
-        "pricesOne": "Te falta el precio de 1 insumo.",
-        "pricesMany": "Te faltan los precios de {{count}} insumos.",
-        "mixDesigns": "Te falta tu primera mezcla."
+      "leadIn": "Antes de cotizar,",
+      "leadRest": "captura tus insumos, sus precios y tus mezclas. Lo haces una vez; después solo actualizas precios.",
+      "detail": {
+        "materialsNone": "Ninguno todavía",
+        "materialsSavedOne": "1 capturado",
+        "materialsSavedMany": "{{count}} capturados",
+        "pricesWaiting": "Primero tus insumos",
+        "pricesDone": "Todos con precio",
+        "pricesMissingOne": "Falta 1 insumo",
+        "pricesMissingMany": "Faltan {{count}} insumos",
+        "mixDesignsNone": "Ninguna todavía",
+        "mixDesignsSavedOne": "1 activa",
+        "mixDesignsSavedMany": "{{count}} activas"
       },
-      "start": "Empezar configuración",
-      "resume": "Continuar configuración",
-      "ownerOnly": "Solo tú, como dueño, ves tus costos. Tus vendedores no."
+      "mark": {
+        "done": "lista",
+        "current": "en curso",
+        "pending": "pendiente"
+      },
+      "stepLabel": "Paso {{step}}, {{name}}, {{mark}}: {{detail}}",
+      "continue": {
+        "materials": "Empezar con insumos",
+        "prices": "Seguir con precios",
+        "mixDesigns": "Seguir con mezclas"
+      }
+    },
+    "attention": {
+      "title": "Necesita tu atención",
+      "materialsOne": "1 insumo sin precio",
+      "materialsMany": "{{count}} insumos sin precio",
+      "mixDesignsOne": "1 mezcla usa un insumo sin precio",
+      "mixDesignsMany": "{{count}} mezclas usan un insumo sin precio",
+      "namesTwo": "{{first}} y {{second}}",
+      "namesMore": "{{names}} y {{count}} más",
+      "rowLabel": "{{title}}: {{caption}}",
+      "openHint": "Abre lo que hay que corregir"
     }
   },
   "roles": {

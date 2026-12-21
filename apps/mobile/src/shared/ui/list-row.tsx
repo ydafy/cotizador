@@ -10,24 +10,30 @@ import { Icon } from './icon';
 const MIN_HEIGHT = 64;
 
 /**
- * A row of a list that opens a detail: a bold title, an optional caption, an
- * optional trailing line (a price, or a status), and a chevron. The whole row
- * is one button, read as its title, caption and `accessibilityHint`.
+ * A row of a list that opens a detail: an optional leading icon, a bold
+ * title, an optional caption, an optional trailing line (a price, or a
+ * status), and a chevron. The whole row is one button, read as its title,
+ * caption and `accessibilityHint`.
  */
 export function ListRow({
+  leading,
   title,
   caption,
   trailing,
   accessibilityLabel,
+  accessibilityHint,
   onPress,
   testID,
 }: {
+  /** Left of the title, such as a warning icon. */
+  leading?: ReactNode;
   title: string;
   caption?: string;
   /** Below the caption, such as the current price or a status label. */
   trailing?: ReactNode;
   /** What a screen reader says for the whole row. */
   accessibilityLabel: string;
+  accessibilityHint?: string;
   onPress: () => void;
   testID?: string;
 }) {
@@ -36,6 +42,7 @@ export function ListRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       testID={testID}
     >
       {({ pressed }) => (
@@ -49,6 +56,7 @@ export function ListRow({
           alignItems="center"
           gap="m"
         >
+          {leading}
           <Box flex={1} minWidth={0} gap="xs">
             <Text variant="body" fontWeight="700">
               {title}
