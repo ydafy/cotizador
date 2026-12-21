@@ -26,3 +26,27 @@ export const showsTabBar = (
   role: CompanyRole,
   mode: ReportedSetupMode,
 ): boolean => role !== 'owner' || mode === 'ready' || mode === 'failed';
+
+// A form's route under either stack: `materials/new`, `materials/[id]/price`,
+// `mix-designs/new` and `mix-designs/[id]/edit`.
+const FORM_ROUTES: readonly (readonly string[])[] = [
+  ['materials', 'new'],
+  ['materials', '[id]', 'price'],
+  ['mix-designs', 'new'],
+  ['mix-designs', '[id]', 'edit'],
+];
+
+/**
+ * Whether the focused route, as expo-router's `useSegments()` gives it, is a
+ * form (S11): the new material, new price, and new or edited mix design forms
+ * hide the tab bar, so the dock with cancel and save ends the screen.
+ */
+export const isFormRoute = (segments: readonly string[]): boolean =>
+  FORM_ROUTES.some(
+    (form) =>
+      segments.length >= form.length &&
+      form.every(
+        (part, index) =>
+          segments[segments.length - form.length + index] === part,
+      ),
+  );

@@ -1,3 +1,4 @@
+import { useSegments } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useMember } from '@/features/auth/hooks/session-provider';
 import { SetupModeReporter } from '@/features/navigation/hooks/setup-mode-context';
 import {
+  isFormRoute,
   showsTabBar,
   tabsFor,
   type ReportedSetupMode,
@@ -21,13 +23,15 @@ const ACCOUNT_ICON = tabIcon('account');
 /**
  * The bottom tabs, each with its own stack (S6): Inicio and Cuenta for every
  * member, Catálogo and Equipo for an owner only. While the owner sets up the
- * plant, the home reports it and the tab bar hides (S4).
+ * plant, the home reports it and the tab bar hides (S4); a form hides it too
+ * (S11).
  */
 export default function TabsLayout() {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const session = useMember();
   const [setupMode, setSetupMode] = useState<ReportedSetupMode>('checking');
+  const onForm = isFormRoute(useSegments());
   if (!session) {
     return null;
   }
@@ -40,9 +44,10 @@ export default function TabsLayout() {
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: theme.colors.background },
-          tabBarStyle: showsTabBar(role, setupMode)
-            ? undefined
-            : { display: 'none' },
+          tabBarStyle:
+            showsTabBar(role, setupMode) && !onForm
+              ? undefined
+              : { display: 'none' },
         }}
       >
         <Tabs.Screen

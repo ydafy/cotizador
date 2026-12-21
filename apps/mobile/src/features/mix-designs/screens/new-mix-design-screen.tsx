@@ -24,7 +24,7 @@ export function NewMixDesignScreen({
   onAddPrice,
 }: {
   companyId: string;
-  onSaved: (mixDesignId: string) => void;
+  onSaved: (mixDesignId: string, name: string) => void;
   onCancel: () => void;
   onAddPrice: (materialId: string) => void;
 }) {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable } from 'react-native';
 
 import { Box, Text } from '@/shared/theme/theme';
+import { Pill } from '@/shared/ui/pill';
 import { Sillar } from '@/shared/ui/sillar';
 
 import { Icon } from './icon';
@@ -13,13 +14,15 @@ const MIN_HEIGHT = 64;
  * A row of a list that opens a detail: an optional leading icon, a bold
  * title, an optional caption, an optional trailing line (a price, or a
  * status), and a chevron. The whole row is one button, read as its title,
- * caption and `accessibilityHint`.
+ * caption and `accessibilityHint`. A `badge`, such as "Nuevo" for the row
+ * just saved (S9), sits after the title and edges the row in the accent.
  */
 export function ListRow({
   leading,
   title,
   caption,
   trailing,
+  badge,
   accessibilityLabel,
   accessibilityHint,
   onPress,
@@ -31,6 +34,8 @@ export function ListRow({
   caption?: string;
   /** Below the caption, such as the current price or a status label. */
   trailing?: ReactNode;
+  /** A short mark after the title; the caller says it in the label too. */
+  badge?: string;
   /** What a screen reader says for the whole row. */
   accessibilityLabel: string;
   accessibilityHint?: string;
@@ -48,7 +53,8 @@ export function ListRow({
       {({ pressed }) => (
         <Sillar
           chamfer="xl"
-          edge="border"
+          edge={badge ? 'accentBorder' : 'border'}
+          borderWidth={badge ? 'strong' : 'default'}
           fill={pressed ? 'surfaceMuted' : 'surface'}
           minHeight={MIN_HEIGHT}
           padding="m"
@@ -58,9 +64,20 @@ export function ListRow({
         >
           {leading}
           <Box flex={1} minWidth={0} gap="xs">
-            <Text variant="body" fontWeight="700">
-              {title}
-            </Text>
+            {badge ? (
+              <Box flexDirection="row" alignItems="center" gap="s">
+                <Box flexShrink={1}>
+                  <Text variant="body" fontWeight="700">
+                    {title}
+                  </Text>
+                </Box>
+                <Pill label={badge} />
+              </Box>
+            ) : (
+              <Text variant="body" fontWeight="700">
+                {title}
+              </Text>
+            )}
             {caption ? <Text variant="caption">{caption}</Text> : null}
             {trailing}
           </Box>

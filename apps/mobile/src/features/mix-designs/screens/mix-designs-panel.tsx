@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
+import { useJustSaved } from '@/shared/just-saved';
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -17,7 +18,8 @@ import { mixDesignListItems } from '../logic/mix-design-rows';
  * active ones, each with its facts and the materials without a price; the
  * archived ones behind "Ver archivadas". An empty list says what goes in it.
  * A failed refresh keeps the last list and offers to retry. No cost per m³
- * (S8). It reads on focus.
+ * (S8). It reads on focus. Back from a new mix design, a notice names it and
+ * its row says "Nueva" (S9).
  */
 export function MixDesignsPanel({
   companyId,
@@ -31,6 +33,7 @@ export function MixDesignsPanel({
   const { t } = useTranslation();
   const theme = useAppTheme();
   const { data, error, refreshing, refresh } = useMixDesigns(companyId);
+  const saved = useJustSaved('mixDesign');
   const [showArchived, setShowArchived] = useState(false);
   const items = data
     ? mixDesignListItems(
@@ -57,6 +60,12 @@ export function MixDesignsPanel({
   return (
     <ScrollView refreshControl={refreshControl}>
       <Box padding="l" gap="m">
+        {saved ? (
+          <Notice
+            tone="success"
+            title={t('mixDesigns.saved', { name: saved.name })}
+          />
+        ) : null}
         {error ? (
           <Notice
             title={t('mixDesigns.loadFailed')}
@@ -88,7 +97,11 @@ export function MixDesignsPanel({
             {items.active.length === 0 ? (
               <Text variant="body">{t('mixDesigns.noActive')}</Text>
             ) : (
-              <MixDesignList items={items.active} onOpen={onOpen} />
+              <MixDesignList
+                items={items.active}
+                newId={saved?.id ?? null}
+                onOpen={onOpen}
+              />
             )}
             {items.archived.length > 0 ? (
               <Box gap="s">

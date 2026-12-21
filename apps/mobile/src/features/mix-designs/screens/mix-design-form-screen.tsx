@@ -37,7 +37,7 @@ export function MixDesignFormScreen({
   companyId: string;
   /** The mix design to edit, or the one to copy. */
   mixDesignId: string;
-  onSaved: (mixDesignId: string) => void;
+  onSaved: (mixDesignId: string, name: string) => void;
   onCancel: () => void;
   onAddPrice: (materialId: string) => void;
 }) {

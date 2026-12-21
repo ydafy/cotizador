@@ -5,13 +5,15 @@ import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { Box, Text, useAppTheme } from '@/shared/theme/theme';
+import { Box, Text } from '@/shared/theme/theme';
 import { ActionMenu } from '@/shared/ui/action-menu';
 import { Button } from '@/shared/ui/button';
 import { FormFooter } from '@/shared/ui/form-footer';
 import { IconButton } from '@/shared/ui/icon-button';
 import { LinkButton } from '@/shared/ui/link-button';
 import { Notice } from '@/shared/ui/notice';
+import { NumberedSection } from '@/shared/ui/numbered-section';
+import { Sillar } from '@/shared/ui/sillar';
 import { TextField } from '@/shared/ui/text-field';
 import { UnitField } from '@/shared/ui/unit-field';
 import { WarningLine } from '@/shared/ui/warning-line';
@@ -36,7 +38,9 @@ import { availableMaterials, type MixMaterial } from '../logic/mix-design-rows';
  * A refusal keeps what was typed. Each line is saved in the unit its
  * material shows here; when the database says a unit changed meanwhile, the
  * form asks for the materials again (`onUnitMismatch`) so the owner reviews
- * the new units before saving again. No cost (S8).
+ * the new units before saving again. No cost (S8). The fields sit in two
+ * numbered sections, "1 Datos" and "2 Insumos", each line in its own card
+ * (S10).
  */
 export function MixDesignForm({
   initialValues,
@@ -59,7 +63,7 @@ export function MixDesignForm({
   onSave: (
     input: MixDesignInput,
   ) => Promise<{ ok: true; id: string } | MixDesignFailure>;
-  onSaved: (mixDesignId: string) => void;
+  onSaved: (mixDesignId: string, name: string) => void;
   onCancel: () => void;
   onAddPrice: (materialId: string) => void;
   /** Reads the materials again after a unit changed while editing. */
@@ -71,7 +75,6 @@ export function MixDesignForm({
   guard: SubmitGuard;
 }) {
   const { t } = useTranslation();
-  const theme = useAppTheme();
   const labels = useMixDesignLabels();
   const [submitError, setSubmitError] = useState<MixDesignErrorKey | null>(
     null,
@@ -100,7 +103,7 @@ export function MixDesignForm({
     const result = await onSave(input);
     if (result.ok) {
       if (guard.present()) {
-        onSaved(result.id);
+        onSaved(result.id, input.name);
       }
     } else {
       setSubmitError(result.error);
@@ -165,46 +168,46 @@ export function MixDesignForm({
               message={`${t(`mixDesigns.errors.${submitError}`)} ${t('mixDesigns.form.keptHint')}`}
             />
           ) : null}
-          <Controller
-            control={control}
-            name="name"
-            render={({ field, fieldState }) => (
-              <TextField
-                label={t('mixDesigns.form.nameLabel')}
-                value={field.value}
-                onChangeText={(text) => {
-                  field.onChange(text);
-                  edited();
-                }}
-                onBlur={field.onBlur}
-                error={fieldMessage(fieldState.error?.message)}
-                autoCapitalize="sentences"
-                editable={!busy}
-              />
-            )}
-          />
-          <Box flexDirection="row" gap="s">
-            {numberField(
-              'strength',
-              t('mixDesigns.form.strengthLabel'),
-              t('mixDesigns.units.strengthUnit'),
-            )}
-            {numberField(
-              'slump',
-              t('mixDesigns.form.slumpLabel'),
-              t('mixDesigns.units.slumpUnit'),
-            )}
-            {numberField(
-              'maxAggregateSize',
-              t('mixDesigns.form.maxAggregateSizeLabel'),
-              t('mixDesigns.units.maxAggregateSizeUnit'),
-            )}
-          </Box>
-          <Text variant="caption">{t('mixDesigns.form.headerHint')}</Text>
-          <Box gap="s">
-            <Text variant="label" accessibilityRole="header">
-              {t('mixDesigns.form.linesTitle')}
-            </Text>
+          <NumberedSection number={1} title={t('mixDesigns.form.dataTitle')}>
+            <Controller
+              control={control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <TextField
+                  label={t('mixDesigns.form.nameLabel')}
+                  value={field.value}
+                  onChangeText={(text) => {
+                    field.onChange(text);
+                    edited();
+                  }}
+                  onBlur={field.onBlur}
+                  error={fieldMessage(fieldState.error?.message)}
+                  autoCapitalize="sentences"
+                  editable={!busy}
+                />
+              )}
+            />
+            <Box flexDirection="row" gap="s">
+              {numberField(
+                'strength',
+                t('mixDesigns.form.strengthLabel'),
+                t('mixDesigns.units.strengthUnit'),
+              )}
+              {numberField(
+                'slump',
+                t('mixDesigns.form.slumpLabel'),
+                t('mixDesigns.units.slumpUnit'),
+              )}
+              {numberField(
+                'maxAggregateSize',
+                t('mixDesigns.form.maxAggregateSizeLabel'),
+                t('mixDesigns.units.maxAggregateSizeUnit'),
+              )}
+            </Box>
+            <Text variant="caption">{t('mixDesigns.form.headerHint')}</Text>
+          </NumberedSection>
+          <NumberedSection number={2} title={t('mixDesigns.form.linesTitle')}>
+            <Text variant="caption">{t('mixDesigns.form.linesHint')}</Text>
             {fields.length === 0 ? (
               <Text variant="body">{t('mixDesigns.form.linesEmpty')}</Text>
             ) : null}
@@ -214,15 +217,21 @@ export function MixDesignForm({
               const name =
                 material?.name ?? t('mixDesigns.form.unknownMaterial');
               return (
-                <Box
+                <Sillar
                   key={item.id}
-                  gap="xs"
-                  paddingVertical="s"
-                  borderTopColor="divider"
-                  borderTopWidth={index === 0 ? 0 : theme.borderWidths.default}
+                  chamfer="xl"
+                  edge="border"
+                  fill="surface"
+                  padding="m"
+                  gap="s"
                 >
                   <Box flexDirection="row" alignItems="center" gap="s">
                     <Box flex={1} minWidth={0} gap="xs">
+                      <Text variant="caption" fontWeight="600">
+                        {t('mixDesigns.form.lineCaption', {
+                          number: index + 1,
+                        })}
+                      </Text>
                       <Text variant="body" fontWeight="700">
                         {name}
                       </Text>
@@ -276,7 +285,7 @@ export function MixDesignForm({
                       />
                     )}
                   />
-                </Box>
+                </Sillar>
               );
             })}
             {linesError ? (
@@ -296,7 +305,7 @@ export function MixDesignForm({
               }}
               disabled={busy}
             />
-          </Box>
+          </NumberedSection>
         </Box>
       </ScrollView>
       <FormFooter
