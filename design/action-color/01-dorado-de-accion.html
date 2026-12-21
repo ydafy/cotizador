@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dorado de acción · Color de acción</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:400 15px/1.4 system-ui,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:#d6cdb6;color:#2a2926;padding:24px;display:flex;gap:24px;align-items:flex-start}
+.intro{width:300px;display:flex;flex-direction:column;gap:16px}
+.intro h1{font:700 22px/1.15 'Roboto Slab',Rockwell,Georgia,serif}
+.intro p{color:#4f4b43}
+.roles{list-style:none;display:flex;flex-direction:column;gap:8px}
+.roles li{display:flex;gap:8px;align-items:center;background:#f7f4ec;padding:8px 12px;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);}
+.sw{width:28px;height:28px;flex:none;border:1.5px solid #857c6a}
+.roles b{display:block;font:600 14px/1.3 inherit}
+.roles span{font-size:13px;color:#5f594e}
+.tradeoff{font-size:13px;border-left:3px solid #857c6a;padding-left:8px}
+.phone{width:360px;display:flex;flex-direction:column;gap:8px}
+.mode{font:600 14px/1.3 inherit;color:#4f4b43}
+.light{--bg:#eae4d3;--surface:#f7f4ec;--muted:#e6dfcc;--divider:#d6cdb6;--border:#857c6a;--text:#2a2926;--text2:#4f4b43;--text-muted:#5f594e;--header:#1034a6;--on-header:#fff;--select:#1034a6;--on-select:#fff;--link:#1034a6;--focus:#1034a6;--warning:#a64b00;--detail:#c9a43a;--action:#c9a43a;--action-border:#7a5f14;--on-action:#2a2926;}
+.dark{--bg:#171614;--surface:#23221e;--muted:#2e2c27;--divider:#3a3832;--border:#7d776b;--text:#f2eee3;--text2:#cfc8b8;--text-muted:#a8a190;--header:#102a7a;--on-header:#fff;--select:#7b9bff;--on-select:#0a1433;--link:#9db3ff;--focus:#9db3ff;--warning:#f0a050;--detail:#d9b64c;--action:#d9b64c;--action-border:#d9b64c;--on-action:#171614;}
+.screen{background:var(--bg);color:var(--text);height:780px;overflow:hidden;border:2px solid #2a2926}
+.bar{background:var(--header);color:var(--on-header);display:flex;justify-content:space-between;align-items:center;padding:14px 16px}
+.brand{font:700 13px/1 'Roboto Slab',Rockwell,Georgia,serif;letter-spacing:.05em}
+.avatar{width:28px;height:28px;display:grid;place-items:center;font:700 12px/1 inherit;border:1.5px solid var(--on-header)}
+.body{padding:16px;display:flex;flex-direction:column;gap:16px}
+.heading{font:700 22px/1.15 'Roboto Slab',Rockwell,Georgia,serif}
+.title{font:700 17px/1.2 'Roboto Slab',Rockwell,Georgia,serif}
+.sillar{background:var(--surface);clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px);;padding:12px;position:relative}
+.sillar::before{content:'';position:absolute;inset:0;pointer-events:none;clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px);;box-shadow:inset 0 0 0 1.5px var(--divider)}
+.card{display:flex;flex-direction:column;gap:8px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.facts dt{font-size:13px;color:var(--text-muted)}
+.facts dd{font:700 28px/1 'Roboto Slab',Rockwell,Georgia,serif}
+.facts .warn{color:var(--warning)}
+.caption{font-size:13px;color:var(--text-muted)}
+.label{font:600 14px/1.3 inherit}
+.notice{display:flex;gap:12px;align-items:flex-start}
+.notice-icon{width:24px;height:24px;flex:none;display:grid;place-items:center;font:700 14px/1 inherit;color:var(--warning);border:2px solid var(--warning)}
+.link{display:inline-block;margin-top:4px;color:var(--link);font:700 14px/1.3 inherit;text-decoration:underline;text-underline-offset:3px}
+.chips{display:flex;gap:8px}
+.chip{font:600 14px/1.3 inherit;padding:8px 12px;background:var(--surface);color:var(--text);border:1.5px solid var(--border);clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);}
+.chip.on{background:var(--select);color:var(--on-select);border-color:var(--select)}
+.list{list-style:none;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;justify-content:space-between;align-items:center}
+.chev{font-size:22px;color:var(--text-muted)}
+.btn{font:700 16px/1.25 inherit;padding:14px 16px;width:100%;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);;cursor:pointer}
+.primary{background:var(--action);color:var(--on-action);border:2px solid var(--action-border)}
+.secondary{background:transparent;color:var(--text);border:2px solid var(--border)}
+:focus-visible{outline:3px solid var(--focus,#1034a6);outline-offset:2px}
+</style>
+</head>
+<body>
+<aside class="intro" aria-label="Qué cambia">
+  <h1>Dorado de acción</h1>
+  <p>El dorado del logo pasa a ser el color de "haz esto".</p>
+  <ul class="roles">
+    <li><span class="sw" style="background:#1034a6"></span><div><b>Marca (barra superior)</b><span>Azul</span></div></li>
+    <li><span class="sw" style="background:#c9a43a"></span><div><b>Acción principal</b><span>Dorado, texto oscuro</span></div></li>
+    <li><span class="sw" style="background:#1034a6"></span><div><b>Seleccionado y enlaces</b><span>Azul</span></div></li>
+  </ul>
+  <p class="tradeoff">Ya es de la marca y combina con el azul; rompe la regla de usar el dorado solo en el logo y necesita un borde oscuro sobre la crema.</p>
+  <p class="caption" style="color:#5f594e">Los colores de acción son propuestos; no son tokens del proyecto todavía. Todo lo demás usa los tokens actuales.</p>
+</aside>
+<div class="light">
+<section class="phone" aria-label="Modo claro">
+  <p class="mode">Modo claro</p>
+  <div class="screen">
+    <header class="bar"><span class="brand">CONCRETOS DEL BAJÍO</span><span class="avatar" aria-hidden="true">JR</span></header>
+    <main class="body">
+      <h1 class="heading">Hola, Javier</h1>
+      <div class="sillar card">
+        <h2 class="title">Tu planta</h2>
+        <dl class="facts">
+          <div><dt>Insumos</dt><dd>12</dd></div>
+          <div><dt>Sin precio</dt><dd class="warn">2</dd></div>
+          <div><dt>Mezclas</dt><dd>5</dd></div>
+        </dl>
+        <p class="caption">Último cambio: Cemento CPC 30R, $3,450.00 por tonelada, desde el 18 dic.</p>
+      </div>
+      <div class="sillar notice" role="status">
+        <span class="notice-icon" aria-hidden="true">!</span>
+        <div><p class="label">2 insumos sin precio</p><p class="caption">Grava 3/4" y Aditivo reductor no tienen precio vigente.</p>
+        <a href="#" class="link">Agregar precio</a></div>
+      </div>
+      <div class="chips" role="tablist" aria-label="Mezclas">
+        <button class="chip on" role="tab" aria-selected="true">Activas · 5</button>
+        <button class="chip" role="tab" aria-selected="false">Archivadas · 1</button>
+      </div>
+      <ul class="list">
+        <li class="sillar row"><div><p class="label">f'c 250 · Rev 10</p><p class="caption">TMA 3/4" · 7 insumos</p></div><span class="chev" aria-hidden="true">›</span></li>
+        <li class="sillar row"><div><p class="label">f'c 200 · Rev 12 bombeable</p><p class="caption">TMA 1/2" · 8 insumos</p></div><span class="chev" aria-hidden="true">›</span></li>
+      </ul>
+      <button class="btn primary">Nueva mezcla</button>
+      <button class="btn secondary">Ver insumos</button>
+    </main>
+  </div>
+</section></div>
+<div class="dark">
+<section class="phone" aria-label="Modo oscuro">
+  <p class="mode">Modo oscuro</p>
+  <div class="screen">
+    <header class="bar"><span class="brand">CONCRETOS DEL BAJÍO</span><span class="avatar" aria-hidden="true">JR</span></header>
+    <main class="body">
+      <h1 class="heading">Hola, Javier</h1>
+      <div class="sillar card">
+        <h2 class="title">Tu planta</h2>
+        <dl class="facts">
+          <div><dt>Insumos</dt><dd>12</dd></div>
+          <div><dt>Sin precio</dt><dd class="warn">2</dd></div>
+          <div><dt>Mezclas</dt><dd>5</dd></div>
+        </dl>
+        <p class="caption">Último cambio: Cemento CPC 30R, $3,450.00 por tonelada, desde el 18 dic.</p>
+      </div>
+      <div class="sillar notice" role="status">
+        <span class="notice-icon" aria-hidden="true">!</span>
+        <div><p class="label">2 insumos sin precio</p><p class="caption">Grava 3/4" y Aditivo reductor no tienen precio vigente.</p>
+        <a href="#" class="link">Agregar precio</a></div>
+      </div>
+      <div class="chips" role="tablist" aria-label="Mezclas">
+        <button class="chip on" role="tab" aria-selected="true">Activas · 5</button>
+        <button class="chip" role="tab" aria-selected="false">Archivadas · 1</button>
+      </div>
+      <ul class="list">
+        <li class="sillar row"><div><p class="label">f'c 250 · Rev 10</p><p class="caption">TMA 3/4" · 7 insumos</p></div><span class="chev" aria-hidden="true">›</span></li>
+        <li class="sillar row"><div><p class="label">f'c 200 · Rev 12 bombeable</p><p class="caption">TMA 1/2" · 8 insumos</p></div><span class="chev" aria-hidden="true">›</span></li>
+      </ul>
+      <button class="btn primary">Nueva mezcla</button>
+      <button class="btn secondary">Ver insumos</button>
+    </main>
+  </div>
+</section></div>
+</body>
+</html>
