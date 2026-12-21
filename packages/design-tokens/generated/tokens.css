@@ -11,14 +11,18 @@
   --chamfer-m: 8px;
   --chamfer-s: 6px;
   --chamfer-xl: 12px;
-  /* Primary button and selection: Egyptian blue, the first synthetic pigment. Each company replaces it with its own accent (ADR 0006). */
+  /* Selections and refresh spinners: Egyptian blue, the first synthetic pigment. Each company replaces it with its own accent (ADR 0006), so the primary button uses `action` instead. */
   --color-accent: #1034a6;
-  /* Edge of the primary button and of selections. */
+  /* Edge of selections. */
   --color-accent-border: #1034a6;
-  /* Pressed primary button. */
+  /* Pressed fill of an accent block. */
   --color-accent-pressed: #0b2780;
   /* Links and text actions. */
   --color-accent-text: #1034a6;
+  /* Primary button fill: ink, not the accent. The accent is the company brand (ADR 0006: each company replaces it), so the main action does not compete with it. */
+  --color-action: #2a2926;
+  /* Pressed primary button. */
+  --color-action-pressed: #4f4b43;
   /* Screen background. */
   --color-background: #eae4d3;
   /* Edge of controls (3:1 on surface). */
@@ -37,6 +41,8 @@
   --color-inverse: #2a2926;
   /* Text on the accent. */
   --color-on-accent: #fff;
+  /* Text on the primary button. */
+  --color-on-action: #f7f4ec;
   /* Text on the top bar. */
   --color-on-header: #fff;
   /* Text on the summary. */
@@ -183,14 +189,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Primary button and selection: Egyptian blue, the first synthetic pigment. Each company replaces it with its own accent (ADR 0006). */
+    /* Selections and refresh spinners: Egyptian blue, the first synthetic pigment. Each company replaces it with its own accent (ADR 0006), so the primary button uses `action` instead. */
     --color-accent: #7b9bff;
-    /* Edge of the primary button and of selections. */
+    /* Edge of selections. */
     --color-accent-border: #7b9bff;
-    /* Pressed primary button. */
+    /* Pressed fill of an accent block. */
     --color-accent-pressed: #a3b9ff;
     /* Links and text actions. */
     --color-accent-text: #9db3ff;
+    /* Primary button fill: ink, not the accent. The accent is the company brand (ADR 0006: each company replaces it), so the main action does not compete with it. */
+    --color-action: #eae4d3;
+    /* Pressed primary button. */
+    --color-action-pressed: #cfc8b8;
     /* Screen background. */
     --color-background: #171614;
     /* Edge of controls (3:1 on surface). */
@@ -209,6 +219,8 @@
     --color-inverse: #eae4d3;
     /* Text on the accent. */
     --color-on-accent: #0a1433;
+    /* Text on the primary button. */
+    --color-on-action: #171614;
     /* Text on the top bar. */
     --color-on-header: #fff;
     /* Text on the summary. */

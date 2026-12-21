@@ -6,7 +6,7 @@
 <title>Sistema de diseño — Cotizador</title>
 <style>
 :root{
-  --color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;
+  --color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;--color-action:#2a2926;--color-action-pressed:#4f4b43;--color-on-action:#f7f4ec;
   --color-background:#eae4d3;--color-border:#857c6a;--color-danger:#b3261e;--color-detail:#c9a43a;--color-divider:#d6cdb6;--color-focus:#1034a6;
   --color-header:#1034a6;--color-inverse:#2a2926;--color-on-accent:#fff;--color-on-header:#fff;--color-on-inverse:#f7f4ec;--color-on-inverse-emphasis:#f7f4ec;
   --color-on-inverse-muted:#bdb6a5;--color-success:#1e6b34;--color-surface:#f7f4ec;--color-surface-muted:#e6dfcc;
@@ -18,7 +18,7 @@
   --border-width-default:1.5px;--border-width-strong:2px;--border-width-focus:3px;
 }
 .dark{
-  --color-accent:#7b9bff;--color-accent-border:#7b9bff;--color-accent-pressed:#a3b9ff;--color-accent-text:#9db3ff;--color-background:#171614;
+  --color-accent:#7b9bff;--color-accent-border:#7b9bff;--color-accent-pressed:#a3b9ff;--color-accent-text:#9db3ff;--color-action:#eae4d3;--color-action-pressed:#cfc8b8;--color-on-action:#171614;--color-background:#171614;
   --color-border:#7d776b;--color-danger:#ff8a80;--color-divider:#3a3832;--color-focus:#9db3ff;--color-header:#102a7a;--color-on-accent:#0a1433;
   --color-success:#6ccb86;--color-surface:#23221e;--color-surface-muted:#2e2c27;--color-text-muted:#a8a190;--color-text-primary:#f2eee3;
   --color-text-secondary:#cfc8b8;--color-warning:#f0a050;
@@ -70,9 +70,9 @@ code{font:600 13px/1.4 var(--font-family-sans);color:var(--color-text-secondary)
 .card{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-s)}
 .title{font:700 17px/1.2 var(--font-family-slab)}
 .btn{--c:var(--chamfer-l);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);min-height:48px;width:100%;border:0;padding:0 var(--space-l);font:700 16px/1.25 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
-.btn.primary{--bw:var(--border-width-default);--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
-.btn.primary.pressed{--fill:var(--color-accent-pressed)}
-.btn.primary:focus-visible,.btn.primary.is-focus{--edge:var(--color-text-primary);outline-color:var(--color-on-accent)}
+.btn.primary{--bw:var(--border-width-default);--edge:var(--color-action);--fill:var(--color-action);color:var(--color-on-action)}
+.btn.primary.pressed{--fill:var(--color-action-pressed)}
+.btn.primary:focus-visible,.btn.primary.is-focus{--edge:var(--color-focus);outline-color:var(--color-on-action)}
 .btn:disabled{--edge:var(--color-divider);--fill:var(--color-surface-muted);color:var(--color-text-muted)}
 .field{display:flex;flex-direction:column;gap:var(--space-xs)}
 .label{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
@@ -96,8 +96,11 @@ code{font:600 13px/1.4 var(--font-family-sans);color:var(--color-text-secondary)
 <section aria-labelledby="c-l">
   <h2 id="c-l">Colores, modo claro</h2>
   <div class="sw-grid">
-    <div class="sw"><div class="chip" style="background:#1034a6"></div><b>accent</b><span>#1034a6 · botón principal, selección</span></div>
-    <div class="sw"><div class="chip" style="background:#0b2780"></div><b>accent-pressed</b><span>#0b2780 · principal presionado</span></div>
+    <div class="sw"><div class="chip" style="background:#1034a6"></div><b>accent</b><span>#1034a6 · selección (marca de la empresa)</span></div>
+    <div class="sw"><div class="chip" style="background:#2a2926"></div><b>action</b><span>#2a2926 · botón principal (tinta)</span></div>
+    <div class="sw"><div class="chip" style="background:#4f4b43"></div><b>action-pressed</b><span>#4f4b43 · principal presionado</span></div>
+    <div class="sw"><div class="chip" style="background:#f7f4ec"></div><b>on-action</b><span>#f7f4ec · texto del botón principal</span></div>
+    <div class="sw"><div class="chip" style="background:#0b2780"></div><b>accent-pressed</b><span>#0b2780 · bloque de acento presionado</span></div>
     <div class="sw"><div class="chip" style="background:#1034a6"></div><b>accent-text · focus · header</b><span>#1034a6 · enlaces, anillo de foco, barra</span></div>
     <div class="sw"><div class="chip" style="background:#eae4d3"></div><b>background</b><span>#eae4d3 · fondo de pantalla</span></div>
     <div class="sw"><div class="chip" style="background:#f7f4ec"></div><b>surface</b><span>#f7f4ec · tarjetas y campos</span></div>
@@ -123,6 +126,9 @@ code{font:600 13px/1.4 var(--font-family-sans);color:var(--color-text-secondary)
     <div class="sw"><div class="chip" style="background:#7b9bff"></div><b>accent</b><span>#7b9bff</span></div>
     <div class="sw"><div class="chip" style="background:#a3b9ff"></div><b>accent-pressed</b><span>#a3b9ff</span></div>
     <div class="sw"><div class="chip" style="background:#9db3ff"></div><b>accent-text · focus</b><span>#9db3ff</span></div>
+    <div class="sw"><div class="chip" style="background:#eae4d3"></div><b>action</b><span>#eae4d3</span></div>
+    <div class="sw"><div class="chip" style="background:#cfc8b8"></div><b>action-pressed</b><span>#cfc8b8</span></div>
+    <div class="sw"><div class="chip" style="background:#171614"></div><b>on-action</b><span>#171614</span></div>
     <div class="sw"><div class="chip" style="background:#102a7a"></div><b>header</b><span>#102a7a</span></div>
     <div class="sw"><div class="chip" style="background:#171614"></div><b>background</b><span>#171614</span></div>
     <div class="sw"><div class="chip" style="background:#23221e"></div><b>surface</b><span>#23221e</span></div>

@@ -14,7 +14,8 @@ type Pair = [
   usage: string,
 ];
 
-// Verbatim from design/brand-form-language/01-sillar.html, `pairs-data`.
+// Verbatim from design/brand-form-language/01-sillar.html, `pairs-data`, plus
+// the two ink action pairs of design/action-color/03-tinta-y-azul.html.
 const PAIRS: Pair[] = [
   ['textPrimary', 'background', 4.5, 'texto'],
   ['textPrimary', 'surface', 4.5, 'texto'],
@@ -27,6 +28,8 @@ const PAIRS: Pair[] = [
   ['accentText', 'surface', 4.5, 'texto'],
   ['onAccent', 'accent', 4.5, 'texto'],
   ['onAccent', 'accentPressed', 4.5, 'texto'],
+  ['onAction', 'action', 4.5, 'texto'],
+  ['onAction', 'actionPressed', 4.5, 'texto'],
   ['onHeader', 'header', 4.5, 'texto'],
   ['onInverse', 'inverse', 4.5, 'texto'],
   ['onInverseMuted', 'inverse', 4.5, 'texto'],
@@ -46,8 +49,8 @@ const PAIRS: Pair[] = [
   ['detail', 'header', 3, 'piramidión'],
 ];
 
-test('covers the 28 pairs of the artboard', () => {
-  expect(PAIRS).toHaveLength(28);
+test('covers the 30 pairs of the artboards', () => {
+  expect(PAIRS).toHaveLength(30);
 });
 
 describe.each(['light', 'dark'] as const)('%s mode', (mode) => {

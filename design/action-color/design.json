@@ -1,0 +1,27 @@
+{
+  "title": "Color de acción",
+  "brief": "El azul hace de marca, botón principal, selección, enlaces y foco a la vez. Tres formas de separar la acción principal de la marca, en el inicio del dueño, claro y oscuro.",
+  "artboards": [
+    {
+      "file": "01-dorado-de-accion.html",
+      "title": "Dorado de acción",
+      "tradeoff": "Ya es de la marca y combina con el azul; rompe la regla de usar el dorado solo en el logo y necesita un borde oscuro sobre la crema",
+      "width": 1140,
+      "height": 860
+    },
+    {
+      "file": "02-terracota-de-obra.html",
+      "title": "Terracota de obra",
+      "tradeoff": "El botón destaca más que en las otras dos; queda cerca del naranja de aviso y del rojo de error, así que esos estados dependen de su texto e icono",
+      "width": 1140,
+      "height": 860
+    },
+    {
+      "file": "03-tinta-y-azul.html",
+      "title": "Tinta y azul",
+      "tradeoff": "La más sobria y no agrega colores; el botón destaca por contraste, no por color, y puede sentirse menos viva",
+      "width": 1140,
+      "height": 860
+    }
+  ]
+}

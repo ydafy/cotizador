@@ -34,9 +34,9 @@ export function buttonLook(
     return {
       chamfer: 'l',
       borderWidth,
-      edge: 'accentBorder',
-      fill: pressed ? 'accentPressed' : 'accent',
-      text: 'onAccent',
+      edge: 'action',
+      fill: pressed ? 'actionPressed' : 'action',
+      text: 'onAction',
     };
   }
   return {

@@ -10,9 +10,9 @@ describe('buttonLook paints each Button state in the fill, never a ripple', () =
       {
         chamfer: 'l',
         borderWidth: 'default',
-        edge: 'accentBorder',
-        fill: 'accent',
-        text: 'onAccent',
+        edge: 'action',
+        fill: 'action',
+        text: 'onAction',
       },
     ],
     [
@@ -21,9 +21,9 @@ describe('buttonLook paints each Button state in the fill, never a ripple', () =
       {
         chamfer: 'l',
         borderWidth: 'default',
-        edge: 'accentBorder',
-        fill: 'accentPressed',
-        text: 'onAccent',
+        edge: 'action',
+        fill: 'actionPressed',
+        text: 'onAction',
       },
     ],
     [

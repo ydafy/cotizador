@@ -10,6 +10,9 @@ export const colors = {
     textPrimary: '#2A2926',
     textSecondary: '#4F4B43',
     textMuted: '#5F594E',
+    action: '#2A2926',
+    actionPressed: '#4F4B43',
+    onAction: '#F7F4EC',
     accent: '#1034A6',
     accentPressed: '#0B2780',
     onAccent: '#FFFFFF',
@@ -36,6 +39,9 @@ export const colors = {
     textPrimary: '#F2EEE3',
     textSecondary: '#CFC8B8',
     textMuted: '#A8A190',
+    action: '#EAE4D3',
+    actionPressed: '#CFC8B8',
+    onAction: '#171614',
     accent: '#7B9BFF',
     accentPressed: '#A3B9FF',
     onAccent: '#0A1433',
@@ -64,6 +70,9 @@ export type ColorRole =
   | 'textPrimary'
   | 'textSecondary'
   | 'textMuted'
+  | 'action'
+  | 'actionPressed'
+  | 'onAction'
   | 'accent'
   | 'accentPressed'
   | 'onAccent'

@@ -8,10 +8,12 @@ Source: `packages/design-tokens/generated/tokens.css`
 
 | Token | Value | Usage |
 | --- | --- | --- |
-| `--color-accent` | `#1034a6` | Primary button and selection |
-| `--color-accent-border` | `#1034a6` | Edge of the primary button and selections |
-| `--color-accent-pressed` | `#0b2780` | Pressed primary button |
+| `--color-accent` | `#1034a6` | Selection and refresh spinners (company brand, ADR 0006) |
+| `--color-accent-border` | `#1034a6` | Edge of selections |
+| `--color-accent-pressed` | `#0b2780` | Pressed fill of an accent block |
 | `--color-accent-text` | `#1034a6` | Links and text actions |
+| `--color-action` | `#2a2926` | Primary button: ink, so the main action does not compete with the brand accent |
+| `--color-action-pressed` | `#4f4b43` | Pressed primary button |
 | `--color-background` | `#eae4d3` | Screen background |
 | `--color-border` | `#857c6a` | Edge of controls (3:1 on surface) |
 | `--color-danger` | `#b3261e` | Errors; status needs the owner's approval |
@@ -21,6 +23,7 @@ Source: `packages/design-tokens/generated/tokens.css`
 | `--color-header` | `#1034a6` | Top bar |
 | `--color-inverse` | `#2a2926` | Quote summary block |
 | `--color-on-accent` | `#fff` | Text on the accent |
+| `--color-on-action` | `#f7f4ec` | Text on the primary button |
 | `--color-on-header` | `#fff` | Text on the top bar |
 | `--color-on-inverse` | `#f7f4ec` | Text on the summary |
 | `--color-on-inverse-emphasis` | `#f7f4ec` | Large total on the summary |
@@ -42,6 +45,8 @@ Source: `packages/design-tokens/generated/tokens.css`, `@media (prefers-color-sc
 | `--color-accent` | `#7b9bff` |
 | `--color-accent-pressed` | `#a3b9ff` |
 | `--color-accent-text` | `#9db3ff` |
+| `--color-action` | `#eae4d3` |
+| `--color-action-pressed` | `#cfc8b8` |
 | `--color-background` | `#171614` |
 | `--color-border` | `#7d776b` |
 | `--color-danger` | `#ff8a80` |
@@ -49,6 +54,7 @@ Source: `packages/design-tokens/generated/tokens.css`, `@media (prefers-color-sc
 | `--color-focus` | `#9db3ff` |
 | `--color-header` | `#102a7a` |
 | `--color-on-accent` | `#0a1433` |
+| `--color-on-action` | `#171614` |
 | `--color-success` | `#6ccb86` |
 | `--color-surface` | `#23221e` |
 | `--color-surface-muted` | `#2e2c27` |
@@ -118,7 +124,7 @@ Source: `apps/mobile/src/shared/ui/` and `apps/mobile/src/features/team/`.
 
 - `AppHeader`: top bar in `--color-header` with the company name in `--typography-brand`, white text in both modes.
 - `Sillar`: the card and field shape. A chamfered box with a `divider` or `border` edge and a `surface` fill. Cards use `--chamfer-xl` and padding `--space-m`.
-- `Button`: primary (accent fill, on-accent text) and secondary (outlined). Typography `--typography-button`.
+- `Button`: primary (action fill, on-action text) and secondary (outlined). Typography `--typography-button`.
 - `TextField`: Sillar field with a label in `--typography-label` and input text in `--typography-input`.
 - `Pill`: small status label.
 - Screens: a scroll view on `--color-background`, padding `--space-l`, sections separated by `--space-l`, a screen title in `--typography-title`, pull to refresh, errors in `--color-danger` with a retry button, and a secondary **Regresar** button at the end.

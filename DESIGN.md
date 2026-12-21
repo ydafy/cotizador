@@ -12,6 +12,9 @@ colors:
     textPrimary: '#2A2926'
     textSecondary: '#4F4B43'
     textMuted: '#5F594E'
+    action: '#2A2926'
+    actionPressed: '#4F4B43'
+    onAction: '#F7F4EC'
     accent: '#1034A6'
     accentPressed: '#0B2780'
     onAccent: '#FFFFFF'
@@ -37,6 +40,9 @@ colors:
     textPrimary: '#F2EEE3'
     textSecondary: '#CFC8B8'
     textMuted: '#A8A190'
+    action: '#EAE4D3'
+    actionPressed: '#CFC8B8'
+    onAction: '#171614'
     accent: '#7B9BFF'
     accentPressed: '#A3B9FF'
     onAccent: '#0A1433'
@@ -126,14 +132,14 @@ rounded:
   none: 0px
 components:
   button-primary:
-    backgroundColor: '{colors.light.accent}'
-    textColor: '{colors.light.onAccent}'
+    backgroundColor: '{colors.light.action}'
+    textColor: '{colors.light.onAction}'
     typography: '{typography.button}'
     padding: '{spacing.l}'
     height: 48px
   button-primary-pressed:
-    backgroundColor: '{colors.light.accentPressed}'
-    textColor: '{colors.light.onAccent}'
+    backgroundColor: '{colors.light.actionPressed}'
+    textColor: '{colors.light.onAction}'
   button-secondary:
     backgroundColor: '{colors.light.surface}'
     textColor: '{colors.light.textPrimary}'
@@ -186,13 +192,14 @@ The form language is called Sillar, after the cut stone block. It has two ideas:
 
 ## Colors
 
-Components read the 24 semantic roles, never a hex value. Each role has a light and a dark value under `colors.light` and `colors.dark`.
+Components read the 27 semantic roles, never a hex value. Each role has a light and a dark value under `colors.light` and `colors.dark`.
 
 - **Background, surface, surfaceMuted:** the screen in limestone, cards and fields in a lighter stone, secondary zones and the slider rail in a darker one.
 - **Divider:** decorative separators. It is not held to a contrast minimum.
 - **Border:** the edge of controls, at least 3:1 on `surface`.
 - **textPrimary, textSecondary, textMuted:** main text and numbers, supporting text, captions.
-- **accent, accentPressed, onAccent, accentText, accentBorder:** Egyptian blue for the primary button and selections, its pressed fill, the text on it, links, and the edge of selected blocks.
+- **action, actionPressed, onAction:** the primary button in ink, its pressed fill, and the text on it. The accent is the company's brand and each company replaces it (ADR 0006), so the main action does not compete with it (`@design/action-color/03-tinta-y-azul.html`).
+- **accent, accentPressed, onAccent, accentText, accentBorder:** Egyptian blue for selections and refresh spinners, the pressed fill of an accent block, the text on the accent, links, and the edge of selected blocks.
 - **Focus:** the focus ring, drawn as a thicker edge.
 - **Header, onHeader:** the top bar in Egyptian blue with white text.
 - **inverse, onInverse, onInverseMuted, onInverseEmphasis:** the quote summary block in dark stone, its text, captions, and large total.
@@ -201,7 +208,7 @@ Components read the 24 semantic roles, never a hex value. Each role has a light 
 
 Dark mode keeps the same roles on a dark stone background. The accent turns a lighter Egyptian blue so it keeps contrast there, and the summary block turns into light limestone.
 
-Text needs 4.5:1 against its background. Borders, focus, and graphics need 3:1. `packages/design-tokens/test/contrast.test.ts` checks the 28 pairs of the artboard in both modes in CI. The components below reference the light roles so `designmd lint` checks their text contrast too.
+Text needs 4.5:1 against its background. Borders, focus, and graphics need 3:1. `packages/design-tokens/test/contrast.test.ts` checks the 30 pairs of the artboards in both modes in CI. The components below reference the light roles so `designmd lint` checks their text contrast too.
 
 ## Typography
 
@@ -239,7 +246,7 @@ The components live in code. Read them before you build a new one.
 - **Button:** `@apps/mobile/src/shared/ui/button.tsx`, with the roles per variant and state in `@apps/mobile/src/shared/ui/button-look.ts`.
 - **Theme:** `@apps/mobile/src/shared/theme/theme.ts` on mobile and the generated `@packages/design-tokens/generated/tokens.css` on the web admin.
 
-The `components` tokens above give the roles of each kit block from the artboard. A disabled button has a `divider` edge. A selected chip and the primary button have an `accentBorder` edge. An alert has a `danger` edge 2px wide.
+The `components` tokens above give the roles of each kit block from the artboard. A disabled button has a `divider` edge. A selected chip has an `accentBorder` edge, and the primary button has an `action` edge. An alert has a `danger` edge 2px wide.
 
 ## Do's and Don'ts
 
