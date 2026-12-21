@@ -4,5 +4,9 @@
     "lib": ["DOM", "ES2023"],
     "types": ["bun"]
   },
-  "include": ["**/*.ts", "../playwright.config.ts"]
+  "include": [
+    "**/*.ts",
+    "../playwright.config.ts",
+    "../playwright.auth.config.ts"
+  ]
 }
