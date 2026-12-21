@@ -4,9 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Icon } from '@/shared/ui/icon';
+import { ReadyMark } from '@/shared/ui/illustrations/ready-mark';
 import { Sillar } from '@/shared/ui/sillar';
-
-import { CheckIcon } from './quote-icons';
 
 /** Touch targets of ADR 0008. */
 const MIN_TOUCH = 44;
@@ -94,9 +93,8 @@ export function StickySummary({
           alignItems="center"
           gap="s"
         >
-          {guide.kind === 'ready' ? (
-            <CheckIcon color="onInverse" size={16} />
-          ) : null}
+          {/* The mark goes on this line only, never next to the total (T5). */}
+          {guide.kind === 'ready' ? <ReadyMark /> : null}
           <Text variant="body" fontWeight="600" color="onInverse">
             {guide.text}
           </Text>

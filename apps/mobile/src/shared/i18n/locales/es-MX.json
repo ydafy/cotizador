@@ -103,6 +103,7 @@
       "lengthM": "Largo",
       "widthM": "Ancho",
       "thicknessCm": "Espesor",
+      "slabDiagram": "Medidas de la losa. Largo y ancho son los lados de la losa, en metros. Espesor es el grueso de la losa, en centímetros.",
       "exact": "Volumen exacto",
       "stepLabel": "¿Cuánto cotizas?",
       "stepHints": {

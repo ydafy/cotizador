@@ -14,6 +14,10 @@ import {
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { AppHeader } from '@/shared/ui/app-header';
 import { Button } from '@/shared/ui/button';
+import {
+  CatalogErrorIllustration,
+  EmptyCatalogIllustration,
+} from '@/shared/ui/illustrations/catalog-illustrations';
 import { Notice } from '@/shared/ui/notice';
 import { Sillar } from '@/shared/ui/sillar';
 
@@ -209,20 +213,30 @@ export function NewQuoteScreen({
         return <Text variant="body">{t('quote.mixDesign.loading')}</Text>;
       case 'failed':
         return (
-          <Notice
-            title={t('quote.mixDesign.failedTitle')}
-            message={t('quote.mixDesign.failedMessage')}
-            actionLabel={t('quote.mixDesign.retry')}
-            onAction={mixDesigns.retry}
-          />
+          <Box gap="m">
+            <Box alignItems="center">
+              <CatalogErrorIllustration />
+            </Box>
+            <Notice
+              title={t('quote.mixDesign.failedTitle')}
+              message={t('quote.mixDesign.failedMessage')}
+              actionLabel={t('quote.mixDesign.retry')}
+              onAction={mixDesigns.retry}
+            />
+          </Box>
         );
       case 'ready':
         if (mixDesigns.state.designs.length === 0) {
           return (
-            <QuoteNotice
-              title={t('quote.mixDesign.emptyTitle')}
-              message={t('quote.mixDesign.emptyMessage')}
-            />
+            <Box gap="m">
+              <Box alignItems="center">
+                <EmptyCatalogIllustration />
+              </Box>
+              <QuoteNotice
+                title={t('quote.mixDesign.emptyTitle')}
+                message={t('quote.mixDesign.emptyMessage')}
+              />
+            </Box>
           );
         }
         return (
@@ -345,6 +359,12 @@ export function NewQuoteScreen({
               />
             ) : (
               <SlabCalculator
+                diagram={{
+                  lengthLabel: t('quote.volume.lengthM'),
+                  widthLabel: t('quote.volume.widthM'),
+                  thicknessLabel: t('quote.volume.thicknessCm'),
+                  label: t('quote.volume.slabDiagram'),
+                }}
                 fields={SLAB_FIELDS.map((field) => ({
                   label: t(`quote.volume.${field}`),
                   affix: t(`quote.units.${SLAB_UNITS[field]}`),
