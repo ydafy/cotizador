@@ -1,6 +1,6 @@
 # Admin desktop design (issue #147)
 
-Status: active
+Status: closed
 
 Issue #147 of roadmap #145: desktop artboards for the owner's web panel (`apps/admin`): sign-in, the app layout and the costs screens. Design only, no code in `apps/admin`. Branch `feat/admin-desktop-design`, worktree `cotizador-worktrees/admin-desktop-design`. Read `design/system.md`, `odd/tasks/costs-mix-designs.md` (S3, S4, S8, S11, S12) and the scope comment on #147 of 2026-12-20 before working here.
 
