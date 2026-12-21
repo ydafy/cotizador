@@ -8,9 +8,21 @@
     "staging": "Pruebas",
     "production": "Producción"
   },
+  "nav": {
+    "label": "Secciones",
+    "home": "Inicio",
+    "materials": "Insumos"
+  },
   "home": {
     "title": "Inicio",
     "placeholder": "Estamos preparando el panel. Pronto vas a poder administrar tu planta desde aquí."
+  },
+  "materials": {
+    "title": "Insumos"
+  },
+  "notFound": {
+    "title": "No encontramos esta página",
+    "home": "Ir a Inicio"
   },
   "configError": {
     "title": "Falta configurar el panel",

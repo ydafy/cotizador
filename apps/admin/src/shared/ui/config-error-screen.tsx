@@ -18,7 +18,7 @@ export function ConfigErrorScreen({
     <>
       <AppHeader />
       <main className="config-error" role="alert">
-        <h2 className="page__title">{t('configError.title')}</h2>
+        <h1 className="page__title">{t('configError.title')}</h1>
         <p className="page__text">{t('configError.message')}</p>
         <p className="config-error__variables">
           {t('configError.variables', {

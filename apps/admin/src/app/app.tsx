@@ -1,16 +1,25 @@
-import { HomeScreen } from '@/features/home/screens/home-screen';
+import { RouterProvider } from '@tanstack/react-router';
+
 import { envResult } from '@/shared/env';
 import { EnvProvider } from '@/shared/env-context';
 import { ConfigErrorScreen } from '@/shared/ui/config-error-screen';
 
-/** The root: the configuration error screen when the build's variables are invalid, else the panel. */
+import { createAppRouter } from './router';
+
+const router = createAppRouter();
+
+/**
+ * The root: the configuration error screen when the build's variables are
+ * invalid, else the panel's routes. T3 passes the session's `auth` here:
+ * `<RouterProvider router={router} context={{ auth }} />` (src/app/router.ts).
+ */
 export function App() {
   if (!envResult.ok) {
     return <ConfigErrorScreen invalidVariables={envResult.invalidVariables} />;
   }
   return (
     <EnvProvider env={envResult.env}>
-      <HomeScreen />
+      <RouterProvider router={router} />
     </EnvProvider>
   );
 }

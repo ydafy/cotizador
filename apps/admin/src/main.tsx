@@ -9,6 +9,10 @@ import '@/shared/theme/fonts';
 import '@cotizador/design-tokens/tokens.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/shared/theme/global.css';
+// oxlint-disable-next-line import/no-unassigned-import -- side-effect module
+import '@/shared/ui/primitives.css';
+// oxlint-disable-next-line import/no-unassigned-import -- side-effect module
+import '@/app/shell/shell.css';
 
 import { reactErrorHandler } from '@sentry/react';
 import { StrictMode } from 'react';
