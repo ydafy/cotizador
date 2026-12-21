@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 
 import { useAppTheme } from '@/shared/theme/theme';
 
-/** The Cuenta tab's stack (S6). */
+/** The Perfil tab's stack (S6, L7). */
 export default function TabStackLayout() {
   const theme = useAppTheme();
   return (

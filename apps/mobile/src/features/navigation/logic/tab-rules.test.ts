@@ -1,14 +1,24 @@
 import { describe, expect, test } from 'bun:test';
 
-import { isFormRoute, showsTabBar, tabsFor } from './tab-rules';
+import { isFormRoute, showsTabBar, startScreenFor, tabsFor } from './tab-rules';
 
-describe('tabsFor (S6: the tabs each role sees)', () => {
-  test('an owner sees Inicio, Catálogo, Equipo and Cuenta, in that order', () => {
+describe('tabsFor (S6, L7: the tabs each role sees)', () => {
+  test('an owner sees Inicio, Catálogo, Equipo and Perfil, in that order', () => {
     expect(tabsFor('owner')).toEqual(['home', 'catalog', 'team', 'account']);
   });
 
-  test('a seller sees only Inicio and Cuenta', () => {
-    expect(tabsFor('seller')).toEqual(['home', 'account']);
+  test('a seller sees only Cotizar and Perfil, in that order', () => {
+    expect(tabsFor('seller')).toEqual(['quote', 'account']);
+  });
+});
+
+describe('startScreenFor (S6, L7: the root of the first tab)', () => {
+  test('an owner starts on the home, which opens the new quote in its stack', () => {
+    expect(startScreenFor('owner')).toBe('home');
+  });
+
+  test('a seller starts on the new quote, with no greeting home', () => {
+    expect(startScreenFor('seller')).toBe('newQuote');
   });
 });
 

@@ -35,14 +35,15 @@
   },
   "tabs": {
     "home": "Inicio",
+    "quote": "Cotizar",
     "catalog": "Catálogo",
     "team": "Equipo",
-    "account": "Cuenta"
+    "account": "Perfil"
   },
   "home": {
     "greeting": "Hola, {{name}}",
     "roleAtCompany": "{{role}} · {{company}}",
-    "openAccount": "Tu cuenta",
+    "openAccount": "Tu perfil",
     "setupLater": "Cuando termines, aquí verás tus cotizaciones, tu catálogo y tu equipo.",
     "newQuoteKicker": "Cotizar",
     "newQuote": "Nueva cotización",
@@ -57,7 +58,7 @@
     }
   },
   "account": {
-    "title": "Cuenta",
+    "title": "Perfil",
     "profileLabel": "{{name}}, {{company}}, {{role}}",
     "signOut": "Cerrar sesión"
   },

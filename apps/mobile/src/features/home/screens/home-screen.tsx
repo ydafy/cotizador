@@ -14,6 +14,8 @@ import { AppHeader } from '@/shared/ui/app-header';
 import { InitialsBlock } from '@/shared/ui/initials-block';
 import { Pill } from '@/shared/ui/pill';
 
+import { HomeSkeleton } from '../components/home-skeleton';
+
 /** The 44 px touch target of ADR 0008, around the 32 px initials. */
 const MIN_TOUCH = 44;
 
@@ -28,12 +30,13 @@ function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
 }
 
 /**
- * Home, the Inicio tab. With `setup` (the owner setting up the plant, S4) it
- * shows only that, under "Hola, {nombre}", with the member's initials in the
- * header opening the account, since the tab bar is hidden. Otherwise (S1): a
- * short greeting with the role and the company, the "Nueva cotización" block,
- * and `children`, the owner's sections. A seller gets the greeting and the
- * block only.
+ * Home, the owner's Inicio tab. With `loading` (before the first read
+ * answers) it shows only the neutral home skeleton (S13), which fits either
+ * state. With `setup` (the owner setting up the plant, S4) it shows only that,
+ * under "Hola, {nombre}", with the member's initials in the header opening the
+ * profile, since the tab bar is hidden. Otherwise (S1): a short greeting with
+ * the role and the company, the "Nueva cotización" block, and `children`, the
+ * owner's sections.
  */
 export function HomeScreen({
   displayName,
@@ -42,6 +45,7 @@ export function HomeScreen({
   onNewQuote,
   onOpenAccount,
   setup,
+  loading = false,
   children,
 }: {
   displayName: string;
@@ -50,6 +54,7 @@ export function HomeScreen({
   onNewQuote: () => void;
   onOpenAccount: () => void;
   setup?: ReactNode;
+  loading?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -62,7 +67,7 @@ export function HomeScreen({
       <AppHeader>
         <Box flexDirection="row" alignItems="center" gap="s">
           <EnvBadge appEnv={appEnv} />
-          {setup ? (
+          {setup && !loading ? (
             <Pressable
               onPress={onOpenAccount}
               accessibilityRole="button"
@@ -82,7 +87,11 @@ export function HomeScreen({
         </Box>
       </AppHeader>
       <ScrollView>
-        {setup ? (
+        {loading ? (
+          <Box padding="l">
+            <HomeSkeleton />
+          </Box>
+        ) : setup ? (
           <Box padding="l" gap="l">
             <Text variant="label" color="textMuted" testID="home-greeting">
               {greeting}

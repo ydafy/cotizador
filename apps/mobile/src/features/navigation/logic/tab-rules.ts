@@ -1,14 +1,31 @@
 import type { CompanyRole } from '@/shared/supabase/types';
 
-/** The bottom tabs (S6), in their order on the bar. */
-export type AppTab = 'home' | 'catalog' | 'team' | 'account';
+/**
+ * The bottom tabs (S6, L7): Inicio, Cotizar, Catálogo, Equipo and Perfil.
+ * Inicio and Cotizar are the same first tab, the `(home)` stack, named by role.
+ */
+export type AppTab = 'home' | 'quote' | 'catalog' | 'team' | 'account';
 
 const OWNER_TABS: readonly AppTab[] = ['home', 'catalog', 'team', 'account'];
-const SELLER_TABS: readonly AppTab[] = ['home', 'account'];
+const SELLER_TABS: readonly AppTab[] = ['quote', 'account'];
 
-/** The tabs a role sees: Catálogo and Equipo are the owner's only (S6). */
+/**
+ * The tabs a role sees, in their order on the bar (S6, L7): an owner has
+ * Inicio, Catálogo, Equipo and Perfil; a seller Cotizar and Perfil.
+ */
 export const tabsFor = (role: CompanyRole): readonly AppTab[] =>
   role === 'owner' ? OWNER_TABS : SELLER_TABS;
+
+/** What the first tab's stack opens on. */
+export type StartScreen = 'home' | 'newQuote';
+
+/**
+ * The root of the first tab (S6, L7): an owner's Inicio opens on the home,
+ * whose "Nueva cotización" opens the quote in its stack; a seller's Cotizar
+ * opens on the new quote itself, with no greeting home.
+ */
+export const startScreenFor = (role: CompanyRole): StartScreen =>
+  role === 'owner' ? 'home' : 'newQuote';
 
 /**
  * What the owner's home reports about the setup, the same values as the setup

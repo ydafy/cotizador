@@ -61,7 +61,9 @@ type StepChoice = 'below' | 'above' | 'only';
  * numbered sections and a summary fixed at the bottom that names the next
  * missing item and jumps to it. The total says "Precio pendiente" (S2, S3);
  * nothing is saved, because quotes have no table yet. The mix designs come
- * from the catalog the route passes (S1.4).
+ * from the catalog the route passes (S1.4). `onBack` shows "Volver al
+ * inicio", for an owner who opened it from the home; a seller's Cotizar tab
+ * opens on it, with nowhere to go back to (L7).
  */
 export function NewQuoteScreen({
   catalog,
@@ -69,7 +71,7 @@ export function NewQuoteScreen({
 }: {
   /** Pass a stable catalog: a new one reads the mix designs again. */
   catalog: MixDesignCatalog;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useAppTheme();
@@ -376,11 +378,13 @@ export function NewQuoteScreen({
             />
           </QuoteSection>
 
-          <Button
-            variant="secondary"
-            label={t('quote.back')}
-            onPress={onBack}
-          />
+          {onBack ? (
+            <Button
+              variant="secondary"
+              label={t('quote.back')}
+              onPress={onBack}
+            />
+          ) : null}
         </Box>
       </ScrollView>
 

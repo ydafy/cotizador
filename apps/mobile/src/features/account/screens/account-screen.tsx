@@ -10,7 +10,7 @@ import { ScreenHeader } from '@/shared/ui/screen-header';
 import { ProfileCard } from '../components/profile-card';
 
 /**
- * The Cuenta tab (S2, S6): the profile card on top, then "Cerrar sesión".
+ * The Perfil tab (S2, S6, L7): the profile card on top, then "Cerrar sesión".
  * `onBack` shows the back button, for an owner who came from the home's
  * initials while setting up the plant, with no tab bar to leave by.
  */

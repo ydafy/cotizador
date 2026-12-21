@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import { useMember } from '@/features/auth/hooks/session-provider';
 import { HomeScreen } from '@/features/home/screens/home-screen';
 import { useReportSetupMode } from '@/features/navigation/hooks/setup-mode-context';
+import { startScreenFor } from '@/features/navigation/logic/tab-rules';
+import { MemberNewQuote } from '@/features/quote/screens/member-new-quote';
 import { canSetUpPlant } from '@/features/setup/logic/setup-rules';
 import {
   SetupHomeSection,
@@ -32,12 +34,17 @@ export default function Index() {
     return null;
   }
   const { member } = session;
+  // A seller's Cotizar tab opens on the new quote, with no home (L7).
+  if (startScreenFor(member.role) === 'newQuote') {
+    return <MemberNewQuote />;
+  }
   const home = (parts: OwnerHomeParts) => (
     <HomeScreen
       displayName={member.displayName}
       companyName={member.companyName}
       role={member.role}
       setup={parts.setup}
+      loading={parts.loading}
       onNewQuote={() => {
         router.push('/quote/new');
       }}

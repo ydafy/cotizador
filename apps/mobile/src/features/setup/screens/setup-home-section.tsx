@@ -6,7 +6,6 @@ import { Notice } from '@/shared/ui/notice';
 
 import { AttentionList } from '../components/attention-list';
 import { PlantFigures } from '../components/plant-figures';
-import { SetupCardSkeleton } from '../components/setup-card-skeleton';
 import { SetupCard } from '../components/setup-card';
 import { useSetup } from '../hooks/use-setup';
 import { inSetupMode, type SetupMode } from '../logic/setup-progress';
@@ -18,6 +17,8 @@ export interface OwnerHomeParts {
    * content of the home (S4). Undefined once the plant is set up.
    */
   setup?: ReactNode;
+  /** Before the first answer: the home shows only its neutral skeleton (S13). */
+  loading?: boolean;
   /** Once set up, or when the first read failed: what goes below "Nueva cotización" (S1). */
   sections?: ReactNode;
 }
@@ -67,11 +68,10 @@ export function SetupHomeSection({
 
   if (setup === null) {
     // Before the first answer the tab bar stays hidden, as in setup mode, and
-    // the setup card's shape shows (S13); a first read that failed shows the
-    // home with the error and the tabs.
-    return error
-      ? children({ sections: notice })
-      : children({ setup: <SetupCardSkeleton /> });
+    // the home's neutral shape shows (S13), since it is not known yet whether
+    // the setup card or the set-up home follows; a first read that failed
+    // shows the home with the error and the tabs.
+    return error ? children({ sections: notice }) : children({ loading: true });
   }
   if (inSetupMode(setup.summary) && setup.progress !== 'complete') {
     return children({

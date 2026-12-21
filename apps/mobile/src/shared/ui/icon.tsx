@@ -16,6 +16,12 @@ const ICONS = {
   check: [{ d: 'M4 10.5l4 4 8-9' }],
   // The tab bar's symbols (design/owner-home), redrawn on the same grid.
   home: [{ d: 'M3 9.5 10 3.5l7 6V17h-4.5v-5h-5v5H3z' }],
+  // A sheet with a folded corner and two lines: the seller's Cotizar tab.
+  quote: [
+    { d: 'M4.5 2.5h7.5l3.5 3.5v11.5h-11z' },
+    { d: 'M12 2.5V6h3.5' },
+    { d: 'M7.5 10.5h5M7.5 13.5h5' },
+  ],
   catalog: [{ d: 'M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z' }],
   team: [
     { d: 'M5 6.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0' },
