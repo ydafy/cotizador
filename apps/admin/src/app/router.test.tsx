@@ -51,6 +51,15 @@ const routerAt = (path: string, auth: RouterAuth = openAuth) =>
     auth,
   });
 
+// The gate fails closed: a router built without its auth does not compile.
+const ungatedRouter = () =>
+  // @ts-expect-error auth is required
+  createAppRouter({});
+
+test('createAppRouter requires its auth', () => {
+  expect(ungatedRouter).toBeInstanceOf(Function);
+});
+
 /**
  * The ids of the routes that match `path`, outermost first, after the router
  * loads it. Bun has no `document`, so the router would act as a server and

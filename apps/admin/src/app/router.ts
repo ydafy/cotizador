@@ -88,11 +88,18 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([homeRoute, materialsRoute]),
 ]);
 
-/** The panel's router. Tests pass a memory history; the app uses the browser's. */
+/**
+ * The panel's router. `auth` is required, so a caller cannot build a router
+ * without the gate by leaving it out. Tests pass a memory history; the app
+ * uses the browser's.
+ */
 export function createAppRouter({
-  auth = openAuth,
+  auth,
   history,
-}: { auth?: RouterAuth; history?: RouterHistory } = {}) {
+}: {
+  auth: RouterAuth;
+  history?: RouterHistory;
+}) {
   return createRouter({
     routeTree,
     context: { auth },
