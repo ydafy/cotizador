@@ -21,7 +21,7 @@ import {
 import { useSupabase } from '@/shared/supabase/supabase-context';
 
 import { reportAuthFailure } from '../lib/report-auth-failure';
-import { showsSignOutFailed } from '../logic/sign-out-notice';
+import { failedForAfter, showsSignOutFailed } from '../logic/sign-out-notice';
 
 export interface SessionValue {
   state: SessionState;
@@ -56,7 +56,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange((_event, session) => {
-      dispatch({ type: 'session', userId: session?.user.id ?? null });
+      const sessionUserId = session?.user.id ?? null;
+      dispatch({ type: 'session', userId: sessionUserId });
+      setSignOutFailedFor((failedFor) =>
+        failedForAfter(failedFor, sessionUserId),
+      );
     });
     return () => {
       subscription.unsubscribe();
