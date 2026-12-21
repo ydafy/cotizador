@@ -10,9 +10,9 @@ import { Button } from '@/shared/ui/button';
 import { TextField } from '@/shared/ui/text-field';
 
 import { AuthLayout } from '../components/auth-layout';
-import { sendFirstCode } from '../lib/auth-api';
+import { sendFirstCode } from '@cotizador/auth/auth-api';
 import { reportAuthFailure } from '../lib/report-auth-failure';
-import { initialChannel, type SendChannel } from '../logic/send-channel';
+import { initialChannel, type SendChannel } from '@cotizador/auth/send-channel';
 
 /** Sign-in, step 1: the phone number. The code goes by WhatsApp first (S2). */
 export function PhoneScreen({

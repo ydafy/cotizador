@@ -1,7 +1,7 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 
 import { parsePhone } from '@/shared/phone';
-import { parseSendChannel } from '@/features/auth/logic/send-channel';
+import { parseSendChannel } from '@cotizador/auth/send-channel';
 import { CodeScreen } from '@/features/auth/screens/code-screen';
 
 export default function VerifyCode() {

@@ -9,14 +9,14 @@ import { Button } from '@/shared/ui/button';
 import { TextField } from '@/shared/ui/text-field';
 
 import { AuthLayout } from '../components/auth-layout';
-import { sendCode, verifyCode } from '../lib/auth-api';
+import { sendCode, verifyCode } from '@cotizador/auth/auth-api';
 import { reportAuthFailure } from '../lib/report-auth-failure';
-import { parseCode, secondsUntilResend } from '../logic/otp-code';
-import { mayHaveSent, type SendChannel } from '../logic/send-channel';
+import { parseCode, secondsUntilResend } from '@cotizador/auth/otp-code';
+import { mayHaveSent, type SendChannel } from '@cotizador/auth/send-channel';
 import {
   createCodeAutoSubmit,
   type VerifyOutcome,
-} from '../logic/submit-guard';
+} from '@cotizador/auth/submit-guard';
 
 /**
  * Sign-in, step 2: the 6-digit code. Android fills it from the SMS, iOS offers

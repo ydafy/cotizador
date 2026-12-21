@@ -1,0 +1,35 @@
+{
+  "name": "@cotizador/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./auth-api": "./src/auth-api.ts",
+    "./auth-error": "./src/auth-error.ts",
+    "./failure-report": "./src/failure-report.ts",
+    "./membership": "./src/membership.ts",
+    "./otp-code": "./src/otp-code.ts",
+    "./request-timeout": "./src/request-timeout.ts",
+    "./send-channel": "./src/send-channel.ts",
+    "./session-state": "./src/session-state.ts",
+    "./submit-guard": "./src/submit-guard.ts",
+    "./types": "./src/types.ts"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@cotizador/db-types": "workspace:*",
+    "@supabase/supabase-js": "2.120.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cotizador/tsconfig": "workspace:*",
+    "@types/bun": "1.4.5",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "6.0.3"
+  }
+}

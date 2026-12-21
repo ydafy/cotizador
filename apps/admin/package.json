@@ -12,12 +12,18 @@
     "test": "bun test src"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@cotizador/auth": "workspace:*",
     "@cotizador/design-tokens": "workspace:*",
     "@fontsource/roboto-slab": "5.3.1",
+    "@hookform/resolvers": "7.0.16",
     "@sentry/react": "11.25.0",
+    "@supabase/supabase-js": "2.120.0",
+    "@tanstack/react-router": "1.171.0",
     "i18next": "27.2.11",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-hook-form": "7.93.0",
     "react-i18next": "18.0.3",
     "zod": "4.6.7"
   },

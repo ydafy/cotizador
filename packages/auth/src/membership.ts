@@ -1,7 +1,7 @@
 import { Constants } from '@cotizador/db-types';
 import { z } from 'zod';
 
-import type { CompanyRole } from '@/shared/supabase/types';
+import type { CompanyRole } from './types';
 
 import { authErrorKey, type AuthErrorKey } from './auth-error';
 

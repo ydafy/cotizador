@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { isRequestTimeout } from '@/shared/supabase/request-timeout';
+import { isRequestTimeout } from './request-timeout';
 
 /** The user message for a failed step; each one is a key under auth.errors in es-MX. */
 export type AuthErrorKey =

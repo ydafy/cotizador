@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { AppEnv } from '@/shared/env';
+import type { AppEnv } from './types';
 
 import type { AuthErrorKey } from './auth-error';
 
