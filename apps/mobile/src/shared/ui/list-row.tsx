@@ -71,7 +71,7 @@ export function ListRow({
                     {title}
                   </Text>
                 </Box>
-                <Pill label={badge} />
+                <Pill label={badge} size="compact" />
               </Box>
             ) : (
               <Text variant="body" fontWeight="700">

@@ -28,6 +28,7 @@ import { EnvProvider } from '@/shared/env-context';
 import { SupabaseProvider } from '@/shared/supabase/supabase-context';
 import { fontAssets } from '@/shared/theme/fonts';
 import { darkTheme, lightTheme, useAppTheme } from '@/shared/theme/theme';
+import { ToastProvider } from '@/shared/toast';
 import { ConfigErrorScreen } from '@/shared/ui/config-error-screen';
 
 void SplashScreen.preventAutoHideAsync();
@@ -57,17 +58,20 @@ function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider theme={theme}>
-        {envResult.ok ? (
-          <EnvProvider env={envResult.env}>
-            <SupabaseProvider>
-              <SessionProvider>
-                <VersionGatedStack />
-              </SessionProvider>
-            </SupabaseProvider>
-          </EnvProvider>
-        ) : (
-          <ConfigErrorScreen invalidVariables={envResult.invalidVariables} />
-        )}
+        {/* Over every screen, so a toast stays while the owner moves on (S14). */}
+        <ToastProvider>
+          {envResult.ok ? (
+            <EnvProvider env={envResult.env}>
+              <SupabaseProvider>
+                <SessionProvider>
+                  <VersionGatedStack />
+                </SessionProvider>
+              </SupabaseProvider>
+            </EnvProvider>
+          ) : (
+            <ConfigErrorScreen invalidVariables={envResult.invalidVariables} />
+          )}
+        </ToastProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
