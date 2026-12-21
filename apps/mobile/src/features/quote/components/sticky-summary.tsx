@@ -1,4 +1,5 @@
 import { typography } from '@cotizador/design-tokens';
+import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -6,6 +7,8 @@ import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Icon } from '@/shared/ui/icon';
 import { ReadyMark } from '@/shared/ui/illustrations/ready-mark';
 import { Sillar } from '@/shared/ui/sillar';
+
+import { dockBottom, dockClearance } from '../logic/dock-layout';
 
 /** Touch targets of ADR 0008. */
 const MIN_TOUCH = 44;
@@ -17,8 +20,10 @@ export type SummaryGuide =
   | { kind: 'blocked'; text: string };
 
 /**
- * The summary fixed at the bottom of the quote (the artboard's `.q-sum`), a
- * dark inverse block. Its top line names the next missing item and jumps to
+ * The summary floating at the bottom of the quote (the artboard's `.q-sum`),
+ * a chamfered inverse dock inset from the edges of the screen (T6), above the
+ * safe area or a bar under it. It reports how far its top sits from the
+ * bottom of the screen, so the scroll content can end above it. Its top line names the next missing item and jumps to
  * it, or says the quote is ready. Below, what was chosen and the price, which
  * says "Precio pendiente" until a tariff exists (S3). Tapping it opens the
  * customer summary. Screen readers hear it change, as a status.
@@ -32,6 +37,8 @@ export function StickySummary({
   priceHint,
   openLabel,
   onOpen,
+  bottomOffset = 0,
+  onClearanceChange,
 }: {
   guide: SummaryGuide;
   onGo: () => void;
@@ -42,15 +49,43 @@ export function StickySummary({
   openLabel: string;
   /** Undefined when the summary cannot open, such as with no mix designs. */
   onOpen?: () => void;
+  /** The height of a bar under the dock, such as a tab bar; 0 for none. */
+  bottomOffset?: number;
+  /** The distance from the bottom of the screen to the top of the dock. */
+  onClearanceChange?: (clearance: number) => void;
 }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const [height, setHeight] = useState(0);
+  const bottom = dockBottom({
+    safeAreaBottom: insets.bottom,
+    bottomOffset,
+    gap: theme.spacing.s,
+    minGap: theme.spacing.m,
+  });
+  const clearance = dockClearance(height, bottom);
+  useEffect(() => {
+    // A dock that remounts after the keyboard keeps the last space until it is measured.
+    if (clearance > 0) {
+      onClearanceChange?.(clearance);
+    }
+  }, [clearance, onClearanceChange]);
   return (
-    <Box
-      backgroundColor="inverse"
+    <Sillar
+      chamfer="xl"
+      edge="inverse"
+      fill="inverse"
       paddingHorizontal="l"
-      paddingTop="s"
-      style={{ paddingBottom: insets.bottom + theme.spacing.l }}
+      paddingVertical="m"
+      style={{
+        position: 'absolute',
+        left: theme.spacing.m,
+        right: theme.spacing.m,
+        bottom,
+      }}
+      onLayout={(event) => {
+        setHeight(event.nativeEvent.layout.height);
+      }}
       role="status"
       accessibilityLiveRegion="polite"
     >
@@ -149,6 +184,6 @@ export function StickySummary({
           </Text>
         </Box>
       </Pressable>
-    </Box>
+    </Sillar>
   );
 }

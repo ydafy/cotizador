@@ -1,3 +1,4 @@
+import { typography } from '@cotizador/design-tokens';
 import { StatusBar } from 'expo-status-bar';
 import { useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +35,7 @@ import { SwitchRow } from '../components/switch-row';
 import { useKeyboardVisible } from '../hooks/use-keyboard-visible';
 import { useMixDesignCatalog } from '../hooks/use-mix-design-catalog';
 import type { MixDesignCatalog } from '../lib/mix-design-catalog';
+import { dockOverlap } from '../logic/dock-layout';
 import { scrollToReveal } from '../logic/keyboard-scroll';
 import { filterMixDesigns } from '../logic/mix-design';
 import {
@@ -89,11 +91,16 @@ export function NewQuoteScreen({
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [target, setTarget] = useState<RequiredSection | null>(null);
   const keyboardVisible = useKeyboardVisible();
+  // How far the top of the floating summary sits from the bottom of the screen.
+  const [dockClearance, setDockClearance] = useState(0);
+  const dockSpace = keyboardVisible ? 0 : dockClearance;
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentRef = useRef<HostInstance>(null);
   const scrollY = useRef(0);
   const viewportHeight = useRef(0);
+  const viewportBottom = useRef(0);
+  const screenHeight = useRef(0);
   const sectionY = useRef<Partial<Record<QuoteSectionKey, number>>>({});
   const mixButtonRef = useRef<HostInstance>(null);
   const directRef = useRef<TextInputInstance>(null);
@@ -126,7 +133,8 @@ export function NewQuoteScreen({
 
   /**
    * Scrolls the focused field into the visible part of the scroll view. While
-   * the keyboard is open, that part ends at the keyboard (T3).
+   * the keyboard is open, that part ends at the keyboard (T3); otherwise it
+   * ends at the floating summary (T6).
    */
   const revealFocusedField = () => {
     const input = TextInput.State.currentlyFocusedInput();
@@ -137,9 +145,17 @@ export function NewQuoteScreen({
     input.measureLayout(
       content,
       (_left, top, _width, height) => {
+        const covered = dockOverlap({
+          viewportBottom: viewportBottom.current,
+          screenHeight: screenHeight.current,
+          clearance: dockSpace,
+        });
         const y = scrollToReveal(
           { top, bottom: top + height },
-          { scrollY: scrollY.current, height: viewportHeight.current },
+          {
+            scrollY: scrollY.current,
+            height: viewportHeight.current - covered,
+          },
           theme.spacing.l,
         );
         if (y !== null) {
@@ -289,6 +305,9 @@ export function NewQuoteScreen({
     <KeyboardAvoidingView
       behavior="padding"
       style={{ flex: 1, backgroundColor: theme.colors.background }}
+      onLayout={(event) => {
+        screenHeight.current = event.nativeEvent.layout.height;
+      }}
     >
       {/* The header is dark blue in both modes, so the status bar text is always light. */}
       <StatusBar style="light" />
@@ -302,12 +321,25 @@ export function NewQuoteScreen({
         }}
         onLayout={(event) => {
           // The keyboard opening shrinks the scroll view and hides the summary.
-          viewportHeight.current = event.nativeEvent.layout.height;
+          const { y, height } = event.nativeEvent.layout;
+          viewportHeight.current = height;
+          viewportBottom.current = y + height;
           revealFocusedField();
         }}
       >
-        <Box ref={contentRef} padding="l" gap="xl">
-          <Text variant="title" accessibilityRole="header">
+        <Box
+          ref={contentRef}
+          padding="l"
+          gap="xl"
+          // The last field and "Volver" scroll fully above the floating summary.
+          style={{ paddingBottom: dockSpace + theme.spacing.l }}
+        >
+          <Text
+            variant="display"
+            fontSize={typography.heading.fontSize}
+            lineHeight={typography.heading.lineHeight}
+            accessibilityRole="header"
+          >
             {t('quote.title')}
           </Text>
 
@@ -471,6 +503,7 @@ export function NewQuoteScreen({
           priceText={t('quote.summary.pricePending')}
           priceHint={t('quote.summary.pricePendingHint')}
           openLabel={t('quote.summary.open')}
+          onClearanceChange={setDockClearance}
           onOpen={
             catalogEmpty
               ? undefined
