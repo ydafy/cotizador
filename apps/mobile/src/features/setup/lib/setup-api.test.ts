@@ -15,23 +15,28 @@ const answer = (path: string) => {
   if (path === '/rest/v1/material_prices') {
     return json(200, [{ material_id: CEMENT, valid_from: '2026-12-01' }]);
   }
-  return json(200, [{ id: MIX, archived_at: null }]);
+  if (path === '/rest/v1/mix_design_lines') {
+    return json(200, [{ mix_design_id: MIX, material_id: CEMENT }]);
+  }
+  return json(200, [{ id: MIX, name: "f'c 250", archived_at: null }]);
 };
 
 describe('loadSetupFacts', () => {
-  test("reads the company's materials, price dates and mix designs, and nothing else", async () => {
+  test("reads the company's materials, price dates, mix designs and their lines, and nothing else", async () => {
     const { client, requests } = fakeClient(({ path }) => answer(path));
     expect(await loadSetupFacts(client, COMPANY)).toEqual({
       ok: true,
       facts: {
         materials: [{ id: CEMENT, name: 'Cemento CPC 40' }],
         prices: [{ materialId: CEMENT, validFrom: '2026-12-01' }],
-        mixDesigns: [{ id: MIX, archivedAt: null }],
+        mixDesigns: [{ id: MIX, name: "f'c 250", archivedAt: null }],
+        lines: [{ mixDesignId: MIX, materialId: CEMENT }],
       },
     });
     expect(requests.map((r) => r.path).sort()).toEqual([
       '/rest/v1/material_prices',
       '/rest/v1/materials',
+      '/rest/v1/mix_design_lines',
       '/rest/v1/mix_designs',
     ]);
     for (const request of requests) {
@@ -41,6 +46,11 @@ describe('loadSetupFacts', () => {
     // No price amount and no cost is read for the summary (S8).
     const prices = requests.find((r) => r.path === '/rest/v1/material_prices');
     expect(prices?.query.get('select')).toBe('material_id,valid_from');
+    // A line's quantity is not needed to know which materials it uses.
+    const lines = requests.find((r) => r.path === '/rest/v1/mix_design_lines');
+    expect(lines?.query.get('select')).toBe('mix_design_id,material_id');
+    const mixes = requests.find((r) => r.path === '/rest/v1/mix_designs');
+    expect(mixes?.query.get('select')).toBe('id,name,archived_at');
   });
 
   test('reads every row past the 1,000-row cap, page by page', async () => {
@@ -56,7 +66,12 @@ describe('loadSetupFacts', () => {
       })),
       mix_designs: Array.from({ length: 1001 }, () => ({
         id: crypto.randomUUID(),
+        name: "f'c 250",
         archived_at: null,
+      })),
+      mix_design_lines: Array.from({ length: 1001 }, () => ({
+        mix_design_id: crypto.randomUUID(),
+        material_id: crypto.randomUUID(),
       })),
     };
     const { client, requests } = fakeClient(({ path, query }) =>
@@ -66,6 +81,7 @@ describe('loadSetupFacts', () => {
     expect(result.ok && result.facts.materials.length).toBe(1001);
     expect(result.ok && result.facts.prices.length).toBe(1001);
     expect(result.ok && result.facts.mixDesigns.length).toBe(1001);
+    expect(result.ok && result.facts.lines.length).toBe(1001);
     for (const table of Object.keys(tables)) {
       const pages = requests.filter((r) => r.path === `/rest/v1/${table}`);
       expect(pages.map((r) => r.query.get('offset'))).toEqual(['0', '1000']);
@@ -75,10 +91,33 @@ describe('loadSetupFacts', () => {
   test('a row the app cannot read is unknown, with a report', async () => {
     const { client } = fakeClient(({ path }) =>
       path === '/rest/v1/mix_designs'
-        ? json(200, [{ id: 'not-a-uuid', archived_at: null }])
+        ? json(200, [{ id: 'not-a-uuid', name: "f'c 250", archived_at: null }])
         : answer(path),
     );
     expect(await loadSetupFacts(client, COMPANY)).toEqual({
+      ok: false,
+      error: 'unknown',
+      report: { step: 'load', status: 200 },
+    });
+  });
+
+  test('a mix design without its name or a line the app cannot read is unknown', async () => {
+    const unnamed = fakeClient(({ path }) =>
+      path === '/rest/v1/mix_designs'
+        ? json(200, [{ id: MIX, name: '', archived_at: null }])
+        : answer(path),
+    );
+    expect(await loadSetupFacts(unnamed.client, COMPANY)).toEqual({
+      ok: false,
+      error: 'unknown',
+      report: { step: 'load', status: 200 },
+    });
+    const badLine = fakeClient(({ path }) =>
+      path === '/rest/v1/mix_design_lines'
+        ? json(200, [{ mix_design_id: MIX, material_id: 'not-a-uuid' }])
+        : answer(path),
+    );
+    expect(await loadSetupFacts(badLine.client, COMPANY)).toEqual({
       ok: false,
       error: 'unknown',
       report: { step: 'load', status: 200 },

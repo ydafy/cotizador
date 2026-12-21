@@ -335,8 +335,8 @@ describe('pendingItems (S5: "Necesita tu atención")', () => {
         TODAY,
       ),
     ).toEqual({
-      materialsWithoutPrice: { count: 0, names: [] },
-      mixDesignsWithoutPrice: { count: 0, names: [] },
+      materialsWithoutPrice: { count: 0, names: [], id: null },
+      mixDesignsWithoutPrice: { count: 0, names: [], id: null },
     });
   });
 
@@ -349,7 +349,7 @@ describe('pendingItems (S5: "Necesita tu atención")', () => {
         }),
         TODAY,
       ).materialsWithoutPrice,
-    ).toEqual({ count: 1, names: ['Arena de río'] });
+    ).toEqual({ count: 1, names: ['Arena de río'], id: sand.id });
   });
 
   test('three materials without a price: the count and the first two names', () => {
@@ -361,7 +361,7 @@ describe('pendingItems (S5: "Necesita tu atención")', () => {
         }),
         TODAY,
       ).materialsWithoutPrice,
-    ).toEqual({ count: 3, names: ['Agua', 'Arena de río'] });
+    ).toEqual({ count: 3, names: ['Agua', 'Arena de río'], id: null });
   });
 
   test('a material whose only price is scheduled has no current price', () => {
@@ -372,12 +372,14 @@ describe('pendingItems (S5: "Necesita tu atención")', () => {
     expect(pendingItems(scheduledOnly, TODAY).materialsWithoutPrice).toEqual({
       count: 1,
       names: ['Cemento CPC 40'],
+      id: cement.id,
     });
     expect(
       pendingItems(scheduledOnly, '2026-12-19').materialsWithoutPrice,
     ).toEqual({
       count: 0,
       names: [],
+      id: null,
     });
   });
 
@@ -404,7 +406,21 @@ describe('pendingItems (S5: "Necesita tu atención")', () => {
         }),
         TODAY,
       ).mixDesignsWithoutPrice,
-    ).toEqual({ count: 2, names: ["f'c 250"] });
+    ).toEqual({ count: 2, names: ["f'c 250"], id: null });
+  });
+
+  test('one active mix design that uses a material without a price: its id, to open it', () => {
+    expect(
+      pendingItems(
+        pending({
+          materials: [cement, sand],
+          prices: [price(cement.id, '2026-12-01')],
+          mixDesigns: [mix('x-300', "f'c 300"), mix('x-250', "f'c 250")],
+          lines: [line('x-300', cement.id), line('x-250', sand.id)],
+        }),
+        TODAY,
+      ).mixDesignsWithoutPrice,
+    ).toEqual({ count: 1, names: ["f'c 250"], id: 'x-250' });
   });
 });
 

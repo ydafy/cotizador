@@ -162,6 +162,8 @@ export interface PendingFacts {
 export interface PendingItem {
   count: number;
   names: string[];
+  /** The one that needs the fix when it is the only one, to open it; else null. */
+  id: string | null;
 }
 
 /** "Necesita tu atención" (S5). A count of 0 shows no item. */
@@ -172,12 +174,16 @@ export interface PendingItems {
   mixDesignsWithoutPrice: PendingItem;
 }
 
-const pendingItem = (names: string[], shown: number): PendingItem => ({
-  count: names.length,
-  names: sortedCopy(names, (a, b) => a.localeCompare(b, 'es-MX')).slice(
-    0,
-    shown,
-  ),
+const pendingItem = (
+  entries: readonly { id: string; name: string }[],
+  shown: number,
+): PendingItem => ({
+  count: entries.length,
+  names: sortedCopy(
+    entries.map((entry) => entry.name),
+    (a, b) => a.localeCompare(b, 'es-MX'),
+  ).slice(0, shown),
+  id: entries.length === 1 ? (entries[0]?.id ?? null) : null,
 });
 
 /** The home's pending items as of `today` (the device's local date). */
@@ -197,14 +203,8 @@ export const pendingItems = (
     (mix) => mix.archivedAt === null && affected.has(mix.id),
   );
   return {
-    materialsWithoutPrice: pendingItem(
-      unpriced.map((m) => m.name),
-      2,
-    ),
-    mixDesignsWithoutPrice: pendingItem(
-      mixes.map((mix) => mix.name),
-      1,
-    ),
+    materialsWithoutPrice: pendingItem(unpriced, 2),
+    mixDesignsWithoutPrice: pendingItem(mixes, 1),
   };
 };
 
