@@ -20,29 +20,29 @@ export interface Account {
 }
 
 export const OWNER: Account = {
-  typed: '55 0000 0002',
-  e164: '+525500000002',
-  masked: '+52 55 •••• 0002',
-  code: '222222',
+  typed: '55 0000 0012',
+  e164: '+525500000012',
+  masked: '+52 55 •••• 0012',
+  code: '120012',
   name: 'Olga Panel',
   role: 'owner',
 };
 
 export const SELLER: Account = {
-  typed: '55 0000 0001',
-  e164: '+525500000001',
-  masked: '+52 55 •••• 0001',
-  code: '111111',
+  typed: '55 0000 0011',
+  e164: '+525500000011',
+  masked: '+52 55 •••• 0011',
+  code: '110011',
   name: 'Sergio Panel',
   role: 'seller',
 };
 
 /** Signs in only as far as a wrong code: Auth sends its code, the test types another. */
 export const WRONG_CODE: Account = {
-  typed: '55 0000 0003',
-  e164: '+525500000003',
-  masked: '+52 55 •••• 0003',
-  code: '333333',
+  typed: '55 0000 0013',
+  e164: '+525500000013',
+  masked: '+52 55 •••• 0013',
+  code: '130013',
   name: 'Rosa Panel',
   role: 'seller',
 };

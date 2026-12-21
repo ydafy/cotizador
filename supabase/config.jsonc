@@ -101,6 +101,11 @@
         "525500000001": "111111",
         "525500000002": "222222",
         "525500000003": "333333",
+        // Only the admin sign-in e2e (e2e/admin-auth), so it never waits on the
+        // 60 s per-number limit after the harnesses or the mobile e2e use 0001-0003.
+        "525500000011": "110011",
+        "525500000012": "120012",
+        "525500000013": "130013",
       },
     },
 
