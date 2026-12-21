@@ -21,6 +21,7 @@ import {
 import { useSupabase } from '@/shared/supabase/supabase-context';
 
 import { reportAuthFailure } from '../lib/report-auth-failure';
+import { showsSignOutFailed } from '../logic/sign-out-notice';
 
 export interface SessionValue {
   state: SessionState;
@@ -44,8 +45,10 @@ export const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useSupabase();
   const [model, dispatch] = useReducer(sessionReducer, initialSession);
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  // The user whose last sign-out failed, so the notice never follows another user.
+  const [signOutFailedFor, setSignOutFailedFor] = useState<string | null>(null);
   const { userId, generation, attempt } = model;
+  const signOutFailed = showsSignOutFailed(signOutFailedFor, userId ?? null);
 
   useEffect(() => {
     // Supabase calls inside this callback can deadlock the client, so it only
@@ -81,16 +84,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // reported SIGNED_OUT. One that failed tells the user that the session is
   // still open in this browser.
   const handleSignOut = useCallback(() => {
-    setSignOutFailed(false);
+    setSignOutFailedFor(null);
     void signOut(client).then((result) => {
       if (result.ok) {
         dispatch({ type: 'session', userId: null });
         return;
       }
       reportAuthFailure(result.report);
-      setSignOutFailed(true);
+      setSignOutFailedFor(userId ?? null);
     });
-  }, [client]);
+  }, [client, userId]);
   const retry = useCallback(() => {
     dispatch({ type: 'retry' });
   }, []);
