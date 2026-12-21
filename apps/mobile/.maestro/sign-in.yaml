@@ -1,8 +1,10 @@
-# An invited seller signs in with a test number and sees the company's home.
-# scripts/dev/mobile-e2e.ts seeds the invitation and passes PHONE, CODE and
-# COMPANY. Elements are selected by testID; Maestro waits for them by itself.
+# An invited seller signs in with a test number, lands on the Cotizar tab (the
+# new quote, odd/tasks/owner-home-tabs.md, S6 and L7), and finds the company
+# and the role on the Perfil tab. scripts/dev/mobile-e2e.ts seeds the
+# invitation and passes PHONE, CODE and COMPANY. Elements are selected by
+# testID; Maestro waits for them by itself.
 appId: mx.cotizador.app.e2e
-name: An invited seller signs in and sees the home
+name: An invited seller signs in and lands on Cotizar
 tags:
   - auth
 ---
@@ -21,10 +23,32 @@ tags:
     id: code-input
 # Six digits submit the code by themselves.
 - inputText: ${CODE}
+# A seller has two tabs, Cotizar and Perfil, and Cotizar opens on the new quote.
 - extendedWaitUntil:
     visible:
-      id: home-greeting
+      id: tab-quote
+      text: Cotizar
+    timeout: 20000
+- extendedWaitUntil:
+    visible: Nueva cotización
     timeout: 20000
 - assertVisible:
-    id: home-company
+    id: tab-account
+    text: Perfil
+- assertNotVisible:
+    id: tab-home
+- assertNotVisible:
+    id: tab-catalog
+- assertNotVisible:
+    id: tab-team
+# Perfil shows the member's company and role.
+- tapOn:
+    id: tab-account
+- extendedWaitUntil:
+    visible:
+      id: account-profile
+    timeout: 20000
+- assertVisible:
+    id: account-company
     text: ${COMPANY}
+- assertVisible: Vendedor
