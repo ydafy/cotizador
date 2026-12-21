@@ -6,6 +6,7 @@ import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Notice } from '@/shared/ui/notice';
+import { ListSkeleton } from '@/shared/ui/skeleton';
 
 import { MaterialList } from '../components/material-list';
 import { useMaterials } from '../hooks/use-materials';
@@ -16,8 +17,9 @@ import { materialListItems } from '../logic/material-rows';
  * screen and step 1 and 2 of "Configura tu planta" show the same list: an
  * empty list says what goes in it; each material shows its current price for
  * the device's date, or "Sin precio". A failed refresh keeps the last list
- * and offers to retry. It reads on focus. Back from a new material, a notice
- * names it and its row says "Nuevo" (S9).
+ * and offers to retry. It reads on focus and shows the list's shape until the
+ * first answer (S13). Back from a new material, its row says "Nuevo" (S9);
+ * the toast that names it is the form's (S14).
  */
 export function MaterialsPanel({
   companyId,
@@ -49,13 +51,6 @@ export function MaterialsPanel({
   return (
     <ScrollView refreshControl={refreshControl}>
       <Box padding="l" gap="m">
-        {saved ? (
-          <Notice
-            tone="success"
-            title={t('materials.saved', { name: saved.name })}
-            message={t('materials.savedHint')}
-          />
-        ) : null}
         {error ? (
           <Notice
             title={t('materials.loadFailed')}
@@ -65,7 +60,7 @@ export function MaterialsPanel({
           />
         ) : null}
         {items === null && !error ? (
-          <Text variant="body">{t('materials.loading')}</Text>
+          <ListSkeleton testID="materials-loading" />
         ) : null}
         {items?.length === 0 ? (
           <EmptyState

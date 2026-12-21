@@ -47,6 +47,8 @@ export function PriceForm({
   onSave,
   onSaved,
   onCancel,
+  cancelLabel,
+  cancelTestID,
   guard,
 }: {
   materialId: MaterialId;
@@ -59,6 +61,9 @@ export function PriceForm({
   ) => Promise<{ ok: true; price: MaterialPrice } | MaterialFailure>;
   onSaved: (price: MaterialPrice) => void;
   onCancel: () => void;
+  /** The secondary action, "Cancelar" unless the screen says otherwise, such as "Ahora no" (S15). */
+  cancelLabel?: string;
+  cancelTestID?: string;
   /**
    * The screen's guard (useFormGuard): one save at a time, and a save that
    * answers after Back does not move the owner again.
@@ -202,7 +207,7 @@ export function PriceForm({
         </Box>
       </ScrollView>
       <FormFooter
-        cancelLabel={t('materials.priceForm.cancel')}
+        cancelLabel={cancelLabel ?? t('materials.priceForm.cancel')}
         submitLabel={
           busy
             ? t('materials.priceForm.saving')
@@ -211,6 +216,7 @@ export function PriceForm({
         onCancel={onCancel}
         onSubmit={submit}
         busy={busy}
+        cancelTestID={cancelTestID}
       />
     </Box>
   );

@@ -5,6 +5,12 @@
   "screenHeader": {
     "back": "Regresar"
   },
+  "skeleton": {
+    "loading": "Cargando"
+  },
+  "toast": {
+    "dismissHint": "Tócalo para cerrarlo."
+  },
   "dates": {
     "short": "{{day}} {{month}} {{year}}",
     "months": {
@@ -172,7 +178,6 @@
   "team": {
     "title": "Equipo",
     "pullToRefresh": "Desliza hacia abajo para actualizar la lista.",
-    "loading": "Cargando tu equipo…",
     "retry": "Reintentar",
     "invite": {
       "title": "Invitar a un vendedor",
@@ -241,10 +246,9 @@
   "materials": {
     "title": "Insumos",
     "add": "Agregar insumo",
-    "loading": "Cargando tus insumos…",
     "retry": "Reintentar",
     "saved": "Guardaste el insumo {{name}}",
-    "savedHint": "Tócalo en la lista para agregar su precio.",
+    "priceSaved": "Guardaste el precio de {{name}}",
     "newBadge": "Nuevo",
     "countOne": "1 insumo",
     "countMany": "{{count}} insumos",
@@ -349,6 +353,7 @@
       "dateHint": "Si es una fecha futura, el precio queda programado.",
       "noEditHint": "No podrás editar este precio; si te equivocas, agrega otro.",
       "cancel": "Cancelar",
+      "skip": "Ahora no",
       "submit": "Guardar precio",
       "saving": "Guardando…",
       "saveFailed": "No se guardó el precio",
@@ -380,7 +385,6 @@
   "mixDesigns": {
     "title": "Mezclas",
     "add": "Nueva mezcla",
-    "loading": "Cargando tus mezclas…",
     "retry": "Reintentar",
     "loadFailed": "No pudimos cargar tus mezclas",
     "pullToRefresh": "Desliza hacia abajo para actualizar la lista.",

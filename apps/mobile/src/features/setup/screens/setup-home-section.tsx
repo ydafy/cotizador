@@ -1,11 +1,12 @@
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Box, Text } from '@/shared/theme/theme';
+import { Box } from '@/shared/theme/theme';
 import { Notice } from '@/shared/ui/notice';
 
 import { AttentionList } from '../components/attention-list';
 import { PlantFigures } from '../components/plant-figures';
+import { SetupCardSkeleton } from '../components/setup-card-skeleton';
 import { SetupCard } from '../components/setup-card';
 import { useSetup } from '../hooks/use-setup';
 import { inSetupMode, type SetupMode } from '../logic/setup-progress';
@@ -65,13 +66,12 @@ export function SetupHomeSection({
   ) : null;
 
   if (setup === null) {
-    // Before the first answer the tab bar stays hidden, as in setup mode; a
-    // first read that failed shows the home with the error and the tabs.
+    // Before the first answer the tab bar stays hidden, as in setup mode, and
+    // the setup card's shape shows (S13); a first read that failed shows the
+    // home with the error and the tabs.
     return error
       ? children({ sections: notice })
-      : children({
-          setup: <Text variant="caption">{t('setup.loading')}</Text>,
-        });
+      : children({ setup: <SetupCardSkeleton /> });
   }
   if (inSetupMode(setup.summary) && setup.progress !== 'complete') {
     return children({

@@ -46,7 +46,7 @@ export function MaterialList({
               current ? (
                 <Text variant="title">{price}</Text>
               ) : (
-                <StatusLabel label={price} tone="warning" />
+                <StatusLabel label={price} tone="warning" size="compact" />
               )
             }
             onPress={() => {

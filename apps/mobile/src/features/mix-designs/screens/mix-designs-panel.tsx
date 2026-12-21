@@ -7,6 +7,7 @@ import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Notice } from '@/shared/ui/notice';
+import { ListSkeleton } from '@/shared/ui/skeleton';
 
 import { MixDesignList } from '../components/mix-design-list';
 import { useMixDesigns } from '../hooks/use-mix-designs';
@@ -18,8 +19,9 @@ import { mixDesignListItems } from '../logic/mix-design-rows';
  * active ones, each with its facts and the materials without a price; the
  * archived ones behind "Ver archivadas". An empty list says what goes in it.
  * A failed refresh keeps the last list and offers to retry. No cost per m³
- * (S8). It reads on focus. Back from a new mix design, a notice names it and
- * its row says "Nueva" (S9).
+ * (S8). It reads on focus and shows the list's shape until the first answer
+ * (S13). Back from a new mix design, its row says "Nueva" (S9); the toast
+ * that names it is the form's (S14).
  */
 export function MixDesignsPanel({
   companyId,
@@ -60,12 +62,6 @@ export function MixDesignsPanel({
   return (
     <ScrollView refreshControl={refreshControl}>
       <Box padding="l" gap="m">
-        {saved ? (
-          <Notice
-            tone="success"
-            title={t('mixDesigns.saved', { name: saved.name })}
-          />
-        ) : null}
         {error ? (
           <Notice
             title={t('mixDesigns.loadFailed')}
@@ -75,7 +71,7 @@ export function MixDesignsPanel({
           />
         ) : null}
         {items === null && !error ? (
-          <Text variant="body">{t('mixDesigns.loading')}</Text>
+          <ListSkeleton testID="mix-designs-loading" />
         ) : null}
         {none ? (
           <EmptyState

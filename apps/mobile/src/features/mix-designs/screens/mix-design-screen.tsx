@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
 import { Box, useAppTheme } from '@/shared/theme/theme';
+import { useToast } from '@/shared/toast';
 import { ActionMenu } from '@/shared/ui/action-menu';
 import { Button } from '@/shared/ui/button';
 import { FactGrid } from '@/shared/ui/fact-grid';
@@ -11,6 +12,7 @@ import { Notice } from '@/shared/ui/notice';
 import { ScreenHeader, ScreenHeaderButton } from '@/shared/ui/screen-header';
 import { StatusLabel } from '@/shared/ui/status-label';
 
+import { MixDesignSkeleton } from '../components/mix-design-skeleton';
 import { MixLines } from '../components/mix-lines';
 import { ReadState } from '../components/read-state';
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
@@ -18,15 +20,12 @@ import { useMixDesign, useMixDesignActions } from '../hooks/use-mix-designs';
 import type { MixDesignErrorKey } from '../logic/mix-design-error';
 import { loadedMixDesign, mixDesignLines } from '../logic/mix-design-rows';
 
-type Outcome =
-  | { kind: 'archived' | 'restored'; name: string }
-  | { kind: 'error'; error: MixDesignErrorKey };
-
 /**
  * One mix design (S5): f'c, slump and TMA, and its lines with the quantity
  * per m³ in each material's unit. A material without a price today offers
  * its price form (S12). The "⋯" menu duplicates it, and archives or restores
- * it after a confirmation. No cost (S8).
+ * it after a confirmation, which a toast confirms (S14); a failure stays as a
+ * notice. Its shape shows until the first answer (S13). No cost (S8).
  */
 export function MixDesignScreen({
   companyId,
@@ -53,7 +52,8 @@ export function MixDesignScreen({
   const actions = useMixDesignActions(companyId);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [failure, setFailure] = useState<MixDesignErrorKey | null>(null);
+  const toast = useToast();
   // A route that changes in place keeps the previous answer until the new
   // read arrives; the menu must never archive that mix design.
   const loaded = loadedMixDesign(data?.value, mixDesignId);
@@ -74,14 +74,20 @@ export function MixDesignScreen({
       return;
     }
     setBusy(true);
-    setOutcome(null);
+    setFailure(null);
     const result = await actions.setArchived(mix.id, archive);
     setBusy(false);
-    setOutcome(
-      result.ok
-        ? { kind: archive ? 'archived' : 'restored', name: mix.name }
-        : { kind: 'error', error: result.error },
-    );
+    if (result.ok) {
+      toast.show({
+        message: t(
+          archive ? 'mixDesigns.detail.archived' : 'mixDesigns.detail.restored',
+          { name: mix.name },
+        ),
+        tone: 'success',
+      });
+    } else {
+      setFailure(result.error);
+    }
     refresh();
   };
 
@@ -115,18 +121,10 @@ export function MixDesignScreen({
       />
       <ScrollView refreshControl={refreshControl}>
         <Box padding="l" gap="l">
-          {outcome?.kind === 'error' ? (
+          {failure ? (
             <Notice
               title={t('mixDesigns.detail.archiveFailed')}
-              message={t(`mixDesigns.errors.${outcome.error}`)}
-            />
-          ) : null}
-          {outcome && outcome.kind !== 'error' ? (
-            <Notice
-              tone="success"
-              title={t(`mixDesigns.detail.${outcome.kind}`, {
-                name: outcome.name,
-              })}
+              message={t(`mixDesigns.errors.${failure}`)}
             />
           ) : null}
           {error && mix ? (
@@ -173,6 +171,7 @@ export function MixDesignScreen({
             <ReadState
               error={error}
               loadingLabel={t('mixDesigns.detail.loading')}
+              skeleton=<MixDesignSkeleton />
               onRetry={refresh}
             />
           )}

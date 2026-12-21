@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { leavingFirst } from '@/shared/submit-guard';
 import { Box } from '@/shared/theme/theme';
+import { useToast } from '@/shared/toast';
 import { ScreenHeader } from '@/shared/ui/screen-header';
 import { useFormGuard } from '@/shared/use-form-guard';
 
@@ -19,7 +20,7 @@ import {
 /**
  * A saved mix design in the form (S5). `edit` changes it in place; `duplicate`
  * opens a copy named "<nombre> (copia)", which the owner can rename, and
- * saves it as a new mix design. The form waits for the mix design and the
+ * saves it as a new mix design, which a toast names (S14). The form waits for the mix design and the
  * company's materials, and shows only the mix design it was opened for: a
  * route that changes in place (`[id]/edit` or `new?from=`) mounts a new form
  * for the new one. A failed refresh shows its notice above the form, which
@@ -45,6 +46,7 @@ export function MixDesignFormScreen({
   const { data, error, refresh } = useMixDesign(companyId, mixDesignId);
   const actions = useMixDesignActions(companyId);
   const guard = useFormGuard();
+  const toast = useToast();
   const source = loadedMixDesign(data?.value, mixDesignId);
   const priced = data
     ? pricedMaterialIds(data.value.prices, data.today)
@@ -100,7 +102,15 @@ export function MixDesignFormScreen({
           onSave={(input) =>
             actions.save(duplicate ? null : source.mix.id, input)
           }
-          onSaved={onSaved}
+          onSaved={(savedId, name) => {
+            if (duplicate) {
+              toast.show({
+                message: t('mixDesigns.saved', { name }),
+                tone: 'success',
+              });
+            }
+            onSaved(savedId, name);
+          }}
           onCancel={onCancel}
           onAddPrice={onAddPrice}
           onUnitMismatch={refresh}
