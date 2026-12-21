@@ -255,6 +255,14 @@ ul,ol{list-style:none}
 .why{display:inline-flex;align-items:center;gap:var(--space-xs);font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted);max-width:300px}
 .why .i{width:16px;height:16px}
 .rail .wiz-foot{padding:var(--space-m) var(--space-xl)}
+
+/* Loading and error frames: static skeleton, no motion */
+.w20{width:20%}.w30{width:30%}.w40{width:40%}.w50{width:50%}.w60{width:60%}.w70{width:70%}
+.sk-line.tall{height:44px}
+.sk-step .stack-xs{flex:1}
+.sk-step .smk{--edge:var(--color-divider)}
+.sk-field{display:flex;flex-direction:column;gap:var(--space-s)}
+.load-note{margin-bottom:var(--space-l)}
 </style>
 </head>
 <body>
@@ -284,10 +292,10 @@ ul,ol{list-style:none}
 
 <header class="board-head">
   <h1>08 · Asistente para configurar la planta</h1>
-  <p class="brief">El asistente de la app (S12 de costos) llevado al panel con el estilo elegido de 05 (fichas compactas, filtros y panel lateral). Se llega desde Inicio con «Empezar configuración» o «Continuar configuración». La barra de arriba y la navegación se quedan; el área principal muestra los tres pasos en una fila, el contenido del paso a lo ancho y una barra fija abajo con «Salir», «Atrás» y el botón principal. El paso sale de los datos y no de un avance guardado: sin insumos es el paso 1, un insumo sin precio es el paso 2 y sin mezclas es el paso 3. Por eso salir no pierde nada. El botón principal se deshabilita, con la razón al lado, hasta que el paso tenga lo que necesita el siguiente. Precios sin IVA, uno a la vez, nunca se editan ni se borran, y ningún costo por m³. El texto es el de la app (es-MX.json) donde existe. Hoy es 20 dic 2026. Empresa de ejemplo: Concretos del Bajío. Pregunta abierta: si el asistente corre dentro del panel, como aquí, o a pantalla completa sin navegación.</p>
+  <p class="brief">El asistente de la app (S12 de costos) llevado al panel con el estilo elegido de 05 (fichas compactas, filtros y panel lateral). Se llega desde Inicio con «Empezar configuración» o «Continuar configuración». La barra de arriba y la navegación se quedan; el área principal muestra los tres pasos en una fila, el contenido del paso a lo ancho y una barra fija abajo con «Salir», «Atrás» y el botón principal. El paso sale de los datos y no de un avance guardado: sin insumos es el paso 1, un insumo sin precio es el paso 2 y sin mezclas es el paso 3. Por eso salir no pierde nada. El botón principal se deshabilita, con la razón al lado, hasta que el paso tenga lo que necesita el siguiente. Precios sin IVA, uno a la vez, nunca se editan ni se borran, y ningún costo por m³. El texto es el de la app (es-MX.json) donde existe. Hoy es 20 dic 2026. Empresa de ejemplo: Concretos del Bajío. Decidido (S13): el asistente corre dentro del panel, con la barra de arriba y la navegación, no a pantalla completa.</p>
   <div class="ch trade">
     <div><h2>Qué gana</h2><p>El asistente envuelve los mismos formularios que el dueño usa después (Nuevo insumo, Nuevo precio en el panel lateral, la mezcla de #151), así que casi no hay nada extra que construir. Los pasos dicen con datos qué falta («4 insumos», «2 de 4 con precio», «Te falta 1 precio») y el dueño puede salir y volver sin perder nada.</p></div>
-    <div><h2>Qué cuesta</h2><p>Una ruta más (/configurar) y la lógica que elige el paso y habilita el botón principal según los datos. Dentro del panel, la navegación invita a salirse a medias; a pantalla completa se enfoca más, pero hay que dibujar otra salida.</p></div>
+    <div><h2>Qué cuesta</h2><p>Una ruta más (/configurar) y la lógica que elige el paso y habilita el botón principal según los datos. Dentro del panel la navegación invita a salirse a medias; se acepta porque salir no pierde nada (cada insumo y cada precio ya se guardó) y Inicio vuelve a mostrar «Continuar configuración». Pantalla completa enfocaba más, pero pedía otra salida y otra estructura; se descartó (S13).</p></div>
   </div>
 </header>
 
@@ -324,7 +332,7 @@ ul,ol{list-style:none}
         </div>
       </div></div>
     </div>
-    <figcaption><b>1 · Paso 1 · Insumos, vacío</b>Sin insumos el asistente abre en el paso 1: el paso sale de los datos, no de un avance guardado. Arriba, los tres pasos en una fila; el actual tiene borde de acento y aria-current="step". A la izquierda, el mismo formulario «Nuevo insumo» que después abre «Agregar insumo» en Insumos (Nombre, Tipo, Unidad en la mezcla, Densidad opcional). A la derecha, qué capturar y la lista, vacía. En la barra de abajo, «Siguiente: precios» está deshabilitado y la razón se lee junto a él: «Agrega tu primer insumo para seguir.». «Atrás» no aplica en el paso 1. «Salir» dice que se puede seguir después; no hay nada que guardar al salir porque cada insumo ya se guardó.</figcaption>
+    <figcaption><b>1 · Paso 1 · Insumos, vacío</b>Sin insumos el asistente abre en el paso 1: el paso sale de los datos, no de un avance guardado. Arriba, los tres pasos en una fila; el actual tiene borde de acento y aria-current="step". A la izquierda, el mismo formulario «Nuevo insumo» que después abre «Agregar insumo» en Insumos (Nombre, Tipo, Unidad en la mezcla, Densidad opcional). A la derecha, qué capturar y la lista, vacía. En la barra de abajo, «Siguiente: precios» está deshabilitado y la razón se lee junto a él: «Agrega tu primer insumo para seguir.». «Atrás» no aplica en el paso 1. «Salir» dice que se puede seguir después; no hay nada que guardar al salir porque cada insumo ya se guardó. El asistente corre dentro del panel, con la navegación a la vista (S13).</figcaption>
   </figure>
 
   <figure class="dframe">
@@ -459,6 +467,49 @@ ul,ol{list-style:none}
       </div></div>
     </div>
     <figcaption><b>5 · Paso 2, oscuro, 1024 px</b>La misma pantalla que 3 con el modo del sistema en oscuro. La navegación es una columna de íconos; las cuatro fichas siguen en una fila más angosta y el panel de 480 px tapa la mitad derecha. La palomita de los pasos listos usa --color-success con --color-on-accent en los dos modos.</figcaption>
+  </figure>
+</section>
+
+<section class="row" aria-labelledby="r3">
+  <h2 id="r3">Cargando y error</h2>
+
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 6, Cargando la configuración">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/configurar</span></div>
+      <div class="win-view"><div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="mid"><button class="cmdk" type="button" aria-keyshortcuts="Control+K"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span class="grow">Buscar</span><kbd class="kbd" aria-hidden="true">Ctrl K</kbd></button></div><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <div class="stage"><main class="main" aria-busy="true">
+            <div class="page-head wiz-head"><div class="stack-xs"><h1>Configura tu planta</h1><p class="caption" role="status" id="f6-st">Cargando tu configuración…</p></div><nav aria-label="Pasos de la configuración"><ol class="steps"><li class="ch step sk-step"><span class="ch smk" aria-hidden="true">1</span><span class="stack-xs"><span class="sname">1 · Insumos</span><span class="sk-line w40"></span></span></li><li class="ch step sk-step"><span class="ch smk" aria-hidden="true">2</span><span class="stack-xs"><span class="sname">2 · Precios</span><span class="sk-line w50"></span></span></li><li class="ch step sk-step"><span class="ch smk" aria-hidden="true">3</span><span class="stack-xs"><span class="sname">3 · Mezclas</span><span class="sk-line w30"></span></span></li></ol></nav></div>
+            <div class="wiz-2col" aria-hidden="true">
+              <div class="ch card form-card"><span class="sk-line w40"></span><div class="sk-field"><span class="sk-line w20"></span><span class="sk-line tall"></span></div><div class="sk-field"><span class="sk-line w30"></span><span class="sk-line tall"></span></div><div class="pair"><div class="sk-field"><span class="sk-line w50"></span><span class="sk-line tall"></span></div><div class="sk-field"><span class="sk-line w60"></span><span class="sk-line tall"></span></div></div><span class="sk-line tall w30"></span></div>
+              <div class="stack-l"><div class="stack-xs"><span class="sk-line w30"></span><span class="sk-line w70"></span></div><div class="wgrid"><div class="ch card rcard"><span class="sk-line w60"></span><span class="sk-line w40"></span></div><div class="ch card rcard"><span class="sk-line w50"></span><span class="sk-line w40"></span></div><div class="ch card rcard"><span class="sk-line w40"></span><span class="sk-line w30"></span></div><div class="ch card rcard"><span class="sk-line w30"></span><span class="sk-line w40"></span></div></div></div>
+            </div>
+          </main>
+          <div class="wiz-foot"><div class="side"><button class="ch btn" type="button" aria-describedby="f6-exit">Salir</button><p class="why" id="f6-exit">Puedes salir cuando quieras y seguir después.</p></div><div class="side"><button class="ch btn" type="button" disabled><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Atrás</button><button class="ch btn primary" type="button" disabled aria-describedby="f6-st">Siguiente: precios</button></div></div></div>
+        </div>
+      </div></div>
+    </div>
+    <figcaption><b>6 · Cargando</b>Mientras llegan los insumos, los precios y las mezclas, el asistente todavía no sabe en qué paso va, porque el paso sale de los datos. Se queda dentro del panel con la navegación (S13). Los tres pasos muestran su nombre sin borde de acento ni conteo, y una línea gris ocupa el lugar del conteo. Abajo, el formulario y la lista son bloques grises fijos (.sk-line), sin animación, ocultos al lector de pantalla. Bajo el título, «Cargando tu configuración…» tiene role="status" y main lleva aria-busy="true". «Salir» funciona; «Atrás» y «Siguiente: precios» están deshabilitados, y el botón principal toma el texto del paso cuando llegan los datos.</figcaption>
+  </figure>
+
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 7, No se pudo cargar la configuración">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/configurar</span></div>
+      <div class="win-view"><div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="mid"><button class="cmdk" type="button" aria-keyshortcuts="Control+K"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span class="grow">Buscar</span><kbd class="kbd" aria-hidden="true">Ctrl K</kbd></button></div><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <div class="stage"><main class="main">
+            <div class="page-head wiz-head"><div class="stack-xs"><h1>Configura tu planta</h1></div><nav aria-label="Pasos de la configuración"><ol class="steps"><li class="ch step"><span class="ch smk" aria-hidden="true">1</span><span class="stack-xs"><span class="sname">1 · Insumos</span></span></li><li class="ch step"><span class="ch smk" aria-hidden="true">2</span><span class="stack-xs"><span class="sname">2 · Precios</span></span></li><li class="ch step"><span class="ch smk" aria-hidden="true">3</span><span class="stack-xs"><span class="sname">3 · Mezclas</span></span></li></ol></nav></div>
+            <div class="ch notice danger" role="alert" id="f7-err"><svg class="i" aria-hidden="true"><use href="#i-err"/></svg><div class="notice-b"><p class="t">No pudimos cargar tu configuración</p><p class="caption">No hay conexión. Revisa tu internet e intenta de nuevo.</p></div><button class="ch btn is-focus" type="button">Reintentar</button></div>
+          </main>
+          <div class="wiz-foot"><div class="side"><button class="ch btn" type="button" aria-describedby="f7-exit">Salir</button><p class="why" id="f7-exit">Puedes salir cuando quieras y seguir después.</p></div><div class="side"><button class="ch btn" type="button" disabled><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Atrás</button><button class="ch btn primary" type="button" disabled aria-describedby="f7-err">Siguiente: precios</button></div></div></div>
+        </div>
+      </div></div>
+    </div>
+    <figcaption><b>7 · No se pudo cargar</b>Si la carga falla, el aviso de error ocupa el lugar del paso: «No pudimos cargar tu configuración», la razón de la app («No hay conexión. Revisa tu internet e intenta de nuevo.»; con tiempo agotado o sin permiso usa su propio texto de es-MX) y «Reintentar», que recibe el foco. El aviso tiene role="alert". No se dibuja un formulario vacío, porque haría creer que no hay insumos. Los pasos quedan sin paso actual ni conteos. «Salir» sigue activo para volver a Inicio; «Atrás» y «Siguiente: precios» están deshabilitados y el botón principal apunta al aviso con aria-describedby.</figcaption>
   </figure>
 </section>
 <div class="board-end"></div>

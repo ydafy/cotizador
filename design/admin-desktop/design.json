@@ -36,7 +36,7 @@
       "title": "A · Fichas con tendencia",
       "tradeoff": "Cada insumo es una ficha con el precio grande, su tendencia, la antigüedad del precio y el historial en línea de tiempo: se lee de un vistazo si algo subió o quedó viejo; a cambio, las fichas ocupan más espacio, los grupos de uno o dos dejan huecos y con muchos insumos hay que desplazarse.",
       "width": 1440,
-      "height": 10890
+      "height": 10850
     },
     {
       "file": "06-a-lista-por-tipo.html",
@@ -50,14 +50,14 @@
       "title": "Inicio del dueño",
       "tradeoff": "Resumen en el estilo de 05: insumos, sin precio, «Para revisar» que abre el filtro, mezclas (por ahora en la app), último cambio y próximos programados; con la tarjeta «Configura tu planta» mientras falta un paso y una bienvenida para la empresa nueva.",
       "width": 1440,
-      "height": 4300
+      "height": 6260
     },
     {
       "file": "08-asistente.html",
       "title": "Asistente para configurar la planta",
       "tradeoff": "Los tres pasos de la app (insumos, precios, mezclas) dentro del marco del panel, con los mismos formularios que se usan después: poco extra que construir; a cambio, una ruta más y la lógica del paso según los datos. El paso 3 se dibuja ahora y sale con #151.",
       "width": 1440,
-      "height": 4950
+      "height": 7190
     }
   ]
 }
