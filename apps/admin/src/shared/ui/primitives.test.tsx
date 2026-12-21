@@ -125,6 +125,19 @@ describe('TextField', () => {
     expect(html).toContain('class="field__box field__box--invalid"');
   });
 
+  test('an empty error is no error: valid input, no alert', () => {
+    for (const error of ['', null, undefined, false]) {
+      const html = renderToStaticMarkup(
+        <TextField id="p" label="Celular" error={error} />,
+      );
+      const input = attributesOf(html, 'input');
+      expect(input).not.toHaveProperty('aria-invalid');
+      expect(input).not.toHaveProperty('aria-describedby');
+      expect(html).not.toContain('role="alert"');
+      expect(html).not.toContain('field__box--invalid');
+    }
+  });
+
   test('without a hint or error, the input has no description', () => {
     const input = attributesOf(
       renderToStaticMarkup(<TextField id="name" label="Nombre" />),

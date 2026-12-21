@@ -33,7 +33,9 @@ export function TextField({
   const inputId = id ?? fallbackId;
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
-  const invalid = error !== undefined && error !== null && error !== false;
+  // An empty string is no error, like null, undefined and false.
+  const invalid =
+    error !== undefined && error !== null && error !== false && error !== '';
   const describedBy =
     [hint ? hintId : null, invalid ? errorId : null]
       .filter(Boolean)
