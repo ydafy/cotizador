@@ -13,6 +13,7 @@ import { ScreenHeader } from '@/shared/ui/screen-header';
 import { PriceHistory } from '../components/price-history';
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import { useMaterial } from '../hooks/use-materials';
+import { loadedMaterial } from '../logic/material-rows';
 
 /**
  * One material (S3, S4): its kind and mix unit, the current price for the
@@ -37,8 +38,11 @@ export function MaterialScreen({
     companyId,
     materialId,
   );
-  const material = data?.value.material;
-  const history = data ? priceHistory(data.value.prices, data.today) : [];
+  // A route that changes in place keeps the previous answer until the new
+  // read arrives; the screen must never show that material.
+  const loaded = loadedMaterial(data?.value, materialId);
+  const material = loaded?.material;
+  const history = loaded && data ? priceHistory(loaded.prices, data.today) : [];
   const current = history.find((row) => row.status === 'current');
 
   const refreshControl = (

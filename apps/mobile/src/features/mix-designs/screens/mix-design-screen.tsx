@@ -16,7 +16,7 @@ import { ReadState } from '../components/read-state';
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
 import { useMixDesign, useMixDesignActions } from '../hooks/use-mix-designs';
 import type { MixDesignErrorKey } from '../logic/mix-design-error';
-import { mixDesignLines } from '../logic/mix-design-rows';
+import { loadedMixDesign, mixDesignLines } from '../logic/mix-design-rows';
 
 type Outcome =
   | { kind: 'archived' | 'restored'; name: string }
@@ -54,15 +54,19 @@ export function MixDesignScreen({
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const mix = data?.value.mix;
-  const lines = data
-    ? mixDesignLines(
-        data.value.lines,
-        data.value.materials,
-        data.value.prices,
-        data.today,
-      )
-    : [];
+  // A route that changes in place keeps the previous answer until the new
+  // read arrives; the menu must never archive that mix design.
+  const loaded = loadedMixDesign(data?.value, mixDesignId);
+  const mix = loaded?.mix;
+  const lines =
+    loaded && data
+      ? mixDesignLines(
+          loaded.lines,
+          loaded.materials,
+          loaded.prices,
+          data.today,
+        )
+      : [];
   const archived = mix ? mix.archivedAt !== null : false;
 
   const setArchived = async (archive: boolean) => {

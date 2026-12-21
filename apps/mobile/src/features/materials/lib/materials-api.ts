@@ -1,7 +1,7 @@
 /**
  * The owner's materials calls (S2 to S4). They take the client as an argument
- * and import nothing from React Native, so Bun tests and
- * scripts/materials.harness.ts run the same functions. RLS decides who may do
+ * and import nothing from React Native, so Bun tests run the same functions.
+ * RLS decides who may do
  * each one; the app sends only the columns the grants allow. The current
  * price is picked on the device from the price rows (shared/dated-prices),
  * never read from current_material_prices, whose current_date is UTC (L6).
