@@ -30,6 +30,20 @@
       "tradeoff": "Una tabla con todos los insumos donde el dueño escribe los precios nuevos de la lista del proveedor y guarda una vez: lo que la web hace mejor que el teléfono; a cambio, es lo más caro de construir y probar (validación por fila, qué pasa si falla una) y el historial queda a un clic.",
       "width": 1440,
       "height": 10410
+    },
+    {
+      "file": "05-a-fichas-con-tendencia.html",
+      "title": "A · Fichas con tendencia",
+      "tradeoff": "Cada insumo es una ficha con el precio grande, su tendencia, la antigüedad del precio y el historial en línea de tiempo: se lee de un vistazo si algo subió o quedó viejo; a cambio, las fichas ocupan más espacio, los grupos de uno o dos dejan huecos y con muchos insumos hay que desplazarse.",
+      "width": 1440,
+      "height": 4210
+    },
+    {
+      "file": "06-a-lista-por-tipo.html",
+      "title": "A · Lista agrupada por tipo",
+      "tradeoff": "La lista de la A agrupada como la planta (Cemento, Agregados, Agua, Aditivos), con antigüedad del precio, una tendencia mini y el historial en línea de tiempo: densa y fácil de recorrer, casi igual de barata que la A; a cambio, la tendencia es chica y plegar grupos es un estado más que recordar.",
+      "width": 1440,
+      "height": 4310
     }
   ]
 }
