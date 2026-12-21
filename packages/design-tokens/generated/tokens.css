@@ -7,6 +7,8 @@
   --border-width-default: 1.5px;
   --border-width-focus: 3px;
   --border-width-strong: 2px;
+  /* From this width the side navigation is full; below it is an icon rail. */
+  --breakpoint-wide: 1280px;
   --chamfer-l: 10px;
   --chamfer-m: 8px;
   --chamfer-s: 6px;
@@ -68,6 +70,20 @@
   --font-family-sans:
     system-ui, 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', sans-serif;
   --font-family-slab: 'Roboto Slab', 'Rockwell', 'Georgia', serif;
+  /* Widest main area, so tables and cards stop growing on large screens. */
+  --layout-content-max-width: 1200px;
+  /* Dialog. */
+  --layout-dialog-width: 560px;
+  /* Side drawer over the main area. */
+  --layout-drawer-width: 480px;
+  /* Top bar. */
+  --layout-header-height: 56px;
+  /* Side navigation with labels. */
+  --layout-nav-width: 232px;
+  /* Side navigation as an icon rail, below breakpoint.wide. */
+  --layout-rail-width: 72px;
+  /* Row of a desktop table. */
+  --layout-table-row-height: 52px;
   --space-l: 16px;
   --space-m: 12px;
   --space-none: 0px;

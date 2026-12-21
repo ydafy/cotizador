@@ -223,6 +223,8 @@ Text uses the system sans: Roboto on Android, San Francisco on iOS, `system-ui` 
 
 Spacing follows the royal cubit: the digit is 4px, the palm is 16px (4 digits), and the cubit is 7 palms. The spacing tokens are digits and palms: 4, 8, 12, 16, 24, and 32px. Touch targets are at least 44px high.
 
+The admin on desktop adds the `breakpoint` and `layout` groups of `tokens.json`, which the mobile theme leaves out. From `breakpoint.wide` (1280px) the side navigation is full (`layout.navWidth`, 232px); below it is an icon rail (`layout.railWidth`, 72px). The top bar is 56px high, the main area stops at 1200px, the side drawer is 480px wide, a dialog 560px, and a table row 52px high. Targets stay at 44px on desktop too. A drawer or dialog has no shadow: a scrim and a strong border raise it, because the chamfer cuts any shadow.
+
 ## Shapes
 
 Every block (button, card, chip, total, alert) is a sillar, with its corners cut at 45°. One component draws the chamfer, `<Sillar>` in `@apps/mobile/src/shared/ui/sillar.tsx`, as two react-native-svg paths: the edge and the fill. No screen draws its own path. The pressed state repaints the fill, so there is no Android ripple and no shadow.
