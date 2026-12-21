@@ -7,6 +7,7 @@ import {
   nextView,
   pendingItems,
   previousStep,
+  setupMode,
   setupProgress,
   setupStep,
   setupSummary,
@@ -272,6 +273,32 @@ describe('inSetupMode (S5: setup lasts while there is no active mix design)', ()
       TODAY,
     );
     expect(inSetupMode(summary)).toBe(true);
+  });
+});
+
+describe('setupMode (S4: what the home reports to the tab bar)', () => {
+  const noMix = setupSummary(facts({ materials: [cement] }), TODAY);
+  const withMix = setupSummary(
+    facts({ materials: [cement], mixDesigns: [activeMix] }),
+    TODAY,
+  );
+
+  test('before the first answer it is checking', () => {
+    expect(setupMode(null, false)).toBe('checking');
+  });
+
+  test('a first read that failed is failed', () => {
+    expect(setupMode(null, true)).toBe('failed');
+  });
+
+  test('no active mix design is setup, one is ready', () => {
+    expect(setupMode(noMix, false)).toBe('setup');
+    expect(setupMode(withMix, false)).toBe('ready');
+  });
+
+  test('a failed refresh keeps the mode of the last answer', () => {
+    expect(setupMode(noMix, true)).toBe('setup');
+    expect(setupMode(withMix, true)).toBe('ready');
   });
 });
 

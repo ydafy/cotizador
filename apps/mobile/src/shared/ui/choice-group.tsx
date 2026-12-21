@@ -14,7 +14,8 @@ export interface Choice<T extends string> {
 /**
  * One choice among a few, as segmented options in rows of `columns` (the
  * artboard's `.opts`). Read as a radio group: each option says whether it is
- * chosen. `value` '' means none chosen yet.
+ * chosen. `value` '' means none chosen yet. With `labelHidden`, only screen
+ * readers read the label, as a selector at the top of a screen.
  */
 export function ChoiceGroup<T extends string>({
   label,
@@ -25,6 +26,7 @@ export function ChoiceGroup<T extends string>({
   hint,
   error,
   disabled = false,
+  labelHidden = false,
   testID,
 }: {
   label: string;
@@ -35,6 +37,7 @@ export function ChoiceGroup<T extends string>({
   hint?: string;
   error?: string | null;
   disabled?: boolean;
+  labelHidden?: boolean;
   /** Each option gets `<testID>-<value>`, the id Maestro flows select it by. */
   testID?: string;
 }) {
@@ -44,7 +47,7 @@ export function ChoiceGroup<T extends string>({
   }
   return (
     <Box gap="xs">
-      <Text variant="label">{label}</Text>
+      {labelHidden ? null : <Text variant="label">{label}</Text>}
       <Box gap="s" accessibilityRole="radiogroup" accessibilityLabel={label}>
         {rows.map((row) => (
           <Box key={row[0]?.value} flexDirection="row" gap="s">

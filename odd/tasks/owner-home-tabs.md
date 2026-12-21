@@ -17,14 +17,14 @@ The maintainer's UI/UX feedback on the owner's home, 2026-12-20. Branch `feat/ow
 
 ## Tasks
 
-| ID  | Specs  | What                                                                                     | Route  | Commit |
-| --- | ------ | ---------------------------------------------------------------------------------------- | ------ | ------ |
-| T1  | S5     | Setup mode from "no active mix design"; pending items from missing prices (logic, tests) | inline |        |
-| T2  | S6, S7 | Tabs and per-tab stacks for owner and seller; Catálogo with Mezclas and Insumos          |        |        |
-| T3  | S1, S4 | Home: setup-only state and the set-up home                                               |        |        |
-| T4  | S2     | Cuenta tab with the profile card and sign out                                            |        |        |
-| T5  | S3     | Setup card description in two tones                                                      |        |        |
-| T6  | all    | Maestro flows and docs updated to the new navigation                                     |        |        |
+| ID  | Specs  | What                                                                                     | Route  | Commit  |
+| --- | ------ | ---------------------------------------------------------------------------------------- | ------ | ------- |
+| T1  | S5     | Setup mode from "no active mix design"; pending items from missing prices (logic, tests) | worker | a7c8073 |
+| T2  | S6, S7 | Tabs and per-tab stacks for owner and seller; Catálogo with Mezclas and Insumos          | worker |         |
+| T3  | S1, S4 | Home: setup-only state and the set-up home                                               |        |         |
+| T4  | S2     | Cuenta tab with the profile card and sign out                                            |        |         |
+| T5  | S3     | Setup card description in two tones                                                      |        |         |
+| T6  | all    | Maestro flows and docs updated to the new navigation                                     |        |         |
 
 ## Log
 

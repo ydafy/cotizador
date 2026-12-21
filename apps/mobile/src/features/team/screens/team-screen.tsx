@@ -34,17 +34,16 @@ type Notice =
  * The owner's team (S6, L27): invite a seller, tell them by WhatsApp, list the
  * active members and the invitations, revoke a pending invitation and remove
  * a seller, each after a confirmation. Pull down to read the list again.
+ * It is the Equipo tab's first screen, so it has no way back.
  */
 export function TeamScreen({
   companyId,
   companyName,
   currentUserId,
-  onBack,
 }: {
   companyId: string;
   companyName: string;
   currentUserId: string;
-  onBack: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useAppTheme();
@@ -323,8 +322,6 @@ export function TeamScreen({
           {!data && !team.loadError ? (
             <Text variant="body">{t('team.loading')}</Text>
           ) : null}
-
-          <Button variant="secondary" label={t('team.back')} onPress={onBack} />
         </Box>
       </ScrollView>
     </Box>

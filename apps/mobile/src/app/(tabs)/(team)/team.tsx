@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 
 import { useMember } from '@/features/auth/hooks/session-provider';
 import { canManageTeam } from '@/features/team/logic/team-rules';
@@ -17,9 +17,6 @@ export default function Team() {
       companyId={member.companyId}
       companyName={member.companyName}
       currentUserId={member.userId}
-      onBack={() => {
-        router.dismissTo('/');
-      }}
     />
   );
 }

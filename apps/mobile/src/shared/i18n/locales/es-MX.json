@@ -27,14 +27,26 @@
     "staging": "Pruebas",
     "production": "Producción"
   },
+  "tabs": {
+    "home": "Inicio",
+    "catalog": "Catálogo",
+    "team": "Equipo",
+    "account": "Cuenta"
+  },
   "home": {
     "greeting": "Hola, {{name}}",
-    "newQuote": "Nueva cotización",
-    "team": "Equipo",
-    "materials": "Insumos",
-    "materialsHint": "Materiales que compras y sus precios con fecha",
-    "mixDesigns": "Mezclas",
-    "mixDesignsHint": "Recetas por m³: f'c, revenimiento y TMA",
+    "newQuote": "Nueva cotización"
+  },
+  "catalog": {
+    "title": "Catálogo",
+    "sectionLabel": "Qué ver del catálogo",
+    "sections": {
+      "mixDesigns": "Mezclas",
+      "materials": "Insumos"
+    }
+  },
+  "account": {
+    "title": "Cuenta",
     "signOut": "Cerrar sesión"
   },
   "quote": {
@@ -156,7 +168,6 @@
     "pullToRefresh": "Desliza hacia abajo para actualizar la lista.",
     "loading": "Cargando tu equipo…",
     "retry": "Reintentar",
-    "back": "Volver al inicio",
     "invite": {
       "title": "Invitar a un vendedor",
       "nameLabel": "Nombre",

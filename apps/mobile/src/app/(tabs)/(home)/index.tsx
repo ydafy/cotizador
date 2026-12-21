@@ -2,18 +2,18 @@ import { router } from 'expo-router';
 
 import { useMember } from '@/features/auth/hooks/session-provider';
 import { HomeScreen } from '@/features/home/screens/home-screen';
-import { canManageMaterials } from '@/features/materials/logic/material-rules';
-import { canManageMixDesigns } from '@/features/mix-designs/logic/mix-design-rules';
+import { useReportSetupMode } from '@/features/navigation/hooks/setup-mode-context';
 import { canSetUpPlant } from '@/features/setup/logic/setup-rules';
 import { SetupHomeSection } from '@/features/setup/screens/setup-home-section';
-import { canManageTeam } from '@/features/team/logic/team-rules';
 
 export default function Index() {
   const session = useMember();
+  // The owner's setup mode hides the tab bar (S4).
+  const reportSetupMode = useReportSetupMode();
   if (!session) {
     return null;
   }
-  const { member, signOut } = session;
+  const { member } = session;
   return (
     <HomeScreen
       displayName={member.displayName}
@@ -26,34 +26,13 @@ export default function Index() {
             onOpenSetup={() => {
               router.push('/setup');
             }}
+            onModeChange={reportSetupMode}
           />
         ) : undefined
-      }
-      onOpenTeam={
-        canManageTeam(member.role)
-          ? () => {
-              router.push('/team');
-            }
-          : undefined
       }
       onNewQuote={() => {
         router.push('/quote/new');
       }}
-      onOpenMaterials={
-        canManageMaterials(member.role)
-          ? () => {
-              router.push('/materials');
-            }
-          : undefined
-      }
-      onOpenMixDesigns={
-        canManageMixDesigns(member.role)
-          ? () => {
-              router.push('/mix-designs');
-            }
-          : undefined
-      }
-      onSignOut={signOut}
     />
   );
 }

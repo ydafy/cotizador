@@ -122,6 +122,23 @@ export const setupProgress = (summary: SetupSummary): SetupProgress => {
 export const inSetupMode = (summary: SetupSummary): boolean =>
   summary.activeMixDesignCount === 0;
 
+/**
+ * What the home tells the tab bar (S4): `checking` before the first answer,
+ * `setup` or `ready` from `inSetupMode`, and `failed` when the first read
+ * failed. A failed refresh keeps the mode of the last answer.
+ */
+export type SetupMode = 'checking' | 'setup' | 'ready' | 'failed';
+
+export const setupMode = (
+  summary: SetupSummary | null,
+  failed: boolean,
+): SetupMode => {
+  if (summary) {
+    return inSetupMode(summary) ? 'setup' : 'ready';
+  }
+  return failed ? 'failed' : 'checking';
+};
+
 /** A mix design with its name, for a pending item. */
 export interface PendingMixDesign extends SetupMixDesign {
   name: string;

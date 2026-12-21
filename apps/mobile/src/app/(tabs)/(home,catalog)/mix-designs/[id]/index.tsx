@@ -1,4 +1,9 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import {
+  Redirect,
+  router,
+  useLocalSearchParams,
+  useSegments,
+} from 'expo-router';
 
 import { useMember } from '@/features/auth/hooks/session-provider';
 import {
@@ -10,6 +15,10 @@ import { MixDesignScreen } from '@/features/mix-designs/screens/mix-design-scree
 export default function MixDesign() {
   const session = useMember();
   const params = useLocalSearchParams();
+  // In the Catálogo tab the list is the tab's first screen.
+  const backTo = useSegments().includes('(catalog)')
+    ? '/catalog'
+    : '/mix-designs';
   // A link may carry anything; only a uuid opens a mix design.
   const id = parseMixDesignId(params.id);
   if (!session || !canManageMixDesigns(session.member.role)) {
@@ -23,7 +32,7 @@ export default function MixDesign() {
       companyId={session.member.companyId}
       mixDesignId={id}
       onBack={() => {
-        router.dismissTo('/mix-designs');
+        router.dismissTo(backTo);
       }}
       onEdit={() => {
         router.push({ pathname: '/mix-designs/[id]/edit', params: { id } });

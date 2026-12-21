@@ -1,4 +1,9 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import {
+  Redirect,
+  router,
+  useLocalSearchParams,
+  useSegments,
+} from 'expo-router';
 
 import { materialId } from '@cotizador/contracts/materials';
 
@@ -9,6 +14,10 @@ import { MaterialScreen } from '@/features/materials/screens/material-screen';
 export default function Material() {
   const session = useMember();
   const params = useLocalSearchParams();
+  // In the Catálogo tab the list is the tab's first screen.
+  const backTo = useSegments().includes('(catalog)')
+    ? '/catalog'
+    : '/materials';
   // A link may carry anything; only a uuid opens a material.
   const id = materialId.safeParse(params.id);
   if (!session || !canManageMaterials(session.member.role)) {
@@ -22,7 +31,7 @@ export default function Material() {
       companyId={session.member.companyId}
       materialId={id.data}
       onBack={() => {
-        router.dismissTo('/materials');
+        router.dismissTo(backTo);
       }}
       onAddPrice={() => {
         router.push({
