@@ -1,6 +1,6 @@
 # Admin router, Supabase client, phone sign-in and owner gate (#148)
 
-Status: active
+Status: closed
 
 Sign the owner into `apps/admin` with the same phone code and invitations as the mobile app, and keep sellers and users without a company out. Issue #148, roadmap #145. Branch `feat/admin-auth`.
 
@@ -20,7 +20,7 @@ Sign the owner into `apps/admin` with the same phone code and invitations as the
 | --- | ---------- | ----------------------------------------------------------------------------------- | ------ | ---------------- |
 | T1  | S4         | Extract `packages/auth` and switch the mobile imports                               | worker | fee3f7f          |
 | T2  | S3, S5, S7 | TanStack Router, the app shell (top bar, side navigation, icon rail), UI primitives | worker | 52fd6d0, dadba38 |
-| T3  | S1, S2, S6 | Supabase client, session provider, owner gate, sign-in screens, Playwright e2e      | worker |                  |
+| T3  | S1, S2, S6 | Supabase client, session provider, owner gate, sign-in screens, Playwright e2e      | worker | 2fbc257..bc24a1c |
 
 T1 and T2 run in parallel. T3 needs both.
 
@@ -37,3 +37,4 @@ T1 and T2 run in parallel. T3 needs both.
 - L9 (2026-12-21): Pull request 1 is #173 (`feat/admin-router-shell` at 1ccdcec). Native review approved it (lineage `review-9e754346a597f3bc`). Its R3-001 and R3-002 advisories were fixed in T3, and R1-001 in 59aff27, where `createAppRouter` now requires its auth. `review:local` round 1 left 2 minor findings. The unused mobile `auth-api.ts` does not exist at 1ccdcec. The boundary test gap, which CodeRabbit on #173 widened to bare imports, `import()` and `require`, is fixed in this pull request with `Bun.Transpiler().scanImports`. `controls-guard` on #173 waits for `maintainer-approved` because `packages/auth` adds its own lint, TypeScript and script config.
 - L10 (2026-12-21): An independent verification of 1ccdcec..59aff27 passed S1, S2, S5 and S7, and S6 for states 1 to 5: `bun run check`, `test:e2e` 6 and `test:e2e:auth` 4 passed. Its mutation probes found two untested guards. The owner check in `owner-shell.tsx` now has a test for every non-owner state, and pasting a code goes through `pastedCode`, with tests. The dark theme at 1024 px needs a look by hand. T3 added six more stopgap `--admin-*` values in `global.css` (420, 48, 360, 56 and 32 px, and 0.35em) for the sign-in card, brand panel and code field. #171 tracks them with the others. Each `test:e2e:auth` run sends 4 codes, against `rate_limit.sms_sent` of 10 per hour.
 - L11 (2026-12-21): Native review approved 1ccdcec..136ff68 (lineage `review-116093ac8e310303`) and the fixes after it (`review-9805150a8610bdc0`, `review-9205fbfc4330d6b2`, `review-150f13447ded54d5`). The fixes clear the failed sign-out notice when the session ends, and give the admin sign-in e2e its own test numbers (`+525500000011` to `0013`), so it never waits on the 60 s per-number limit after the harnesses. `review:local` round 2 found one major gap: the request timeout stopped at the headers, so a stalled body never aborted. bc24a1c reads the body inside the deadline. That buffers every answer, which is fine for Auth and PostgREST but not for a later storage download or streaming Edge Function. The three minor findings of round 2 are in #176, under the round cap of `docs/reviews.md`. pr-reviewer on #173: merge after the CodeRabbit thread is answered, with follow-ups in #175.
+- L12 (2026-12-21): #173 merged as 0e88c81 and #177 as fb9dfee, after a pr-reviewer verdict of merge on each, posted on the pull request. #177 closed #148. The maintainer signed in on the local stack: "el login luce bien, digo la abse". UI details go to a follow-up pull request so the reviewed head stayed unchanged. Open follow-ups: #171, #172, #175, #176.
