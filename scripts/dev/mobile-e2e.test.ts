@@ -1,4 +1,7 @@
+import type { SQL } from 'bun';
 import { describe, expect, it } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
   APP_ID,
@@ -8,6 +11,7 @@ import {
   main,
   type Io,
   type RunResult,
+  seedLocal,
   spawn,
 } from './mobile-e2e';
 
@@ -70,6 +74,7 @@ function fakeIo(answers: Answers = {}, easJson = EAS_JSON) {
       return {
         company: 'Maestro e2e',
         ownerCompany: 'Maestro e2e planta',
+        quoteCompany: 'Maestro e2e cotizacion',
         cleanUp: async () => {
           cleaned.push(dbUrl);
         },
@@ -149,8 +154,9 @@ describe('main build', () => {
 
 describe('main test', () => {
   it('prepares the emulator, seeds, runs the flows with a JUnit report, and cleans up', async () => {
-    // The seller flow signs in with +525500000001 and the owner flow with
-    // +525500000002, each with its own company.
+    // The seller flow signs in with +525500000001, the owner flow with
+    // +525500000002, and the seller quote flow with +525500000003, each with
+    // its own company.
     const fake = fakeIo();
     expect(await main(['test'], fake.io)).toBe(0);
     expect(fake.lines()).toEqual([
@@ -163,7 +169,7 @@ describe('main test', () => {
       'adb -s emulator-5554 shell settings put global transition_animation_scale 0',
       'adb -s emulator-5554 shell settings put global animator_duration_scale 0',
       'adb -s emulator-5554 shell settings put secure stylus_handwriting_enabled 0',
-      'maestro --device emulator-5554 test apps/mobile/.maestro --format junit --output apps/mobile/.maestro/report.xml -e PHONE=5500000001 -e CODE=111111 -e COMPANY=Maestro e2e -e OWNER_PHONE=5500000002 -e OWNER_CODE=222222 -e OWNER_COMPANY=Maestro e2e planta',
+      'maestro --device emulator-5554 test apps/mobile/.maestro --format junit --output apps/mobile/.maestro/report.xml -e PHONE=5500000001 -e CODE=111111 -e COMPANY=Maestro e2e -e OWNER_PHONE=5500000002 -e OWNER_CODE=222222 -e OWNER_COMPANY=Maestro e2e planta -e QUOTE_PHONE=5500000003 -e QUOTE_CODE=333333 -e QUOTE_COMPANY=Maestro e2e cotizacion -e QUOTE_MIX_DESIGN=Mezcla e2e 250 -e QUOTE_ARCHIVED_MIX_DESIGN=Mezcla e2e archivada',
     ]);
     expect(fake.seeded).toEqual([
       'postgresql://postgres:postgres@127.0.0.1:21566/postgres',
@@ -217,6 +223,169 @@ describe('main test', () => {
       expect(fake.stderr()).toContain(message);
       expect(fake.seeded).toEqual([]);
       expect(fake.lines().some((line) => line.includes('reverse'))).toBe(false);
+    }
+  });
+});
+
+describe('flows', () => {
+  const FLOWS = join(import.meta.dir, '..', '..', 'apps', 'mobile', '.maestro');
+
+  it('reads only the variables the test command passes or the flow declares', async () => {
+    const fake = fakeIo();
+    await main(['test'], fake.io);
+    const passed = new Set(
+      (fake.calls.at(-1)?.cmd ?? []).flatMap((arg, i, cmd) =>
+        cmd[i - 1] === '-e' ? [arg.split('=')[0] ?? ''] : [],
+      ),
+    );
+    const files = readdirSync(FLOWS).filter(
+      (file) => file.endsWith('.yaml') && file !== 'config.yaml',
+    );
+    expect(files).toContain('seller-quote.yaml');
+    for (const file of files) {
+      const flow = readFileSync(join(FLOWS, file), 'utf8');
+      const declared = new Set(
+        [...flow.matchAll(/^ {2}([A-Z_]+):/gm)].map((match) => match[1]),
+      );
+      for (const [, name] of flow.matchAll(/\$\{([A-Z_]+)\}/g)) {
+        expect(passed.has(name ?? '') || declared.has(name)).toBe(true);
+      }
+    }
+  });
+
+  it('signs in to the seller quote with the third test number and picks the seeded mix design', () => {
+    const flow = readFileSync(join(FLOWS, 'seller-quote.yaml'), 'utf8');
+    expect(flow).toContain('- inputText: ${QUOTE_PHONE}');
+    expect(flow).toContain('- inputText: ${QUOTE_CODE}');
+    expect(flow).toContain('text: ${QUOTE_COMPANY}');
+    expect(flow).toContain('text: ${QUOTE_MIX_DESIGN}');
+    expect(flow).toContain('text: ${QUOTE_ARCHIVED_MIX_DESIGN}');
+  });
+});
+
+// A stand-in for Bun's SQL tag: records each query with its values, answers
+// the account checks with `existing`, and gives each new company an id.
+// The fake answers only the tagged template and close() that seedLocal uses.
+function isSqlFake(value: unknown): value is SQL {
+  return typeof value === 'function' && 'close' in value;
+}
+
+function fakeSql(existing: Record<string, number> = {}) {
+  const queries: { text: string; values: unknown[] }[] = [];
+  let closed = 0;
+  let companies = 0;
+  const tag = async (strings: TemplateStringsArray, ...values: unknown[]) => {
+    const text = strings.join('$').replace(/\s+/g, ' ').trim();
+    queries.push({ text, values });
+    if (text.startsWith('select count(*)')) {
+      return [{ n: existing[String(values[0])] ?? 0 }];
+    }
+    if (text.startsWith('insert into public.companies')) {
+      companies += 1;
+      return [{ id: `company-${companies}` }];
+    }
+    return [];
+  };
+  const sql = Object.assign(tag, {
+    close: async () => {
+      closed += 1;
+    },
+  });
+  return {
+    connect: (url: string) => {
+      expect(url).toBe(DB_URL);
+      if (!isSqlFake(sql)) {
+        throw new Error(
+          'the fake SQL client must be a tagged template function',
+        );
+      }
+      return sql;
+    },
+    queries,
+    closed: () => closed,
+    starting: (prefix: string) =>
+      queries.filter((query) => query.text.startsWith(prefix)),
+  };
+}
+
+const DB_URL = 'postgresql://postgres:postgres@127.0.0.1:21566/postgres';
+
+describe('seedLocal', () => {
+  it("seeds each flow's company and invitation, and the seller quote's active and archived mix designs", async () => {
+    const db = fakeSql();
+    const seeded = await seedLocal(DB_URL, db.connect);
+    expect(seeded).toMatchObject({
+      company: 'Maestro e2e',
+      ownerCompany: 'Maestro e2e planta',
+      quoteCompany: 'Maestro e2e cotizacion',
+    });
+    expect(
+      db.starting('insert into public.companies').map((q) => q.values),
+    ).toEqual([
+      ['Maestro e2e'],
+      ['Maestro e2e planta'],
+      ['Maestro e2e cotizacion'],
+    ]);
+    expect(
+      db.starting('insert into public.invitations').map((q) => q.values),
+    ).toEqual([
+      ['company-1', '+525500000001', 'Ana Maestro', 'seller'],
+      ['company-2', '+525500000002', 'Olga Maestro', 'owner'],
+      ['company-3', '+525500000003', 'Sara Maestro', 'seller'],
+    ]);
+    expect(
+      db.starting('insert into public.mix_designs').map((q) => q.values),
+    ).toEqual([
+      ['company-3', 'Mezcla e2e 250', 250, '14', '19', false],
+      ['company-3', 'Mezcla e2e archivada', 200, '10', '19', true],
+    ]);
+    expect(db.closed()).toBe(0);
+    await seeded.cleanUp();
+    expect(db.closed()).toBe(1);
+  });
+
+  it("deletes the seller quote's mix designs before its company, as it does for every flow", async () => {
+    const db = fakeSql();
+    const seeded = await seedLocal(DB_URL, db.connect);
+    const before = db.queries.length;
+    await seeded.cleanUp();
+    const deletes = db.queries
+      .slice(before)
+      .filter(
+        (query) =>
+          query.values.includes('company-3') ||
+          query.values.includes('525500000003'),
+      )
+      .map((query) => query.text);
+    expect(deletes).toEqual([
+      'delete from public.mix_design_lines where company_id = $',
+      'delete from public.mix_designs where company_id = $',
+      'delete from public.materials where company_id = $',
+      'delete from public.memberships where company_id = $',
+      'delete from public.invitations where company_id = $',
+      'delete from auth.users where phone = $',
+      'delete from public.companies where id = $',
+    ]);
+  });
+
+  it('refuses to seed when the seller quote number already has an account or a pending invitation', async () => {
+    const existingRows: Record<string, number>[] = [
+      { '525500000003': 1 },
+      { '+525500000003': 1 },
+    ];
+    for (const existing of existingRows) {
+      const db = fakeSql(existing);
+      const failure = await seedLocal(DB_URL, db.connect).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(failure).toEqual(
+        new Error(
+          'An auth user or pending invitation for +525500000003 exists on the local stack; remove it first, or run bun run db:reset.',
+        ),
+      );
+      expect(db.starting('insert')).toEqual([]);
+      expect(db.closed()).toBe(1);
     }
   });
 });

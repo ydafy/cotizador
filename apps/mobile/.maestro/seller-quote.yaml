@@ -1,0 +1,93 @@
+# An invited seller opens "Nueva cotización", picks a mix design from the real
+# catalog (mix_design_catalog, #155), quotes a slab, and adds the distance
+# (odd/tasks/seller-quote.md, S4 and S8). scripts/dev/mobile-e2e.ts seeds the
+# company, the invitation, an active and an archived mix design, and passes
+# QUOTE_PHONE, QUOTE_CODE, QUOTE_COMPANY, QUOTE_MIX_DESIGN and
+# QUOTE_ARCHIVED_MIX_DESIGN. The quote screen has no testIDs, so after the home
+# its elements are selected by their es-MX text or accessibility label. Each
+# field is reached through the summary's "Falta" line, which focuses the next
+# missing field; the summary hides while the keyboard is open.
+appId: mx.cotizador.app.e2e
+name: An invited seller quotes a slab with a mix design from the catalog
+tags:
+  - quote
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: phone-input
+- inputText: ${QUOTE_PHONE}
+- tapOn:
+    id: phone-submit
+- extendedWaitUntil:
+    visible:
+      id: code-input
+    timeout: 20000
+- tapOn:
+    id: code-input
+# Six digits submit the code by themselves.
+- inputText: ${QUOTE_CODE}
+- extendedWaitUntil:
+    visible:
+      id: home-greeting
+    timeout: 20000
+- assertVisible:
+    id: home-company
+    text: ${QUOTE_COMPANY}
+- tapOn:
+    id: home-new-quote
+
+# 1. Diseño de mezcla: the catalog loads, and only the active design is listed.
+- extendedWaitUntil:
+    visible: 'Falta: diseño de mezcla · 3 datos'
+    timeout: 20000
+- extendedWaitUntil:
+    visible: Elige un diseño
+    timeout: 20000
+- assertVisible: Precio pendiente
+- tapOn: Elige un diseño
+- extendedWaitUntil:
+    visible: Buscar diseño
+    timeout: 20000
+- assertVisible:
+    text: ${QUOTE_MIX_DESIGN}
+- assertVisible: "f'c 250 · Rev. 14 cm · TMA 19 mm"
+- assertNotVisible:
+    text: ${QUOTE_ARCHIVED_MIX_DESIGN}
+- tapOn:
+    text: ${QUOTE_MIX_DESIGN}
+- extendedWaitUntil:
+    visible: 'Falta: volumen · 2 datos'
+    timeout: 20000
+
+# 2. Volumen: a 4 m × 3.2 m × 12 cm slab is 1.536 m³; the step above is chosen.
+- scrollUntilVisible:
+    element: Losa
+- tapOn: Losa
+- tapOn: 'Falta: volumen · 2 datos'
+- inputText: '4'
+- hideKeyboard
+- tapOn: 'Falta: volumen · 2 datos'
+- inputText: '3.2'
+- hideKeyboard
+- tapOn: 'Falta: volumen · 2 datos'
+- inputText: '12'
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 'Falta: distancia'
+    timeout: 20000
+- scrollUntilVisible:
+    element: '1\.536 m³'
+- assertVisible: '1\.5 m³'
+- assertVisible: '2 m³'
+- assertVisible: '2 m³ · ${QUOTE_MIX_DESIGN}'
+
+# 4. Distancia: the last missing item; the price stays pending (S3).
+- tapOn: 'Falta: distancia'
+- inputText: '12'
+- hideKeyboard
+- extendedWaitUntil:
+    visible: Todo listo para enseñárselo al cliente
+    timeout: 20000
+- assertVisible: Sin servicios · 12 km
+- assertVisible: Precio pendiente
