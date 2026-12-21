@@ -1,6 +1,7 @@
 // The generated module carries the artboard's values: the 24 color roles of
 // design/brand-form-language/01-sillar.html (light) and
-// design/brand-palette/01-caliza-azul-egipcio.html (dark), and the royal-cubit
+// design/brand-palette/01-caliza-azul-egipcio.html (dark), the 3 ink action
+// roles of design/action-color/03-tinta-y-azul.html, and the royal-cubit
 // spacing.
 import { expect, test } from 'bun:test';
 
@@ -15,6 +16,9 @@ const ARTBOARD_LIGHT: Record<ColorRole, string> = {
   textPrimary: '#2A2926',
   textSecondary: '#4F4B43',
   textMuted: '#5F594E',
+  action: '#2A2926',
+  actionPressed: '#4F4B43',
+  onAction: '#F7F4EC',
   accent: '#1034A6',
   accentPressed: '#0B2780',
   onAccent: '#FFFFFF',
@@ -42,6 +46,9 @@ const PALETTE_DARK: Record<ColorRole, string> = {
   textPrimary: '#F2EEE3',
   textSecondary: '#CFC8B8',
   textMuted: '#A8A190',
+  action: '#EAE4D3',
+  actionPressed: '#CFC8B8',
+  onAction: '#171614',
   accent: '#7B9BFF',
   accentPressed: '#A3B9FF',
   onAccent: '#0A1433',
@@ -60,12 +67,12 @@ const PALETTE_DARK: Record<ColorRole, string> = {
   detail: '#D9B64C',
 };
 
-test('light colors equal the artboard :root for all 24 roles', () => {
+test('light colors equal the artboard :root for all 27 roles', () => {
   const light: Record<ColorRole, string> = colors.light;
   expect(light).toEqual(ARTBOARD_LIGHT);
 });
 
-test('dark colors equal palette 01 for all 24 roles', () => {
+test('dark colors equal palette 01 for all 27 roles', () => {
   const dark: Record<ColorRole, string> = colors.dark;
   expect(dark).toEqual(PALETTE_DARK);
 });
