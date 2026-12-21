@@ -34,6 +34,19 @@ tags:
       id: tab-quote
     timeout: 20000
 
+# The seller signed in to the seeded company: Perfil names it.
+- tapOn:
+    id: tab-account
+- extendedWaitUntil:
+    visible:
+      id: account-profile
+    timeout: 20000
+- assertVisible:
+    id: account-company
+    text: ${QUOTE_COMPANY}
+- tapOn:
+    id: tab-quote
+
 # 1. Diseño de mezcla: the catalog loads, and only the active design is listed.
 - extendedWaitUntil:
     visible: 'Falta: diseño de mezcla · 3 datos'
