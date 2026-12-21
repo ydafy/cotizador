@@ -12,7 +12,7 @@ import { Alert } from 'react-native';
 
 import { useSupabase } from '@/shared/supabase/supabase-context';
 
-import { resolveMember, signOut } from '../lib/auth-api';
+import { resolveMember, signOut } from '@cotizador/auth/auth-api';
 import { reportAuthFailure } from '../lib/report-auth-failure';
 import {
   initialSession,
@@ -20,7 +20,7 @@ import {
   sessionState,
   type Member,
   type SessionState,
-} from '../logic/session-state';
+} from '@cotizador/auth/session-state';
 
 interface SessionValue {
   state: SessionState;

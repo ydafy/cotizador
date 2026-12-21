@@ -1,23 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import { ADMIN_MISSING_ENV_URL } from '../../playwright.config';
-
-/** Lets only GET requests to the page's own origin through and records the rest. */
-const blockExternalTraffic = async (page: Page, origin: string) => {
-  const blocked: string[] = [];
-  await page.route('**/*', (route) => {
-    const request = route.request();
-    if (
-      new URL(request.url()).origin === origin &&
-      request.method() === 'GET'
-    ) {
-      return route.continue();
-    }
-    blocked.push(`${request.method()} ${request.url()}`);
-    return route.abort('blockedbyclient');
-  });
-  return blocked;
-};
+import { blockExternalTraffic } from './block-external-traffic';
 
 test('shows the brand header, the environment badge, and the placeholder', async ({
   page,
@@ -29,9 +13,12 @@ test('shows the brand header, the environment badge, and the placeholder', async
   expect(response?.ok()).toBe(true);
   const header = page.getByRole('banner');
   await expect(
-    header.getByRole('heading', { level: 1, name: 'Cotizador · Panel' }),
+    header.getByText('Cotizador · Panel', { exact: true }),
   ).toBeVisible();
   await expect(header.getByText('Local', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Inicio' }),
+  ).toBeVisible();
   await expect(
     page.getByText('Estamos preparando el panel.', { exact: false }),
   ).toBeVisible();

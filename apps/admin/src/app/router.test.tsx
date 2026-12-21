@@ -1,0 +1,185 @@
+import { describe, expect, test } from 'bun:test';
+// oxlint-disable-next-line import/no-unassigned-import -- initializes i18next
+import '@/shared/i18n/i18n';
+
+import {
+  createMemoryHistory,
+  redirect,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { renderToString } from 'react-dom/server';
+
+import type { Env } from '@/shared/env';
+import { EnvProvider } from '@/shared/env-context';
+
+import { createAppRouter, openAuth, type RouterAuth } from './router';
+import { NAV_ITEMS } from './shell/nav-items';
+
+const TEST_ENV: Env = {
+  appEnv: 'local',
+  supabaseUrl: 'https://supabase-test.invalid',
+  supabasePublishableKey: 'test-placeholder-not-a-credential',
+  sentryDsn: undefined,
+};
+
+const routerAt = (path: string, auth: RouterAuth = openAuth) =>
+  createAppRouter({
+    history: createMemoryHistory({ initialEntries: [path] }),
+    auth,
+  });
+
+/**
+ * The ids of the routes that match `path`, outermost first, after the router
+ * loads it. Bun has no `document`, so the router would act as a server and
+ * keep a redirect for the response; this one navigates like the browser does.
+ */
+const matchedRouteIds = async (path: string, auth?: RouterAuth) => {
+  const router = routerAt(path, auth);
+  router.update({
+    ...router.options,
+    isServer: false,
+    origin: 'http://panel.test',
+  });
+  await router.load();
+  return {
+    pathname: router.state.location.pathname,
+    routeIds: router.state.matches.map((match) => match.routeId),
+  };
+};
+
+describe('admin routes', () => {
+  test('/ renders Inicio inside the app shell', async () => {
+    expect(await matchedRouteIds('/')).toEqual({
+      pathname: '/',
+      routeIds: ['__root__', '/_app', '/_app/'],
+    });
+  });
+
+  test('/insumos renders Insumos inside the app shell', async () => {
+    expect(await matchedRouteIds('/insumos')).toEqual({
+      pathname: '/insumos',
+      routeIds: ['__root__', '/_app', '/_app/insumos'],
+    });
+  });
+
+  test('/entrar renders outside the app shell', async () => {
+    expect(await matchedRouteIds('/entrar')).toEqual({
+      pathname: '/entrar',
+      routeIds: ['__root__', '/entrar'],
+    });
+  });
+
+  test('an unknown path matches no route and shows the not-found page', async () => {
+    expect((await matchedRouteIds('/no-existe')).routeIds).toEqual([
+      '__root__',
+    ]);
+    expect(await renderAt('/no-existe')).toContain(
+      '<h1 class="page__title">No encontramos esta página</h1>',
+    );
+  });
+});
+
+describe('the auth hook for T3', () => {
+  test('runs before every route in the app shell, with the location', async () => {
+    const seen: string[] = [];
+    const auth: RouterAuth = {
+      beforeAppRoute: ({ location }) => {
+        seen.push(location.pathname);
+      },
+    };
+    await matchedRouteIds('/', auth);
+    await matchedRouteIds('/insumos', auth);
+    expect(seen).toEqual(['/', '/insumos']);
+  });
+
+  test('never runs for /entrar', async () => {
+    const seen: string[] = [];
+    await matchedRouteIds('/entrar', {
+      beforeAppRoute: ({ location }) => {
+        seen.push(location.pathname);
+      },
+    });
+    expect(seen).toEqual([]);
+  });
+
+  test('a redirect it throws sends the visitor to /entrar', async () => {
+    const result = await matchedRouteIds('/insumos', {
+      beforeAppRoute: () => {
+        throw redirect({ to: '/entrar' });
+      },
+    });
+    expect(result.pathname).toBe('/entrar');
+    expect(result.routeIds).toEqual(['__root__', '/entrar']);
+  });
+});
+
+describe('side navigation', () => {
+  test('lists only Inicio and Insumos, in that order', () => {
+    expect(NAV_ITEMS.map((item) => [item.to, item.labelKey])).toEqual([
+      ['/', 'nav.home'],
+      ['/insumos', 'nav.materials'],
+    ]);
+  });
+
+  test('every item points to a route of the app shell', async () => {
+    for (const item of NAV_ITEMS) {
+      const { pathname, routeIds } = await matchedRouteIds(item.to);
+      expect(pathname).toBe(item.to);
+      expect(routeIds.slice(0, 2)).toEqual(['__root__', '/_app']);
+      expect(routeIds).toHaveLength(3);
+    }
+  });
+
+  test.each([
+    ['/', 'Inicio'],
+    ['/insumos', 'Insumos'],
+  ])('at %s only %s has aria-current="page"', async (path, activeLabel) => {
+    const html = await renderAt(path);
+    const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
+    const current = [...nav.matchAll(/<a\b[^>]*aria-current="page"[^>]*>/g)];
+    expect(current).toHaveLength(1);
+    const links = [...nav.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)].map(
+      ([, attributes = '', inner = '']) => ({
+        label: inner.replace(/<[^>]+>/g, ''),
+        current: attributes.includes('aria-current="page"'),
+      }),
+    );
+    expect(links).toEqual([
+      { label: 'Inicio', current: activeLabel === 'Inicio' },
+      { label: 'Insumos', current: activeLabel === 'Insumos' },
+    ]);
+  });
+});
+
+describe('the app shell', () => {
+  test('wraps Inicio in the top bar and the side navigation', async () => {
+    const html = await renderAt('/');
+    expect(html).toContain('<header class="app-header"');
+    expect(html).toContain('Cotizador · Panel');
+    expect(html).toContain('<nav class="side-nav" aria-label="Secciones"');
+    expect(html).toContain('<h1 class="page__title">Inicio</h1>');
+  });
+
+  test('renders Insumos with only its heading', async () => {
+    const html = await renderAt('/insumos');
+    expect(html).toContain('<h1 class="page__title">Insumos</h1>');
+  });
+
+  test('leaves /entrar without the top bar and the side navigation', async () => {
+    const html = await renderAt('/entrar');
+    expect(html).not.toContain('<header');
+    expect(html).not.toContain('<nav');
+    expect(html).toContain('class="sign-in"');
+  });
+});
+
+/** The server-rendered markup of the panel at `path`, inside the providers the app gives it. */
+async function renderAt(path: string): Promise<string> {
+  const router = routerAt(path);
+  await router.load();
+  return renderToString(
+    <EnvProvider env={TEST_ENV}>
+      <RouterProvider router={router} />
+    </EnvProvider>,
+  );
+}

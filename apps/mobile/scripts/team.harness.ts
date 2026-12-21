@@ -11,11 +11,7 @@
 import { SQL } from 'bun';
 import { z } from 'zod';
 
-import {
-  resolveMember,
-  sendCode,
-  verifyCode,
-} from '../src/features/auth/lib/auth-api';
+import { resolveMember, sendCode, verifyCode } from '@cotizador/auth/auth-api';
 import {
   invite,
   loadTeam,

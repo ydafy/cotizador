@@ -1,0 +1,89 @@
+/*
+ * App shell (design/admin-desktop/05-a-fichas-con-tendencia.html): the top bar,
+ * the side navigation and the main area. Sizes come from the layout tokens of
+ * @cotizador/design-tokens (odd/tasks/admin-auth.md, S7).
+ */
+.app-shell {
+  display: grid;
+  grid-template-rows: var(--layout-header-height) minmax(0, 1fr);
+  height: 100vh;
+}
+
+.app-shell__workspace {
+  display: grid;
+  grid-template-columns: var(--layout-nav-width) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.app-shell__main {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-xl) var(--space-xxl);
+}
+
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-height: 0;
+  padding: var(--space-l) var(--space-m);
+  background: var(--color-surface);
+  border-right: var(--border-width-default) solid var(--color-divider);
+}
+
+.side-nav__link {
+  --sillar-chamfer: var(--chamfer-m);
+  --sillar-edge: transparent;
+  --sillar-fill: transparent;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-height: var(--admin-target-min-size);
+  padding: 0 var(--space-m);
+  color: var(--color-text-secondary);
+  font: var(--typography-body);
+  font-weight: var(--typography-label-font-weight);
+  text-decoration: none;
+}
+
+.side-nav__link:hover {
+  --sillar-fill: var(--color-surface-muted);
+}
+
+.side-nav__link--current,
+.side-nav__link--current:hover {
+  --sillar-edge: var(--color-accent-border);
+  --sillar-fill: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.side-nav__link .icon {
+  width: var(--admin-icon-size-l);
+  height: var(--admin-icon-size-l);
+}
+
+/* Below breakpoint.wide (shell-breakpoint.test.ts ties the width to the token). */
+@media (width < 1280px) {
+  .app-shell__workspace {
+    grid-template-columns: var(--layout-rail-width) minmax(0, 1fr);
+  }
+
+  .side-nav {
+    padding: var(--space-l) var(--space-s);
+  }
+
+  .side-nav__link {
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* The label leaves the screen and stays the link's accessible name. */
+  .side-nav__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

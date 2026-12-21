@@ -3,6 +3,22 @@
  * Colors, spacing, borders and type come only from the variables of
  * @cotizador/design-tokens/tokens.css, never from raw values (ADR 0006).
  */
+/*
+ * Values the design uses that have no token in @cotizador/design-tokens yet
+ * (odd/tasks/admin-auth.md, T2). Only here; a component reads the variable.
+ * Replace each with its token when one lands.
+ */
+:root {
+  /* Smallest touch and click target (ADR 0008). */
+  --admin-target-min-size: 44px;
+  /* Icon sizes of design/admin-desktop: errors and links, buttons and fields, navigation and notices. */
+  --admin-icon-size-s: 16px;
+  --admin-icon-size-m: 18px;
+  --admin-icon-size-l: 20px;
+  /* Pulls the focus outline inside a chamfered block, which clips anything outside it. */
+  --admin-sillar-focus-offset: -7px;
+}
+
 *,
 *::before,
 *::after {
@@ -18,6 +34,18 @@ body {
   letter-spacing: var(--typography-body-letter-spacing);
 }
 
+:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus);
+  outline-offset: var(--border-width-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Sillar fields are square. */
 input,
 select,
@@ -26,23 +54,34 @@ textarea {
   font: var(--typography-input);
 }
 
+/* The top bar (AppHeader). */
 .app-header {
-  background: var(--color-header);
-  color: var(--color-on-header);
-  padding: var(--space-m) var(--space-l);
-}
-
-.app-header__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-l);
+  min-height: var(--layout-header-height);
+  padding: 0 var(--space-xl);
+  background: var(--color-header);
+  color: var(--color-on-header);
+}
+
+.app-header :focus-visible {
+  outline-color: var(--color-on-header);
 }
 
 .app-header__brand {
   margin: 0;
   font: var(--typography-brand);
   letter-spacing: var(--typography-brand-letter-spacing);
+  text-transform: uppercase;
+}
+
+/* The environment badge, then T3's user and sign-out. */
+.app-header__end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
 }
 
 /* Not production: the notice pill of the artboard, warning on surface. */
@@ -63,7 +102,7 @@ textarea {
 }
 
 .page {
-  max-width: 960px;
+  max-width: var(--layout-content-max-width);
   margin: 0 auto;
   padding: var(--space-xl);
 }
@@ -77,6 +116,11 @@ textarea {
 .page__text {
   margin: 0;
   color: var(--color-text-secondary);
+}
+
+/* /entrar, without the shell. T3 lays out the sign-in screens inside. */
+.sign-in {
+  min-height: 100vh;
 }
 
 .config-error {

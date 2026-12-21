@@ -18,11 +18,7 @@ import { mixDesignInput } from '@cotizador/contracts/mix-designs';
 import { SQL } from 'bun';
 import { z } from 'zod';
 
-import {
-  resolveMember,
-  sendCode,
-  verifyCode,
-} from '../src/features/auth/lib/auth-api';
+import { resolveMember, sendCode, verifyCode } from '@cotizador/auth/auth-api';
 import { addMaterial } from '../src/features/materials/lib/materials-api';
 import {
   loadMixDesign,

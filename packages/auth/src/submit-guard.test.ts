@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { createSubmitGuard } from '@/shared/submit-guard';
-
-import { createCodeAutoSubmit } from './submit-guard';
+import { createCodeAutoSubmit, createSubmitGuard } from './submit-guard';
 
 // A verify that records the codes it got and answers with `outcome`.
 const recorder = (outcome: 'done' | 'retry' = 'done') => {

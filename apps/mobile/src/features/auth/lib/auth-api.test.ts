@@ -10,7 +10,7 @@ import {
   sendFirstCode,
   signOut,
   verifyCode,
-} from './auth-api';
+} from '@cotizador/auth/auth-api';
 
 const URL_BASE = 'http://127.0.0.1:54321';
 const PHONE = '+525500000001';

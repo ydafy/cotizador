@@ -1,0 +1,170 @@
+import { describe, expect, test } from 'bun:test';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import { Button } from './button';
+import { Icon } from './icon';
+import { LinkButton } from './link-button';
+import { Notice } from './notice';
+import { TextField } from './text-field';
+
+/** The attributes of the first `<tag>` in `html`, as a name-to-value map. */
+const attributesOf = (html: string, tag: string): Record<string, string> => {
+  const element = new RegExp(`<${tag}\\b([^>]*)>`).exec(html)?.[1] ?? '';
+  return Object.fromEntries(
+    [...element.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(
+      ([, name = '', value = '']) => [name.toLowerCase(), value],
+    ),
+  );
+};
+
+/** The element whose id is `id`, with its inner markup. */
+const elementWithId = (html: string, id: string): string =>
+  new RegExp(`<(\\w+)[^>]*id="${id}"[^>]*>.*?</\\1>`).exec(html)?.[0] ?? '';
+
+describe('Button', () => {
+  test('defaults to a chamfered, non-submitting button', () => {
+    const html = renderToStaticMarkup(<Button>Reintentar</Button>);
+    const button = attributesOf(html, 'button');
+    expect(button.type).toBe('button');
+    expect(button.class).toBe('sillar button');
+    expect(html).toContain('>Reintentar</button>');
+  });
+
+  test('primary and block add their classes; submit is kept', () => {
+    const button = attributesOf(
+      renderToStaticMarkup(
+        <Button variant="primary" block type="submit">
+          Enviar código
+        </Button>,
+      ),
+      'button',
+    );
+    expect(button.class).toBe('sillar button button--primary button--block');
+    expect(button.type).toBe('submit');
+  });
+
+  test('disabled is a real disabled button', () => {
+    const button = attributesOf(
+      renderToStaticMarkup(<Button disabled>Entrar</Button>),
+      'button',
+    );
+    expect(button).toHaveProperty('disabled');
+    expect(button).toHaveProperty('data-disabled');
+  });
+});
+
+describe('LinkButton', () => {
+  test('is a button styled as a link, without the chamfer', () => {
+    const html = renderToStaticMarkup(
+      <LinkButton disabled>Reenviar código</LinkButton>,
+    );
+    const button = attributesOf(html, 'button');
+    expect(button.type).toBe('button');
+    expect(button.class).toBe('link-button');
+    expect(button).toHaveProperty('disabled');
+  });
+
+  test('puts an icon before its text, hidden from assistive tech', () => {
+    const html = renderToStaticMarkup(
+      <LinkButton icon={<Icon name="back" />}>Cambiar número</LinkButton>,
+    );
+    expect(attributesOf(html, 'svg')['aria-hidden']).toBe('true');
+    expect(html.indexOf('<svg')).toBeLessThan(html.indexOf('Cambiar número'));
+  });
+});
+
+describe('TextField', () => {
+  test('labels the input and describes it with the hint', () => {
+    const html = renderToStaticMarkup(
+      <TextField
+        id="phone"
+        label="Número de celular"
+        hint="Escribe tus 10 dígitos."
+        type="tel"
+        autoComplete="tel"
+      />,
+    );
+    const input = attributesOf(html, 'input');
+    const label = attributesOf(html, 'label');
+    // Base UI keeps the label and the input on one id in server markup and
+    // moves both to `id` once the page runs.
+    expect(label.for).toBeTruthy();
+    expect(label.for).toBe(input.id);
+    expect(input.type).toBe('tel');
+    expect(input.autocomplete).toBe('tel');
+    expect(input).not.toHaveProperty('aria-invalid');
+    expect(elementWithId(html, input['aria-describedby'] ?? '')).toContain(
+      'Escribe tus 10 dígitos.',
+    );
+    expect(html).not.toContain('role="alert"');
+  });
+
+  test('an error marks the input invalid and is announced as an alert', () => {
+    const html = renderToStaticMarkup(
+      <TextField
+        id="code"
+        label="Código de 6 dígitos"
+        hint="Puedes pegarlo completo."
+        error="El código no es correcto o ya venció. Revísalo o pide otro."
+        inputMode="numeric"
+      />,
+    );
+    const input = attributesOf(html, 'input');
+    expect(input['aria-invalid']).toBe('true');
+    expect(input.inputmode).toBe('numeric');
+    const describedBy = (input['aria-describedby'] ?? '').split(' ');
+    expect(describedBy).toHaveLength(2);
+    const [hintId = '', errorId = ''] = describedBy;
+    expect(elementWithId(html, hintId)).toContain('Puedes pegarlo completo.');
+    const error = elementWithId(html, errorId);
+    expect(error).toContain('role="alert"');
+    expect(error).toContain(
+      'El código no es correcto o ya venció. Revísalo o pide otro.',
+    );
+    expect(attributesOf(html, 'div').class).toContain('field');
+    expect(html).toContain('class="field__box field__box--invalid"');
+  });
+
+  test('without a hint or error, the input has no description', () => {
+    const input = attributesOf(
+      renderToStaticMarkup(<TextField id="name" label="Nombre" />),
+      'input',
+    );
+    expect(input).not.toHaveProperty('aria-describedby');
+  });
+
+  test('a prefix icon sits before the input, hidden from assistive tech', () => {
+    const html = renderToStaticMarkup(
+      <TextField id="p" label="Celular" prefix={<Icon name="phone" />} />,
+    );
+    expect(html.indexOf('<svg')).toBeLessThan(html.indexOf('<input'));
+    expect(html).toContain('<span class="field__prefix" aria-hidden="true">');
+  });
+});
+
+describe('Notice', () => {
+  test('danger shows its title and body in a chamfered block', () => {
+    const html = renderToStaticMarkup(
+      <Notice tone="danger" role="alert" title="No pudimos revisar tu acceso">
+        Revisa tu conexión.
+      </Notice>,
+    );
+    const block = attributesOf(html, 'div');
+    expect(block.class).toBe('sillar notice notice--danger');
+    expect(block.role).toBe('alert');
+    expect(html).toContain(
+      '<p class="notice__title">No pudimos revisar tu acceso</p>',
+    );
+    expect(html).toContain('Revisa tu conexión.');
+    expect(attributesOf(html, 'svg')['aria-hidden']).toBe('true');
+  });
+
+  test('info has its own tone and no role unless one is given', () => {
+    const block = attributesOf(
+      renderToStaticMarkup(<Notice tone="info" title="Aviso" />),
+      'div',
+    );
+    expect(block.class).toBe('sillar notice notice--info');
+    expect(block).not.toHaveProperty('role');
+  });
+});

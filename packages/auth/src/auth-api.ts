@@ -1,24 +1,15 @@
 /**
  * The sign-in calls. They take the client as an argument and import nothing
- * from React Native, so Bun tests and scripts/sign-in.harness.ts run the same
- * functions. A failure the app does not expect carries a report without
- * personal data, for reportAuthFailure().
+ * from React Native, so Bun tests and apps/mobile/scripts/sign-in.harness.ts
+ * run the same functions. A failure the app does not expect carries a report
+ * without personal data, for reportAuthFailure().
  */
-import type { AppSupabaseClient } from '@/shared/supabase/types';
-
-import {
-  authErrorKey,
-  type AuthErrorKey,
-  type AuthStep,
-} from '../logic/auth-error';
-import { describeFailure, type FailureReport } from '../logic/failure-report';
-import { parseClaimResponse, parseCompanyResponse } from '../logic/membership';
-import {
-  fallsBackToSms,
-  mayHaveSent,
-  type SendChannel,
-} from '../logic/send-channel';
-import type { MemberResult } from '../logic/session-state';
+import { authErrorKey, type AuthErrorKey, type AuthStep } from './auth-error';
+import { describeFailure, type FailureReport } from './failure-report';
+import { parseClaimResponse, parseCompanyResponse } from './membership';
+import { fallsBackToSms, mayHaveSent, type SendChannel } from './send-channel';
+import type { MemberResult } from './session-state';
+import type { AppSupabaseClient } from './types';
 
 export type Failure = {
   ok: false;

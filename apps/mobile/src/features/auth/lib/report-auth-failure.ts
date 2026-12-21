@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 
-import type { FailureReport } from '../logic/failure-report';
+import type { FailureReport } from '@cotizador/auth/failure-report';
 
 /**
  * Sends an unexpected sign-in failure to Sentry, when the build reports

@@ -1,0 +1,288 @@
+/*
+ * The admin's UI primitives (design/admin-desktop, the shared CSS block).
+ * Colors, spacing, borders, chamfers and type come only from the variables of
+ * @cotizador/design-tokens/tokens.css (ADR 0006, ADR 0008). The --admin-*
+ * values in src/shared/theme/global.css have no token yet.
+ */
+
+/*
+ * Sillar: the chamfered block of design/brand-form-language/01-sillar.html,
+ * the only place that draws the chamfer. The block paints the edge and its
+ * ::before paints the fill, both clipped to the same octagon. A component
+ * sets --sillar-chamfer, --sillar-border, --sillar-edge and --sillar-fill.
+ */
+.sillar {
+  position: relative;
+  isolation: isolate;
+  background: var(--sillar-edge, var(--color-border));
+  clip-path: polygon(
+    var(--sillar-chamfer, var(--chamfer-m)) 0,
+    calc(100% - var(--sillar-chamfer, var(--chamfer-m))) 0,
+    100% var(--sillar-chamfer, var(--chamfer-m)),
+    100% calc(100% - var(--sillar-chamfer, var(--chamfer-m))),
+    calc(100% - var(--sillar-chamfer, var(--chamfer-m))) 100%,
+    var(--sillar-chamfer, var(--chamfer-m)) 100%,
+    0 calc(100% - var(--sillar-chamfer, var(--chamfer-m))),
+    0 var(--sillar-chamfer, var(--chamfer-m))
+  );
+}
+
+.sillar::before {
+  /* An inset of b along both sides shortens a 45° corner by b × (2 − √2). */
+  --sillar-inner: calc(
+    var(--sillar-chamfer, var(--chamfer-m)) -
+      var(--sillar-border, var(--border-width-default)) * 0.586
+  );
+  content: '';
+  position: absolute;
+  inset: var(--sillar-border, var(--border-width-default));
+  z-index: -1;
+  background: var(--sillar-fill, var(--color-surface));
+  clip-path: polygon(
+    var(--sillar-inner) 0,
+    calc(100% - var(--sillar-inner)) 0,
+    100% var(--sillar-inner),
+    100% calc(100% - var(--sillar-inner)),
+    calc(100% - var(--sillar-inner)) 100%,
+    var(--sillar-inner) 100%,
+    0 calc(100% - var(--sillar-inner)),
+    0 var(--sillar-inner)
+  );
+}
+
+/* The clip cuts an outer ring, so the focus ring sits inside the block. */
+.sillar:focus-visible {
+  --sillar-edge: var(--color-focus);
+  --sillar-border: var(--border-width-focus);
+  outline: var(--border-width-strong) solid var(--color-focus);
+  outline-offset: var(--admin-sillar-focus-offset);
+}
+
+/* Button. Targets are 44 px or more (ADR 0008). */
+.button {
+  --sillar-chamfer: var(--chamfer-l);
+  --sillar-border: var(--border-width-strong);
+  --sillar-edge: var(--color-border);
+  --sillar-fill: var(--color-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  min-height: var(--admin-target-min-size);
+  padding: 0 var(--space-l);
+  border: 0;
+  color: var(--color-text-primary);
+  font: var(--typography-button);
+  letter-spacing: var(--typography-button-letter-spacing);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover {
+  --sillar-fill: var(--color-surface-muted);
+}
+
+.button--primary {
+  --sillar-border: var(--border-width-default);
+  --sillar-edge: var(--color-action);
+  --sillar-fill: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.button--primary:hover,
+.button--primary:active {
+  --sillar-edge: var(--color-action-pressed);
+  --sillar-fill: var(--color-action-pressed);
+}
+
+.button--primary:focus-visible {
+  --sillar-edge: var(--color-focus);
+  outline-color: var(--color-on-action);
+}
+
+.button:disabled,
+.button:disabled:hover {
+  --sillar-edge: var(--color-divider);
+  --sillar-fill: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.button--block {
+  width: 100%;
+}
+
+.button .icon {
+  width: var(--admin-icon-size-m);
+  height: var(--admin-icon-size-m);
+}
+
+/* A text action that looks like a link. */
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--admin-target-min-size);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: var(--typography-body);
+  font-weight: var(--typography-button-font-weight);
+  text-decoration: underline;
+  text-underline-offset: var(--border-width-focus);
+  cursor: pointer;
+}
+
+.link-button:disabled {
+  color: var(--color-text-muted);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.link-button .icon {
+  width: var(--admin-icon-size-s);
+  height: var(--admin-icon-size-s);
+}
+
+/* TextField: square, no chamfer. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.field__label {
+  color: var(--color-text-secondary);
+  font: var(--typography-label);
+  letter-spacing: var(--typography-label-letter-spacing);
+}
+
+.field__box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--admin-target-min-size);
+  padding: 0 var(--space-m);
+  background: var(--color-surface);
+  border: var(--border-width-default) solid var(--color-border);
+}
+
+/* The thicker focus border keeps the content still: the padding gives back the difference. */
+.field__box:focus-within {
+  padding: 0
+    calc(
+      var(--space-m) - var(--border-width-focus) + var(--border-width-default)
+    );
+  border: var(--border-width-focus) solid var(--color-focus);
+}
+
+.field__box--invalid {
+  border-color: var(--color-danger);
+}
+
+.field__prefix {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.field__prefix .icon {
+  width: var(--admin-icon-size-m);
+  height: var(--admin-icon-size-m);
+}
+
+.field__input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: var(--typography-input);
+  letter-spacing: var(--typography-input-letter-spacing);
+}
+
+/* The box draws the focus ring. */
+.field__input:focus {
+  outline: none;
+}
+
+.field__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.field__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+.field__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  color: var(--color-danger);
+  font: var(--typography-caption);
+}
+
+.field__error .icon {
+  flex: none;
+  width: var(--admin-icon-size-s);
+  height: var(--admin-icon-size-s);
+}
+
+/* Notice. */
+.notice {
+  --sillar-chamfer: var(--chamfer-m);
+  --sillar-border: var(--border-width-strong);
+  --sillar-fill: var(--color-surface);
+  --notice-tone: var(--color-warning);
+  --sillar-edge: var(--notice-tone);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-m);
+  padding: var(--space-m) var(--space-l);
+}
+
+.notice--danger {
+  --notice-tone: var(--color-danger);
+}
+
+.notice--info {
+  --notice-tone: var(--color-border);
+}
+
+.notice > .icon {
+  flex: none;
+  width: var(--admin-icon-size-l);
+  height: var(--admin-icon-size-l);
+  color: var(--notice-tone);
+}
+
+.notice--info > .icon,
+.notice--info .notice__title {
+  color: var(--color-text-secondary);
+}
+
+.notice__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.notice__title {
+  margin: 0;
+  color: var(--notice-tone);
+  font-weight: var(--typography-button-font-weight);
+}
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: var(--admin-icon-size-m);
+  height: var(--admin-icon-size-m);
+}

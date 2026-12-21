@@ -14,9 +14,9 @@ import {
   sendFirstCode,
   signOut,
   verifyCode,
-} from '../src/features/auth/lib/auth-api';
+} from '@cotizador/auth/auth-api';
 import { parsePhone } from '../src/shared/phone';
-import { initialChannel } from '../src/features/auth/logic/send-channel';
+import { initialChannel } from '@cotizador/auth/send-channel';
 import { createAppClient } from '../src/shared/supabase/create-app-client';
 import {
   createEncryptedStorage,

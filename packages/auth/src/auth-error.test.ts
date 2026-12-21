@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { REQUEST_TIMEOUT_MESSAGE } from '@/shared/supabase/request-timeout';
+import { REQUEST_TIMEOUT_MESSAGE } from './request-timeout';
 
 import { authErrorKey } from './auth-error';
 
