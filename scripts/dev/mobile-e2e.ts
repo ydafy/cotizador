@@ -14,7 +14,7 @@
 // key matches the build's, then forwards the emulator's port 54321 to the
 // stack's port with `adb reverse`, turns off animations and stylus handwriting
 // (its dialog hides the screen), seeds a company and invitation per flow
-// account (a seller and an owner), runs every flow in apps/mobile/.maestro
+// account (two sellers and an owner) and the quote seller's mix designs, runs every flow in apps/mobile/.maestro
 // with a JUnit report, and deletes the seeded rows and what the flows created
 // whether the flows passed or not. It prints no key.
 import { SQL } from 'bun';
@@ -39,7 +39,8 @@ const REPORT = `${FLOWS}/report.xml`;
 const DEVICE_PORT = '54321';
 // Test numbers of supabase/config.jsonc (auth.sms.test_otp), typed as a user
 // types them, with their fixed codes. Each signs in to its own company: the
-// seller flow (sign-in.yaml) and the owner flow (setup-wizard.yaml).
+// seller flow (sign-in.yaml), the owner flow (setup-wizard.yaml), and the
+// seller quote flow (seller-quote.yaml).
 const PHONE = { typed: '5500000001', e164: '+525500000001', code: '111111' };
 const COMPANY = 'Maestro e2e';
 const OWNER_PHONE = {
@@ -48,6 +49,32 @@ const OWNER_PHONE = {
   code: '222222',
 };
 const OWNER_COMPANY = 'Maestro e2e planta';
+const QUOTE_PHONE = {
+  typed: '5500000003',
+  e164: '+525500000003',
+  code: '333333',
+};
+const QUOTE_COMPANY = 'Maestro e2e cotizacion';
+// The seller quote flow picks the active mix design and checks that the
+// archived one stays out of the picker. ASCII names, as Maestro gets them on
+// its command line.
+const QUOTE_MIX_DESIGNS = [
+  {
+    name: 'Mezcla e2e 250',
+    strengthKgCm2: 250,
+    slumpCm: '14',
+    maxAggregateSizeMm: '19',
+    archived: false,
+  },
+  {
+    name: 'Mezcla e2e archivada',
+    strengthKgCm2: 200,
+    slumpCm: '10',
+    maxAggregateSizeMm: '19',
+    archived: true,
+  },
+] as const;
+const [QUOTE_MIX_DESIGN, QUOTE_ARCHIVED_MIX_DESIGN] = QUOTE_MIX_DESIGNS;
 const STATUS_TIMEOUT_MS = 60_000;
 const MAESTRO_TIMEOUT_MS = 15 * 60_000;
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -72,6 +99,8 @@ export interface Seeded {
   company: string;
   /** The owner's company, where the setup wizard flow adds a material. */
   ownerCompany: string;
+  /** The quote seller's company, which has the seeded mix designs. */
+  quoteCompany: string;
   cleanUp: () => Promise<void>;
 }
 
@@ -282,6 +311,16 @@ async function test(io: Io): Promise<number> {
         `OWNER_CODE=${OWNER_PHONE.code}`,
         '-e',
         `OWNER_COMPANY=${seeded.ownerCompany}`,
+        '-e',
+        `QUOTE_PHONE=${QUOTE_PHONE.typed}`,
+        '-e',
+        `QUOTE_CODE=${QUOTE_PHONE.code}`,
+        '-e',
+        `QUOTE_COMPANY=${seeded.quoteCompany}`,
+        '-e',
+        `QUOTE_MIX_DESIGN=${QUOTE_MIX_DESIGN.name}`,
+        '-e',
+        `QUOTE_ARCHIVED_MIX_DESIGN=${QUOTE_ARCHIVED_MIX_DESIGN.name}`,
       ],
       // A hung Maestro is killed, so the seeded rows are still deleted.
       { stream: true, timeoutMs: MAESTRO_TIMEOUT_MS },
@@ -314,15 +353,21 @@ export async function main(argv: string[], io: Io): Promise<number> {
 
 // Creates a company and an invitation per flow account as `postgres` on the
 // local stack, as apps/mobile/scripts/sign-in.harness.ts and
-// mix-designs.harness.ts do: the seller's for sign-in.yaml and the owner's for
-// setup-wizard.yaml. Afterwards it deletes them, the memberships, the auth
-// users, and what the owner flow created (materials, and mix designs with their
-// lines, as mix-designs.harness.ts does). The owner flow enters no price,
+// mix-designs.harness.ts do: a seller's for sign-in.yaml, the owner's for
+// setup-wizard.yaml, and a seller's for seller-quote.yaml, whose company also
+// gets an active and an archived mix design. A mix design needs no line to be
+// listed, so the seed writes none. Afterwards it deletes them, the
+// memberships, the auth users, the seeded mix designs, and what the owner flow
+// created (materials, and mix designs with their lines, as
+// mix-designs.harness.ts does). The owner flow enters no price,
 // because a price row is history that even `postgres` cannot delete. It
 // refuses to start when a test number already has an account or a pending
 // invitation, instead of deleting rows it did not create.
-async function seedLocal(dbUrl: string): Promise<Seeded> {
-  const sql = new SQL(dbUrl);
+export async function seedLocal(
+  dbUrl: string,
+  connect: (url: string) => SQL = (url) => new SQL(url),
+): Promise<Seeded> {
+  const sql = connect(dbUrl);
   const accounts = [
     {
       phone: PHONE.e164,
@@ -335,6 +380,13 @@ async function seedLocal(dbUrl: string): Promise<Seeded> {
       company: OWNER_COMPANY,
       name: 'Olga Maestro',
       role: 'owner',
+    },
+    {
+      phone: QUOTE_PHONE.e164,
+      company: QUOTE_COMPANY,
+      name: 'Sara Maestro',
+      role: 'seller',
+      mixDesigns: QUOTE_MIX_DESIGNS,
     },
   ] as const;
   for (const { phone } of accounts) {
@@ -376,19 +428,36 @@ async function seedLocal(dbUrl: string): Promise<Seeded> {
     if (errors.length > 0) throw errors[0];
   };
   try {
-    for (const { phone, company: name, name: displayName, role } of accounts) {
+    for (const account of accounts) {
+      const { phone, company: name, name: displayName, role } = account;
       const [company] = await sql`
         insert into public.companies (name) values (${name}) returning id`;
       created.push({ companyId: company.id, phone });
       await sql`
         insert into public.invitations (company_id, phone_e164, display_name, role)
         values (${company.id}, ${phone}, ${displayName}, ${role})`;
+      const mixDesigns = 'mixDesigns' in account ? account.mixDesigns : [];
+      for (const design of mixDesigns) {
+        await sql`
+          insert into public.mix_designs
+            (company_id, name, strength_kg_cm2, slump_cm, max_aggregate_size_mm, archived_at)
+          values (
+            ${company.id}, ${design.name}, ${design.strengthKgCm2},
+            ${design.slumpCm}, ${design.maxAggregateSizeMm},
+            case when ${design.archived} then now() end
+          )`;
+      }
     }
   } catch (error) {
     await cleanUp();
     throw error;
   }
-  return { company: COMPANY, ownerCompany: OWNER_COMPANY, cleanUp };
+  return {
+    company: COMPANY,
+    ownerCompany: OWNER_COMPANY,
+    quoteCompany: QUOTE_COMPANY,
+    cleanUp,
+  };
 }
 
 export function spawn(cmd: string[], options: RunOptions = {}): RunResult {
