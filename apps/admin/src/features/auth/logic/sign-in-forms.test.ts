@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { codeForm, phoneForm } from './sign-in-forms';
+import { codeForm, pastedCode, phoneForm } from './sign-in-forms';
 
 const issues = (result: {
   success: boolean;
@@ -41,5 +41,19 @@ describe('codeForm', () => {
         { path: ['code'], message: 'auth.code.invalid' },
       ]);
     }
+  });
+});
+
+describe('pastedCode', () => {
+  test('keeps only the digits of a pasted code', () => {
+    expect(pastedCode('12 34-56')).toBe('123456');
+  });
+
+  test('keeps at most 6 digits', () => {
+    expect(pastedCode('1234567890')).toBe('123456');
+  });
+
+  test('is null when the text has no digit, so the paste goes through', () => {
+    expect(pastedCode('hola')).toBeNull();
   });
 });

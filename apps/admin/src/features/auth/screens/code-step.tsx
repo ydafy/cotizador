@@ -17,9 +17,12 @@ import { TextField } from '@/shared/ui/text-field';
 import { AuthLead } from '../components/auth-layout';
 import { reportAuthFailure } from '../lib/report-auth-failure';
 import { maskPhone } from '../logic/phone';
-import { codeForm, type CodeFormInput } from '../logic/sign-in-forms';
-
-const CODE_LENGTH = 6;
+import {
+  CODE_LENGTH,
+  codeForm,
+  pastedCode,
+  type CodeFormInput,
+} from '../logic/sign-in-forms';
 
 /**
  * Sign-in, step 2 (states 2 and 3): one field for the 6-digit code, which
@@ -108,14 +111,13 @@ export function CodeStep({
       }
     });
 
-  // A pasted code may come with spaces or a dash: keep its digits only.
   const pasteDigits = (event: ClipboardEvent<HTMLInputElement>) => {
-    const digits = event.clipboardData.getData('text').replace(/\D/g, '');
-    if (digits === '') {
+    const code = pastedCode(event.clipboardData.getData('text'));
+    if (code === null) {
       return;
     }
     event.preventDefault();
-    setValue('code', digits.slice(0, CODE_LENGTH));
+    setValue('code', code);
     clearErrors('code');
     setRequestError(null);
   };
