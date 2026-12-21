@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>03 · B · Maestro y detalle</title>
+<style>
+/*SHARED-START*/
+/* Desktop shared CSS for design/admin-desktop. Copy this block unchanged into every artboard of this design. */
+:root{
+  --color-action:#2a2926;--color-action-pressed:#4f4b43;--color-on-action:#f7f4ec;
+  --color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;
+  --color-background:#eae4d3;--color-border:#857c6a;--color-danger:#b3261e;--color-divider:#d6cdb6;--color-focus:#1034a6;
+  --color-header:#1034a6;--color-inverse:#2a2926;--color-on-accent:#fff;--color-on-header:#fff;--color-on-inverse:#f7f4ec;
+  --color-on-inverse-muted:#bdb6a5;--color-success:#1e6b34;--color-surface:#f7f4ec;--color-surface-muted:#e6dfcc;
+  --color-text-muted:#5f594e;--color-text-primary:#2a2926;--color-text-secondary:#4f4b43;--color-warning:#a64b00;
+  --font-family-sans:system-ui,'Segoe UI','Roboto','Helvetica Neue','Arial',sans-serif;
+  --font-family-slab:'Roboto Slab','Rockwell','Georgia',serif;
+  --space-xs:4px;--space-s:8px;--space-m:12px;--space-l:16px;--space-xl:24px;--space-xxl:32px;
+  --chamfer-s:6px;--chamfer-m:8px;--chamfer-l:10px;--chamfer-xl:12px;
+  --border-width-default:1.5px;--border-width-strong:2px;--border-width-focus:3px;
+}
+/* Dark theme, from the prefers-color-scheme: dark block of packages/design-tokens/generated/tokens.css. The app follows the system setting; a frame with .dark shows it. */
+.dark{color-scheme:dark;
+  --color-action:#eae4d3;--color-action-pressed:#cfc8b8;--color-on-action:#171614;
+  --color-accent:#7b9bff;--color-accent-border:#7b9bff;--color-accent-pressed:#a3b9ff;--color-accent-text:#9db3ff;
+  --color-background:#171614;--color-border:#7d776b;--color-danger:#ff8a80;--color-divider:#3a3832;--color-focus:#9db3ff;
+  --color-header:#102a7a;--color-inverse:#eae4d3;--color-on-accent:#0a1433;--color-on-header:#fff;--color-on-inverse:#2a2926;
+  --color-on-inverse-muted:#5a554b;--color-success:#6ccb86;--color-surface:#23221e;--color-surface-muted:#2e2c27;
+  --color-text-muted:#a8a190;--color-text-primary:#f2eee3;--color-text-secondary:#cfc8b8;--color-warning:#f0a050;
+  color:var(--color-text-primary)}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1440px;background:var(--color-surface-muted);color:var(--color-text-primary);font:400 15px/1.4 var(--font-family-sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,table{margin:0;padding:0}
+ul,ol{list-style:none}
+:focus-visible{outline:var(--border-width-focus) solid var(--color-focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.num{font-family:var(--font-family-slab);font-variant-numeric:tabular-nums lining-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.i{display:inline-block;flex:none}
+
+/* Board */
+.board-head{padding:var(--space-xxl) 80px var(--space-s);display:flex;flex-direction:column;gap:var(--space-m)}
+.board-head h1{font:700 34px/1.05 var(--font-family-slab)}
+.brief{font-size:15px;color:var(--color-text-secondary);max-width:960px}
+.trade{--c:var(--chamfer-xl);--edge:var(--color-divider);--fill:var(--color-surface);padding:var(--space-m) var(--space-l);display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xl);max-width:1280px}
+.trade h2{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary);margin-bottom:var(--space-xs)}
+.row{padding:var(--space-xxl) 80px 0;display:flex;flex-direction:column;gap:var(--space-l)}
+.row>h2{font:700 22px/1.15 var(--font-family-slab)}
+.dframe{margin:0;display:flex;flex-direction:column;gap:var(--space-m)}
+.dframe figcaption{font-size:15px;color:var(--color-text-secondary);max-width:960px}
+.dframe figcaption b{display:block;font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-primary);margin-bottom:2px}
+.board-end{height:80px}
+
+/* Browser window: 1280 x 800, or 1024 x 768 with .narrow */
+.win{position:relative;width:1280px;height:800px;flex:none;border:var(--border-width-strong) solid var(--color-border);background:var(--color-background);color:var(--color-text-primary);display:flex;flex-direction:column;overflow:hidden}
+.win.narrow{width:1024px;height:768px}
+.win-bar{height:32px;flex:none;display:flex;align-items:center;gap:var(--space-m);padding:0 var(--space-m);background:var(--color-surface-muted);border-bottom:var(--border-width-default) solid var(--color-divider);font:400 13px/1 var(--font-family-sans);color:var(--color-text-muted)}
+.win-bar .dots{display:flex;gap:6px}
+.win-bar .dots i{width:10px;height:10px;background:var(--color-border);display:block}
+.win-bar .tab{font-weight:600;color:var(--color-text-secondary)}
+.win-view{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* Text styles */
+.display{font:700 34px/1.05 var(--font-family-slab)}
+.heading{font:700 22px/1.15 var(--font-family-slab)}
+.title{font:700 17px/1.2 var(--font-family-slab)}
+.label{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.caption{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.body{font:400 15px/1.4 var(--font-family-sans)}
+.secondary{color:var(--color-text-secondary)}
+.stack{display:flex;flex-direction:column;gap:var(--space-s)}
+.stack-xs{display:flex;flex-direction:column;gap:var(--space-xs)}
+.stack-l{display:flex;flex-direction:column;gap:var(--space-l)}
+.between{display:flex;align-items:center;justify-content:space-between;gap:var(--space-m)}
+.inline{display:flex;align-items:center;gap:var(--space-s);flex-wrap:wrap}
+
+/* Sillar: chamfered block, edge and fill as two clipped layers (design/brand-form-language/01-sillar.html). */
+.ch{--c:var(--chamfer-m);--bw:var(--border-width-default);--edge:var(--color-border);--fill:var(--color-surface);position:relative;isolation:isolate;background:var(--edge);
+  clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c))}
+.ch::before{--ci:calc(var(--c) - var(--bw) * .586);content:"";position:absolute;inset:var(--bw);z-index:-1;background:var(--fill);
+  clip-path:polygon(var(--ci) 0,calc(100% - var(--ci)) 0,100% var(--ci),100% calc(100% - var(--ci)),calc(100% - var(--ci)) 100%,var(--ci) 100%,0 calc(100% - var(--ci)),0 var(--ci))}
+.ch:focus-visible,.ch.is-focus{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-7px;--edge:var(--color-focus);--bw:var(--border-width-focus)}
+.card{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-m)}
+
+/* Buttons. Targets stay at 44 px or more (ADR 0008). */
+.btn{--c:var(--chamfer-l);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);min-height:44px;width:auto;border:0;padding:0 var(--space-l);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-s);font:700 16px/1.25 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{--fill:var(--color-surface-muted)}
+.btn.primary{--bw:var(--border-width-default);--edge:var(--color-action);--fill:var(--color-action);color:var(--color-on-action)}
+.btn.primary:hover,.btn.primary:active{--edge:var(--color-action-pressed);--fill:var(--color-action-pressed)}
+.btn.primary:focus-visible,.btn.primary.is-focus{--edge:var(--color-focus);outline-color:var(--color-on-action)}
+.btn:disabled{--edge:var(--color-divider);--fill:var(--color-surface-muted);color:var(--color-text-muted);cursor:not-allowed}
+.btn.block{width:100%}
+.btn .i{width:18px;height:18px}
+.link{min-height:44px;background:none;border:0;padding:0;display:inline-flex;align-items:center;gap:var(--space-xs);color:var(--color-accent-text);font:700 15px/1.3 var(--font-family-sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.link:disabled{color:var(--color-text-muted);text-decoration:none;cursor:not-allowed}
+.icon-btn{width:44px;height:44px;flex:none;border:0;background:none;color:var(--color-text-secondary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.icon-btn .i{width:18px;height:18px}
+
+/* TextField: square, no chamfer */
+.field{display:flex;flex-direction:column;gap:var(--space-xs)}
+.input{min-height:44px;display:flex;align-items:center;gap:var(--space-s);background:var(--color-surface);border:var(--border-width-default) solid var(--color-border);padding:0 var(--space-m)}
+.input input{flex:1;min-width:0;height:41px;border:0;background:none;padding:0;font:400 16px/1.4 var(--font-family-sans);color:var(--color-text-primary)}
+.input input:focus{outline:none}
+.input input::placeholder{color:var(--color-text-muted)}
+.input .affix{font:400 15px/1 var(--font-family-sans);color:var(--color-text-secondary);flex:none}
+.input:focus-within,.input.is-focus{border:var(--border-width-focus) solid var(--color-focus);padding:0 calc(var(--space-m) - 1.5px)}
+.input.is-error{border-color:var(--color-danger)}
+.input .i{width:18px;height:18px;color:var(--color-text-secondary)}
+.err{font:400 13px/1.4 var(--font-family-sans);color:var(--color-danger);display:flex;gap:var(--space-xs);align-items:flex-start}
+.err .i{width:16px;height:16px;margin-top:1px}
+.hint{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+
+/* Options (radio group) */
+.opts{display:flex;gap:var(--space-s);flex-wrap:wrap}
+.opt{--c:var(--chamfer-s);--edge:var(--color-border);--fill:var(--color-surface);min-height:44px;border:0;padding:0 var(--space-l);font:600 14px/1.2 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
+.opt[aria-checked="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+
+/* Pill */
+.pill{display:inline-flex;align-items:center;gap:var(--space-xs);padding:var(--space-xs) var(--space-m);background:var(--color-inverse);color:var(--color-on-inverse);font:600 13px/1.3 var(--font-family-sans);white-space:nowrap}
+.pill.warning{background:var(--color-warning);color:var(--color-on-accent)}
+.pill.outline{background:none;color:var(--color-text-secondary);box-shadow:inset 0 0 0 var(--border-width-default) var(--color-border)}
+.pill .i{width:14px;height:14px}
+
+/* Notices */
+.notice{--c:var(--chamfer-m);--bw:var(--border-width-strong);--edge:var(--color-warning);--fill:var(--color-surface);padding:var(--space-m) var(--space-l);display:flex;gap:var(--space-m);align-items:flex-start}
+.notice>.i{width:20px;height:20px;color:var(--color-warning);margin-top:1px}
+.notice .t{font-weight:700;color:var(--color-warning)}
+.notice.danger{--edge:var(--color-danger)}
+.notice.danger>.i,.notice.danger .t{color:var(--color-danger)}
+.notice.info{--edge:var(--color-border)}
+.notice.info>.i,.notice.info .t{color:var(--color-text-secondary)}
+.notice-b{display:flex;flex-direction:column;gap:var(--space-xs);flex:1;min-width:0}
+.toast{--c:var(--chamfer-m);--edge:var(--color-inverse);--fill:var(--color-inverse);color:var(--color-on-inverse);padding:var(--space-m) var(--space-l);display:flex;gap:var(--space-s);align-items:center}
+.toast .i{width:20px;height:20px}
+.warn-line{display:inline-flex;gap:var(--space-xs);align-items:center;font:700 13px/1.3 var(--font-family-sans);color:var(--color-warning)}
+.warn-line .i{width:16px;height:16px}
+
+/* App shell: top bar in --color-header (AppHeader), side navigation, main area */
+.app{flex:1;min-height:0;display:grid;grid-template-rows:56px minmax(0,1fr)}
+.topbar{background:var(--color-header);color:var(--color-on-header);display:flex;align-items:center;justify-content:space-between;gap:var(--space-l);padding:0 var(--space-xl)}
+.brand{font:700 13px/1 var(--font-family-slab);letter-spacing:.05em;text-transform:uppercase}
+.topbar .who{display:flex;align-items:center;gap:var(--space-m);font:400 13px/1.3 var(--font-family-sans)}
+.topbar .who b{font-weight:600}
+.topbar .btn-h{min-height:44px;border:0;background:none;color:var(--color-on-header);display:inline-flex;align-items:center;gap:var(--space-xs);padding:0 var(--space-s);font:700 14px/1 var(--font-family-sans);cursor:pointer}
+.topbar .btn-h .i{width:18px;height:18px}
+.topbar :focus-visible{outline-color:var(--color-on-header)}
+.workspace{min-height:0;display:grid;grid-template-columns:232px minmax(0,1fr)}
+.workspace.rail{grid-template-columns:72px minmax(0,1fr)}
+.nav{background:var(--color-surface);border-right:var(--border-width-default) solid var(--color-divider);padding:var(--space-l) var(--space-m);display:flex;flex-direction:column;gap:var(--space-xs);min-height:0}
+.nav a{--c:var(--chamfer-m);--edge:transparent;--fill:transparent;min-height:44px;display:flex;align-items:center;gap:var(--space-m);padding:0 var(--space-m);color:var(--color-text-secondary);font:600 15px/1.2 var(--font-family-sans);text-decoration:none}
+.nav a:hover{--fill:var(--color-surface-muted)}
+.nav a[aria-current="page"]{--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.nav a .i{width:20px;height:20px}
+.nav .grow{flex:1}
+.rail .nav{padding:var(--space-l) var(--space-s);align-items:stretch}
+.rail .nav a{justify-content:center;padding:0}
+.rail .nav a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.main{position:relative;min-height:0;overflow:auto;padding:var(--space-xl) var(--space-xxl);display:flex;flex-direction:column;gap:var(--space-l)}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-l)}
+.page-head h1{font:700 22px/1.15 var(--font-family-slab)}
+.toolbar{display:flex;align-items:center;gap:var(--space-m)}
+.search{width:320px}
+
+/* Desktop table */
+.panel{--c:var(--chamfer-xl);--edge:var(--color-divider);--fill:var(--color-surface);padding:var(--space-xs) var(--space-l)}
+.dtbl{width:100%;border-collapse:collapse}
+.dtbl th{font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-secondary);text-align:left;padding:var(--space-m) var(--space-m);border-bottom:var(--border-width-default) solid var(--color-border);white-space:nowrap}
+.dtbl td{height:52px;padding:var(--space-s) var(--space-m);border-bottom:var(--border-width-default) solid var(--color-divider);vertical-align:middle}
+.dtbl tr:last-child td{border-bottom:0}
+.dtbl tbody tr:hover td{background:var(--color-surface-muted)}
+.dtbl tr[aria-selected="true"] td{background:var(--color-surface-muted)}
+.dtbl tr[aria-selected="true"] td:first-child{box-shadow:inset 4px 0 0 var(--color-accent)}
+.dtbl .r{text-align:right}
+.dtbl .name{font-weight:700}
+.dtbl a.row-link{color:inherit;text-decoration:none}
+.price{font:700 15px/1.3 var(--font-family-slab);font-variant-numeric:tabular-nums lining-nums}
+
+/* Skeleton (static, no motion) */
+.sk-line{display:block;height:12px;background:var(--color-divider)}
+
+/* Overlays. No shadow tokens exist: overlays use a scrim and a strong border. */
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--color-inverse) 55%,transparent);z-index:2}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:480px;z-index:3;background:var(--color-surface);border-left:var(--border-width-strong) solid var(--color-border);display:flex;flex-direction:column}
+.drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-m);padding:var(--space-l) var(--space-l) var(--space-m) var(--space-xl);border-bottom:var(--border-width-default) solid var(--color-divider)}
+.drawer-body{flex:1;min-height:0;overflow:auto;padding:var(--space-xl);display:flex;flex-direction:column;gap:var(--space-l)}
+.drawer-foot{display:flex;justify-content:flex-end;gap:var(--space-s);padding:var(--space-m) var(--space-xl);border-top:var(--border-width-default) solid var(--color-divider)}
+.modal{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center}
+.dialog{--c:var(--chamfer-xl);--bw:var(--border-width-strong);--edge:var(--color-border);width:560px;padding:var(--space-xl);display:flex;flex-direction:column;gap:var(--space-l)}
+.dialog-foot{display:flex;justify-content:flex-end;gap:var(--space-s)}
+/*SHARED-END*/
+
+/* Direction B: master and detail in two columns inside .main */
+.main.md{padding:0;display:grid;grid-template-columns:400px minmax(0,1fr);gap:0;overflow:hidden}
+.main.md.tight{grid-template-columns:320px minmax(0,1fr)}
+.mlist{min-height:0;overflow:auto;border-right:var(--border-width-default) solid var(--color-divider);padding:var(--space-xl) var(--space-l) var(--space-l);display:flex;flex-direction:column;gap:var(--space-m)}
+.lhead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-m)}
+.lhead h1{font:700 22px/1.15 var(--font-family-slab)}
+.mlist .search{width:100%}
+.mrows{display:flex;flex-direction:column;border-top:var(--border-width-default) solid var(--color-divider)}
+.mrow{min-height:64px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-m);align-items:center;padding:var(--space-s) var(--space-m) var(--space-s) var(--space-l);color:var(--color-text-primary);text-decoration:none;border-bottom:var(--border-width-default) solid var(--color-divider)}
+.mrow:hover{background:var(--color-surface-muted)}
+.mrow[aria-current="true"]{background:var(--color-surface);box-shadow:inset 4px 0 0 var(--color-accent)}
+.mrow:focus-visible,.mrow.is-focus{outline:var(--border-width-focus) solid var(--color-focus);outline-offset:-3px}
+.mrow .nm{font-weight:700;display:block}
+.mrow .pr{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.mdetail{min-height:0;overflow:auto;padding:var(--space-xl) var(--space-xxl);display:flex;flex-direction:column;gap:var(--space-l)}
+.dhead{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-l)}
+.hist{display:flex;flex-direction:column;gap:var(--space-s)}
+.hist h3{font:700 17px/1.2 var(--font-family-slab)}
+.note{display:flex;gap:var(--space-xs);align-items:flex-start}
+.note .i{width:16px;height:16px;margin-top:1px;color:var(--color-text-muted)}
+.st-prev{display:inline-flex;align-items:center;gap:var(--space-xs);font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.pform{gap:var(--space-l)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-l);align-items:start}
+.foot-r{display:flex;justify-content:flex-end;gap:var(--space-s)}
+.empty-wrap{grid-column:1/-1;display:flex;align-items:center;justify-content:center;padding:var(--space-xxl)}
+.empty{width:520px;padding:var(--space-xl);gap:var(--space-l)}
+.empty>.i{width:32px;height:32px;color:var(--color-text-secondary)}
+.sk-row{min-height:64px;display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:var(--space-m);align-items:center;padding:var(--space-s) var(--space-m) var(--space-s) var(--space-l);border-bottom:var(--border-width-default) solid var(--color-divider)}
+.sk-row .stack-xs{gap:var(--space-s)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 2.5 18.5 17.5H1.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 8v4.5M10 14.5v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M13 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M3 10.5l4.5 4.5L17 5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 20 20"><path d="M3 5h14v12H3zM3 8.5h14M7 3v4M13 3v4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-err" viewBox="0 0 20 20"><path d="M6 2h8l4 4v8l-4 4H6l-4-4V6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 6v5M10 13.2v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 20 20"><path d="M6 2h8l4 4v8l-4 4H6l-4-4V6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5.5M10 5.6v1.6" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 20 20"><path d="M3 9.5 10 3l7 6.5V17H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 17v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-box" viewBox="0 0 20 20"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 6.5 10 10l7-3.5M10 10v7" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.5 12.5 17 17" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-out" viewBox="0 0 20 20"><path d="M8 3H3v14h5M12 6l4 4-4 4M16 10H7" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 20 20"><path d="M6 2h8v16H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 15h2" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 20 20"><path d="M3 4h14v10H8l-4 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 20 20"><path d="M4 9h12v8H4zM7 9V6a3 3 0 0 1 6 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+</svg>
+
+<header class="board-head">
+  <h1>03 · B · Maestro y detalle</h1>
+  <p class="brief">Dirección B para Insumos en el panel del dueño: la lista de insumos a la izquierda y el insumo elegido a la derecha, con su precio vigente y su historial completo siempre abiertos. Agregar un precio o un insumo pasa en la columna derecha, sin ventanas encima. Mismos datos, textos y reglas que la app: los precios son sin IVA, no se editan ni se borran, y no hay costo por m³. Empresa de ejemplo: Concretos del Bajío.</p>
+  <div class="ch trade">
+    <div><h2>Qué gana</h2><p>El historial nunca se esconde: al capturar un precio el dueño ve el vigente, los anteriores y el programado sin abrir nada. Cambiar de insumo es un clic y la lista no se pierde, así que es fácil revisar uno por uno contra la factura del proveedor.</p></div>
+    <div><h2>Qué cuesta</h2><p>Las dos columnas se reparten el ancho: a 1024 px la lista baja a 320 px y aprieta. Hay que decidir qué insumo se abre al entrar. Cargar los precios nuevos de muchos insumos sigue siendo uno por uno (eso lo resuelve la dirección C).</p></div>
+  </div>
+</header>
+
+<section class="row" aria-labelledby="r1">
+  <h2 id="r1">Lista y detalle</h2>
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 1, Insumos con datos">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/insumos/aditivo-reductor-de-agua</span></div>
+      <div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <main class="main md">
+          <section class="mlist" aria-labelledby="lh1">
+            <div class="lhead"><div class="stack-xs"><h1 id="lh1">Insumos</h1><p class="caption">6 insumos</p></div><button class="ch btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar insumo</button></div>
+            <div class="input search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="s1">Buscar insumo</label><input id="s1" type="search" placeholder="Buscar insumo"></div>
+            <ul class="mrows">
+              <li><a class="mrow" href="#"><span><span class="nm">Cemento CPC 30R</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$3,450.00</span><span class="caption">por tonelada sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Cemento CPC 40</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$245.00</span><span class="caption">por bulto de 50 kg sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Arena de río</span><span class="caption">Agregado · 1,550 kg/m³</span></span><span class="pr"><span class="price">$420.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Grava 3/4&quot;</span><span class="caption">Agregado · 1,500 kg/m³</span></span><span class="pr"><span class="price">$480.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Agua</span><span class="caption">Agua</span></span><span class="pr"><span class="price">$38.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#" aria-current="true"><span><span class="nm">Aditivo reductor de agua</span><span class="caption">Aditivo</span></span><span class="pill warning"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg>Sin precio</span></a></li>
+            </ul>
+          </section>
+          <section class="mdetail" aria-labelledby="dh1">
+            <div class="dhead"><div class="stack-xs"><h2 class="heading" id="dh1">Aditivo reductor de agua</h2><p class="caption">Aditivo · se mezcla en litros</p></div><button class="ch btn primary is-focus" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar precio</button></div>
+            <div class="ch notice" role="status"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg><div class="notice-b"><p class="t">Sin precio</p><p class="body">Este insumo aún no tiene un precio vigente. Agrégalo para usarlo en tus mezclas.</p></div></div>
+            <section class="hist" aria-labelledby="hh1"><h3 id="hh1">Historial</h3><p class="secondary">Aún no tiene precios.</p><p class="caption note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha.</p></section>
+          </section>
+        </main>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>1 · Insumos con datos</b>La lista ocupa 400 px a la izquierda y el detalle el resto. Aquí el dueño abrió el aditivo «Sin precio» (ícono y texto en la fila y en el detalle) y el foco está en «Agregar precio», la acción que lo resuelve.</figcaption>
+  </figure>
+
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 2, Cemento CPC 30R con precio programado">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/insumos/cemento-cpc-30r</span></div>
+      <div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <main class="main md">
+          <section class="mlist" aria-labelledby="lh2">
+            <div class="lhead"><div class="stack-xs"><h1 id="lh2">Insumos</h1><p class="caption">6 insumos</p></div><button class="ch btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar insumo</button></div>
+            <div class="input search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="s2">Buscar insumo</label><input id="s2" type="search" placeholder="Buscar insumo"></div>
+            <ul class="mrows">
+              <li><a class="mrow is-focus" href="#" aria-current="true"><span><span class="nm">Cemento CPC 30R</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$3,450.00</span><span class="caption">por tonelada sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Cemento CPC 40</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$245.00</span><span class="caption">por bulto de 50 kg sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Arena de río</span><span class="caption">Agregado · 1,550 kg/m³</span></span><span class="pr"><span class="price">$420.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Grava 3/4&quot;</span><span class="caption">Agregado · 1,500 kg/m³</span></span><span class="pr"><span class="price">$480.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Agua</span><span class="caption">Agua</span></span><span class="pr"><span class="price">$38.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Aditivo reductor de agua</span><span class="caption">Aditivo</span></span><span class="pill warning"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg>Sin precio</span></a></li>
+            </ul>
+          </section>
+          <section class="mdetail" aria-labelledby="dh2">
+            <div class="dhead"><div class="stack-xs"><h2 class="heading" id="dh2">Cemento CPC 30R</h2><p class="caption">Cemento · se mezcla en kg</p></div><button class="ch btn primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar precio</button></div>
+            <div class="ch card"><p class="label">Precio vigente sin IVA</p><p class="display num">$3,450.00</p><p class="caption">por tonelada · desde el 1 dic 2026</p></div>
+            <section class="hist" aria-labelledby="hh2">
+              <h3 id="hh2">Historial</h3>
+              <div class="ch panel"><table class="dtbl"><thead><tr><th scope="col">Desde</th><th scope="col" class="r">Precio sin IVA</th><th scope="col">Estado</th></tr></thead><tbody>
+                <tr><td>1 ene 2027</td><td class="r price">$3,590.00 / t</td><td><span class="pill outline"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Programado</span></td></tr>
+                <tr><td>1 dic 2026</td><td class="r price">$3,450.00 / t</td><td><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Vigente</span></td></tr>
+                <tr><td>1 sep 2026</td><td class="r price">$3,280.00 / t</td><td><span class="st-prev">Anterior</span></td></tr>
+                <tr><td>3 jun 2026</td><td class="r price">$3,150.00 / t</td><td><span class="st-prev">Anterior</span></td></tr>
+              </tbody></table></div>
+              <p class="caption note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha.</p>
+            </section>
+          </section>
+        </main>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>2 · Elegir un insumo: detalle e historial a la vista</b>Un clic en la lista (foco de teclado en la fila elegida, con barra de acento) cambia el detalle sin salir de la página. El historial completo siempre está abierto: el precio de $3,590.00 del 1 ene 2027 sale como «Programado» y el vigente sigue siendo el del 1 dic 2026.</figcaption>
+  </figure>
+</section>
+
+<section class="row" aria-labelledby="r2">
+  <h2 id="r2">Agregar en la columna derecha</h2>
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 3, Nuevo precio con error al guardar">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/insumos/cemento-cpc-30r/nuevo-precio</span></div>
+      <div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <main class="main md">
+          <section class="mlist" aria-labelledby="lh3">
+            <div class="lhead"><div class="stack-xs"><h1 id="lh3">Insumos</h1><p class="caption">6 insumos</p></div><button class="ch btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar insumo</button></div>
+            <div class="input search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="s3">Buscar insumo</label><input id="s3" type="search" placeholder="Buscar insumo"></div>
+            <ul class="mrows">
+              <li><a class="mrow" href="#" aria-current="true"><span><span class="nm">Cemento CPC 30R</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$3,450.00</span><span class="caption">por tonelada sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Cemento CPC 40</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$245.00</span><span class="caption">por bulto de 50 kg sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Arena de río</span><span class="caption">Agregado · 1,550 kg/m³</span></span><span class="pr"><span class="price">$420.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Grava 3/4&quot;</span><span class="caption">Agregado · 1,500 kg/m³</span></span><span class="pr"><span class="price">$480.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Agua</span><span class="caption">Agua</span></span><span class="pr"><span class="price">$38.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Aditivo reductor de agua</span><span class="caption">Aditivo</span></span><span class="pill warning"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg>Sin precio</span></a></li>
+            </ul>
+          </section>
+          <section class="mdetail" aria-labelledby="dh3">
+            <div class="dhead"><div class="stack-xs"><h2 class="heading" id="dh3">Cemento CPC 30R</h2><p class="caption">Cemento · se mezcla en kg</p></div></div>
+            <form class="ch card pform" aria-labelledby="pf3">
+              <div class="stack-xs"><h3 class="title" id="pf3">Nuevo precio</h3><p class="caption">Cemento CPC 30R · hoy $3,450.00 por tonelada</p></div>
+              <div class="ch notice danger" role="alert"><svg class="i" aria-hidden="true"><use href="#i-err"/></svg><div class="notice-b"><p class="t">No se guardó el precio</p><p class="caption">No hay conexión. Revisa tu internet e intenta de nuevo.</p><p class="caption">Lo que capturaste sigue aquí.</p></div></div>
+              <div class="two">
+                <div class="field"><label class="label" for="pp3">Precio sin IVA</label><div class="input"><span class="affix">$</span><input id="pp3" type="text" inputmode="decimal" value="3,720.00"><span class="affix">MXN</span></div></div>
+                <div class="field"><label class="label" for="pd3">Aplica desde</label><div class="input"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg><input id="pd3" type="text" inputmode="numeric" value="01/02/2027" aria-describedby="pd3h"></div><p class="hint" id="pd3h">Escribe día/mes/año, como 18/12/2026. Si es una fecha futura, el precio queda programado.</p></div>
+              </div>
+              <div class="field"><p class="label" id="pu3">Unidad de compra</p><div class="opts" role="radiogroup" aria-labelledby="pu3"><button class="ch opt" type="button" role="radio" aria-checked="false">kg</button><button class="ch opt" type="button" role="radio" aria-checked="true">tonelada</button><button class="ch opt" type="button" role="radio" aria-checked="false">m³</button><button class="ch opt" type="button" role="radio" aria-checked="false">litro</button><button class="ch opt" type="button" role="radio" aria-checked="false">bulto</button></div></div>
+              <div class="between"><p class="caption note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>No podrás editar este precio; si te equivocas, agrega otro.</p><div class="foot-r"><button class="ch btn" type="button">Cancelar</button><button class="ch btn primary is-focus" type="submit">Guardar precio</button></div></div>
+            </form>
+            <section class="hist" aria-labelledby="hh3">
+              <h3 id="hh3">Historial</h3>
+              <div class="ch panel"><table class="dtbl"><thead><tr><th scope="col">Desde</th><th scope="col" class="r">Precio sin IVA</th><th scope="col">Estado</th></tr></thead><tbody>
+                <tr><td>1 ene 2027</td><td class="r price">$3,590.00 / t</td><td><span class="pill outline"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Programado</span></td></tr>
+                <tr><td>1 dic 2026</td><td class="r price">$3,450.00 / t</td><td><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Vigente</span></td></tr>
+                <tr><td>1 sep 2026</td><td class="r price">$3,280.00 / t</td><td><span class="st-prev">Anterior</span></td></tr>
+                <tr><td>3 jun 2026</td><td class="r price">$3,150.00 / t</td><td><span class="st-prev">Anterior</span></td></tr>
+              </tbody></table></div>
+              <p class="caption note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha.</p>
+            </section>
+          </section>
+        </main>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>3 · Nuevo precio, error al guardar</b>El formulario se abre en la columna derecha, arriba del historial, sin ventana encima: el dueño compara con los precios anteriores mientras captura. El error conserva la captura. A 800 px de alto el historial queda abajo y se ve al desplazar la columna; la lista no se mueve.</figcaption>
+  </figure>
+
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 4, Nuevo insumo">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/insumos/nuevo</span></div>
+      <div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <main class="main md">
+          <section class="mlist" aria-labelledby="lh4">
+            <div class="lhead"><div class="stack-xs"><h1 id="lh4">Insumos</h1><p class="caption">6 insumos</p></div><button class="ch btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar insumo</button></div>
+            <div class="input search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="s4">Buscar insumo</label><input id="s4" type="search" placeholder="Buscar insumo"></div>
+            <ul class="mrows">
+              <li><a class="mrow" href="#"><span><span class="nm">Cemento CPC 30R</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$3,450.00</span><span class="caption">por tonelada sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Cemento CPC 40</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$245.00</span><span class="caption">por bulto de 50 kg sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Arena de río</span><span class="caption">Agregado · 1,550 kg/m³</span></span><span class="pr"><span class="price">$420.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Grava 3/4&quot;</span><span class="caption">Agregado · 1,500 kg/m³</span></span><span class="pr"><span class="price">$480.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Agua</span><span class="caption">Agua</span></span><span class="pr"><span class="price">$38.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Aditivo reductor de agua</span><span class="caption">Aditivo</span></span><span class="pill warning"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg>Sin precio</span></a></li>
+            </ul>
+          </section>
+          <section class="mdetail" aria-labelledby="dh4">
+            <div class="stack-xs"><h2 class="heading" id="dh4">Nuevo insumo</h2></div>
+            <form class="ch card pform" aria-labelledby="dh4">
+              <div class="field"><label class="label" for="n4">Nombre</label><div class="input is-error is-focus"><input id="n4" type="text" value="Arena de río" aria-invalid="true" aria-describedby="n4e"></div><p class="err" id="n4e" role="alert"><svg class="i" aria-hidden="true"><use href="#i-err"/></svg>Ya tienes un insumo con ese nombre.</p></div>
+              <div class="field"><p class="label" id="k4">Tipo</p><div class="opts" role="radiogroup" aria-labelledby="k4"><button class="ch opt" type="button" role="radio" aria-checked="false">Cemento</button><button class="ch opt" type="button" role="radio" aria-checked="true">Agregado</button><button class="ch opt" type="button" role="radio" aria-checked="false">Agua</button><button class="ch opt" type="button" role="radio" aria-checked="false">Aditivo</button><button class="ch opt" type="button" role="radio" aria-checked="false">Fibra</button><button class="ch opt" type="button" role="radio" aria-checked="false">Otro</button></div></div>
+              <div class="field"><p class="label" id="u4">Unidad en la mezcla</p><div class="opts" role="radiogroup" aria-labelledby="u4" aria-describedby="u4h"><button class="ch opt" type="button" role="radio" aria-checked="true">kg</button><button class="ch opt" type="button" role="radio" aria-checked="false">litros</button></div><p class="hint" id="u4h">Las cantidades por m³ de tus mezclas usan esta unidad.</p></div>
+              <div class="field" style="max-width:280px"><label class="label" for="d4">Densidad (opcional)</label><div class="input"><input id="d4" type="text" inputmode="decimal" value="1600" aria-describedby="d4h"><span class="affix">kg/m³</span></div><p class="hint" id="d4h">Sirve si compras por m³ y mezclas en kg.</p></div>
+              <div class="foot-r"><button class="ch btn" type="button">Cancelar</button><button class="ch btn primary" type="submit">Guardar insumo</button></div>
+            </form>
+          </section>
+        </main>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>4 · Nuevo insumo</b>El alta toma la columna derecha y la lista sigue a la vista, sin fila elegida: el dueño ve que «Arena de río» ya existe y el error del nombre se entiende solo. Ícono y texto bajo el campo; lo demás queda capturado.</figcaption>
+  </figure>
+</section>
+
+<section class="row" aria-labelledby="r3">
+  <h2 id="r3">Vacío, cargando y error</h2>
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 5, Insumos vacío">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/insumos</span></div>
+      <div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <main class="main md">
+          <div class="empty-wrap"><section class="ch card empty" aria-labelledby="e5"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><div class="stack"><h1 class="heading" id="e5">Aún no tienes insumos</h1><p class="body">Agrega cada material que compras: cemento, arena, grava, agua y aditivos. Después le pones su precio.</p><p class="caption">Tu lista empieza vacía para que quede igual a tu planta.</p></div><div><button class="ch btn primary is-focus" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar insumo</button></div></section></div>
+        </main>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>5 · Sin insumos</b>Sin datos no hay qué elegir, así que las dos columnas se juntan en un solo aviso centrado con la primera acción. Con el primer insumo guardado aparecen la lista y su detalle (pantalla 1).</figcaption>
+  </figure>
+
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 6a, Cargando insumos">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/insumos</span></div>
+      <div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <main class="main md">
+          <section class="mlist" aria-labelledby="lh61" aria-busy="true">
+            <div class="lhead"><div class="stack-xs"><h1 id="lh61">Insumos</h1><p class="caption" role="status">Cargando tus insumos…</p></div><button class="ch btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar insumo</button></div>
+            <div class="input search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="s61">Buscar insumo</label><input id="s61" type="search" placeholder="Buscar insumo"></div>
+            <ul class="mrows" aria-hidden="true"><li class="sk-row"><span class="stack-xs"><span class="sk-line" style="width:200px"></span><span class="sk-line" style="width:140px"></span></span><span class="sk-line"></span></li><li class="sk-row"><span class="stack-xs"><span class="sk-line" style="width:150px"></span><span class="sk-line" style="width:90px"></span></span><span class="sk-line"></span></li><li class="sk-row"><span class="stack-xs"><span class="sk-line" style="width:170px"></span><span class="sk-line" style="width:110px"></span></span><span class="sk-line"></span></li><li class="sk-row"><span class="stack-xs"><span class="sk-line" style="width:120px"></span><span class="sk-line" style="width:60px"></span></span><span class="sk-line"></span></li><li class="sk-row"><span class="stack-xs"><span class="sk-line" style="width:90px"></span><span class="sk-line" style="width:30px"></span></span><span class="sk-line"></span></li><li class="sk-row"><span class="stack-xs"><span class="sk-line" style="width:210px"></span><span class="sk-line" style="width:150px"></span></span><span class="sk-line"></span></li></ul>
+          </section>
+          <section class="mdetail" aria-label="Cargando el insumo" aria-busy="true">
+            <p class="caption" role="status">Cargando el insumo…</p>
+            <div class="stack"><span class="sk-line" style="width:260px;height:22px"></span><span class="sk-line" style="width:180px"></span></div>
+            <div class="ch card" aria-hidden="true"><span class="sk-line" style="width:160px"></span><span class="sk-line" style="width:220px;height:30px"></span><span class="sk-line" style="width:240px"></span></div>
+            <div class="ch panel" aria-hidden="true"><div class="stack-l" style="padding:var(--space-l) 0"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div></div>
+          </section>
+        </main>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>6a · Cargando</b>Filas y detalle de relleno, fijos y sin animación, con el texto «Cargando tus insumos…» para lectores de pantalla y para quien mire. «Agregar insumo» ya funciona mientras carga.</figcaption>
+  </figure>
+
+  <figure class="dframe">
+    <div class="win" role="region" aria-label="Pantalla 6b, No pudimos actualizar la lista">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/insumos/cemento-cpc-30r</span></div>
+      <div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <main class="main md">
+          <section class="mlist" aria-labelledby="lh62">
+            <div class="lhead"><div class="stack-xs"><h1 id="lh62">Insumos</h1><p class="caption">6 insumos</p></div><button class="ch btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar insumo</button></div>
+            <div class="ch notice danger" role="alert"><svg class="i" aria-hidden="true"><use href="#i-err"/></svg><div class="notice-b"><p class="t">No pudimos actualizar la lista</p><p class="caption">Revisa tu conexión. Ves lo que cargaste a las 9:32.</p><div><button class="ch btn is-focus" type="button">Reintentar</button></div></div></div>
+            <div class="input search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="s62">Buscar insumo</label><input id="s62" type="search" placeholder="Buscar insumo"></div>
+            <ul class="mrows">
+              <li><a class="mrow" href="#" aria-current="true"><span><span class="nm">Cemento CPC 30R</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$3,450.00</span><span class="caption">por tonelada sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Cemento CPC 40</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$245.00</span><span class="caption">por bulto de 50 kg sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Arena de río</span><span class="caption">Agregado · 1,550 kg/m³</span></span><span class="pr"><span class="price">$420.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Grava 3/4&quot;</span><span class="caption">Agregado · 1,500 kg/m³</span></span><span class="pr"><span class="price">$480.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Agua</span><span class="caption">Agua</span></span><span class="pr"><span class="price">$38.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Aditivo reductor de agua</span><span class="caption">Aditivo</span></span><span class="pill warning"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg>Sin precio</span></a></li>
+            </ul>
+          </section>
+          <section class="mdetail" aria-labelledby="dh62">
+            <div class="dhead"><div class="stack-xs"><h2 class="heading" id="dh62">Cemento CPC 30R</h2><p class="caption">Cemento · se mezcla en kg</p></div><button class="ch btn primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar precio</button></div>
+            <div class="ch card"><p class="label">Precio vigente sin IVA</p><p class="display num">$3,450.00</p><p class="caption">por tonelada · desde el 1 dic 2026</p></div>
+            <section class="hist" aria-labelledby="hh62">
+              <h3 id="hh62">Historial</h3>
+              <div class="ch panel"><table class="dtbl"><thead><tr><th scope="col">Desde</th><th scope="col" class="r">Precio sin IVA</th><th scope="col">Estado</th></tr></thead><tbody>
+                <tr><td>1 ene 2027</td><td class="r price">$3,590.00 / t</td><td><span class="pill outline"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Programado</span></td></tr>
+                <tr><td>1 dic 2026</td><td class="r price">$3,450.00 / t</td><td><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Vigente</span></td></tr>
+                <tr><td>1 sep 2026</td><td class="r price">$3,280.00 / t</td><td><span class="st-prev">Anterior</span></td></tr>
+                <tr><td>3 jun 2026</td><td class="r price">$3,150.00 / t</td><td><span class="st-prev">Anterior</span></td></tr>
+              </tbody></table></div>
+              <p class="caption note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha.</p>
+            </section>
+          </section>
+        </main>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>6b · Error al actualizar, con datos de antes</b>El aviso va arriba de la lista, dice qué falló y de qué hora son los datos; la lista y el detalle siguen usables. El foco está en «Reintentar».</figcaption>
+  </figure>
+</section>
+
+<section class="row" aria-labelledby="r4">
+  <h2 id="r4">Modo oscuro a 1024 px</h2>
+  <figure class="dframe">
+    <div class="win narrow dark" role="region" aria-label="Pantalla 7, Cemento CPC 30R en modo oscuro a 1024 px">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="tab">Cotizador · Panel</span><span>/insumos/cemento-cpc-30r</span></div>
+      <div class="app">
+        <header class="topbar"><span class="brand">Concretos del Bajío</span><div class="who"><span><b>Laura Méndez</b> · Dueña</span><button class="btn-h" type="button"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>Cerrar sesión</button></div></header>
+        <div class="workspace rail">
+          <nav class="nav" aria-label="Secciones"><a class="ch" href="#"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></a><a class="ch" href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span>Insumos</span></a></nav>
+          <main class="main md tight">
+          <section class="mlist" aria-labelledby="lh7">
+            <div class="lhead"><div class="stack-xs"><h1 id="lh7">Insumos</h1><p class="caption">6 insumos</p></div><button class="ch btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar insumo</button></div>
+            <div class="input search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="s7">Buscar insumo</label><input id="s7" type="search" placeholder="Buscar insumo"></div>
+            <ul class="mrows">
+              <li><a class="mrow is-focus" href="#" aria-current="true"><span><span class="nm">Cemento CPC 30R</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$3,450.00</span><span class="caption">por tonelada sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Cemento CPC 40</span><span class="caption">Cemento</span></span><span class="pr"><span class="price">$245.00</span><span class="caption">por bulto de 50 kg sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Arena de río</span><span class="caption">Agregado · 1,550 kg/m³</span></span><span class="pr"><span class="price">$420.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Grava 3/4&quot;</span><span class="caption">Agregado · 1,500 kg/m³</span></span><span class="pr"><span class="price">$480.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Agua</span><span class="caption">Agua</span></span><span class="pr"><span class="price">$38.00</span><span class="caption">por m³ sin IVA</span></span></a></li>
+              <li><a class="mrow" href="#"><span><span class="nm">Aditivo reductor de agua</span><span class="caption">Aditivo</span></span><span class="pill warning"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg>Sin precio</span></a></li>
+            </ul>
+          </section>
+          <section class="mdetail" aria-labelledby="dh7">
+            <div class="dhead"><div class="stack-xs"><h2 class="heading" id="dh7">Cemento CPC 30R</h2><p class="caption">Cemento · se mezcla en kg</p></div><button class="ch btn primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Agregar precio</button></div>
+            <div class="ch card"><p class="label">Precio vigente sin IVA</p><p class="display num">$3,450.00</p><p class="caption">por tonelada · desde el 1 dic 2026</p></div>
+            <section class="hist" aria-labelledby="hh7">
+              <h3 id="hh7">Historial</h3>
+              <div class="ch panel"><table class="dtbl"><thead><tr><th scope="col">Desde</th><th scope="col" class="r">Precio sin IVA</th><th scope="col">Estado</th></tr></thead><tbody>
+                <tr><td>1 ene 2027</td><td class="r price">$3,590.00 / t</td><td><span class="pill outline"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Programado</span></td></tr>
+                <tr><td>1 dic 2026</td><td class="r price">$3,450.00 / t</td><td><span class="pill"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Vigente</span></td></tr>
+                <tr><td>1 sep 2026</td><td class="r price">$3,280.00 / t</td><td><span class="st-prev">Anterior</span></td></tr>
+                <tr><td>3 jun 2026</td><td class="r price">$3,150.00 / t</td><td><span class="st-prev">Anterior</span></td></tr>
+              </tbody></table></div>
+              <p class="caption note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha.</p>
+            </section>
+          </section>
+        </main>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>7 · Modo oscuro, 1024 px, barra de íconos</b>La navegación se vuelve una barra de íconos (los nombres siguen para lectores de pantalla) y la lista baja a 320 px; el detalle queda en unos 560 px y el historial cabe completo. Sí aprieta en la lista: los nombres largos y «por bulto de 50 kg sin IVA» bajan a dos renglones y las filas crecen. Abajo de 1024 px, una de las dos columnas tendría que ocultarse.</figcaption>
+  </figure>
+</section>
+<div class="board-end"></div>
+</body>
+</html>
