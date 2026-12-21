@@ -43,6 +43,7 @@ const PATHS = {
     </>
   ),
   out: <path d="M8 3H3v14h5M12 6l4 4-4 4M16 10H7" strokeWidth="1.8" />,
+  lock: <path d="M4 9h12v8H4zM7 9V6a3 3 0 0 1 6 0v3" strokeWidth="1.8" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

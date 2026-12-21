@@ -17,6 +17,15 @@
   --admin-icon-size-l: 20px;
   /* Pulls the focus outline inside a chamfered block, which clips anything outside it. */
   --admin-sillar-focus-offset: -7px;
+  /* Sign-in (design/admin-desktop/01-entrar.html): the lock of the seller gate, */
+  --admin-icon-size-xl: 32px;
+  /* the card's width at every window size, the brand panel's side padding and line width, */
+  --admin-auth-card-width: 420px;
+  --admin-auth-brand-padding-inline: 48px;
+  --admin-auth-brand-text-width: 360px;
+  /* and the code field, taller and spaced so the 6 digits read apart. */
+  --admin-otp-min-height: 56px;
+  --admin-otp-letter-spacing: 0.35em;
 }
 
 *,
@@ -77,7 +86,7 @@ textarea {
   text-transform: uppercase;
 }
 
-/* The environment badge, then T3's user and sign-out. */
+/* The environment badge, then the owner's name and sign-out (src/features/auth/auth.css). */
 .app-header__end {
   display: flex;
   align-items: center;
@@ -116,11 +125,6 @@ textarea {
 .page__text {
   margin: 0;
   color: var(--color-text-secondary);
-}
-
-/* /entrar, without the shell. T3 lays out the sign-in screens inside. */
-.sign-in {
-  min-height: 100vh;
 }
 
 .config-error {
