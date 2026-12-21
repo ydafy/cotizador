@@ -8,6 +8,7 @@
 /*SHARED-START*/
 /* Desktop shared CSS for design/admin-desktop. Copy this block unchanged into every artboard of this design. */
 :root{
+  --color-action:#2a2926;--color-action-pressed:#4f4b43;--color-on-action:#f7f4ec;
   --color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;
   --color-background:#eae4d3;--color-border:#857c6a;--color-danger:#b3261e;--color-divider:#d6cdb6;--color-focus:#1034a6;
   --color-header:#1034a6;--color-inverse:#2a2926;--color-on-accent:#fff;--color-on-header:#fff;--color-on-inverse:#f7f4ec;
@@ -21,6 +22,7 @@
 }
 /* Dark theme, from the prefers-color-scheme: dark block of packages/design-tokens/generated/tokens.css. The app follows the system setting; a frame with .dark shows it. */
 .dark{color-scheme:dark;
+  --color-action:#eae4d3;--color-action-pressed:#cfc8b8;--color-on-action:#171614;
   --color-accent:#7b9bff;--color-accent-border:#7b9bff;--color-accent-pressed:#a3b9ff;--color-accent-text:#9db3ff;
   --color-background:#171614;--color-border:#7d776b;--color-danger:#ff8a80;--color-divider:#3a3832;--color-focus:#9db3ff;
   --color-header:#102a7a;--color-inverse:#eae4d3;--color-on-accent:#0a1433;--color-on-header:#fff;--color-on-inverse:#2a2926;
@@ -85,9 +87,9 @@ ul,ol{list-style:none}
 /* Buttons. Targets stay at 44 px or more (ADR 0008). */
 .btn{--c:var(--chamfer-l);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);min-height:44px;width:auto;border:0;padding:0 var(--space-l);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-s);font:700 16px/1.25 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn:hover{--fill:var(--color-surface-muted)}
-.btn.primary{--bw:var(--border-width-default);--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
-.btn.primary:hover,.btn.primary:active{--fill:var(--color-accent-pressed)}
-.btn.primary:focus-visible,.btn.primary.is-focus{--edge:var(--color-text-primary);outline-color:var(--color-on-accent)}
+.btn.primary{--bw:var(--border-width-default);--edge:var(--color-action);--fill:var(--color-action);color:var(--color-on-action)}
+.btn.primary:hover,.btn.primary:active{--edge:var(--color-action-pressed);--fill:var(--color-action-pressed)}
+.btn.primary:focus-visible,.btn.primary.is-focus{--edge:var(--color-focus);outline-color:var(--color-on-action)}
 .btn:disabled{--edge:var(--color-divider);--fill:var(--color-surface-muted);color:var(--color-text-muted);cursor:not-allowed}
 .btn.block{width:100%}
 .btn .i{width:18px;height:18px}
