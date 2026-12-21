@@ -110,9 +110,24 @@ Source: `packages/design-tokens/generated/tokens.css`. The brand has no rounded 
 | `--border-width-strong` | `2px` |
 | `--border-width-focus` | `3px` |
 
+## Desktop layout
+
+Source: `packages/design-tokens/generated/tokens.css`. Admin only: the mobile theme does not get these groups. CSS cannot read a variable inside `@media`, so a media query writes `1280px` and a test ties it to `--breakpoint-wide`.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--breakpoint-wide` | `1280px` | From this width the side navigation is full; below it is an icon rail |
+| `--layout-header-height` | `56px` | Top bar |
+| `--layout-nav-width` | `232px` | Side navigation with labels |
+| `--layout-rail-width` | `72px` | Side navigation as an icon rail |
+| `--layout-content-max-width` | `1200px` | Widest main area |
+| `--layout-drawer-width` | `480px` | Side drawer |
+| `--layout-dialog-width` | `560px` | Dialog |
+| `--layout-table-row-height` | `52px` | Row of a desktop table |
+
 ## Shadows
 
-No shadow tokens exist in the sources.
+No shadow tokens exist, on purpose. The chamfer's clip-path cuts any shadow, and ADR 0008 keeps shadows off chamfered blocks. A drawer or dialog rises over the page with a scrim (`--color-inverse` at 55 %) and a `--border-width-strong` edge in `--color-border`.
 
 ## Motion
 

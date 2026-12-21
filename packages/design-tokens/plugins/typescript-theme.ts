@@ -157,16 +157,25 @@ function permutations(
 export interface TypescriptThemeOptions {
   /** @default "tokens.ts" */
   filename?: string;
+  /**
+   * Top-level groups left out of the module, such as the desktop layout groups
+   * that only the admin reads from tokens.css.
+   * @default []
+   */
+  exclude?: string[];
 }
 
 export default function typescriptTheme({
   filename = 'tokens.ts',
+  exclude = [],
 }: TypescriptThemeOptions = {}): Plugin {
+  const excluded = (id: string) => exclude.includes(id.split('.')[0] ?? '');
   return {
     name: 'cotizador:typescript-theme',
     transform({ resolver, setTransform }) {
       for (const input of permutations(resolver.listPermutations)) {
         for (const [id, token] of Object.entries(resolver.apply(input))) {
+          if (excluded(id)) continue;
           const value = store(token);
           if (value !== undefined)
             setTransform(id, { format: FORMAT_ID, value, input });

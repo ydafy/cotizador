@@ -1,7 +1,8 @@
 // `bun run tokens` builds generated/ from tokens.json: tokens.css for the admin
 // (light in :root, dark colors in a prefers-color-scheme media query) and
-// tokens.ts for the mobile theme. TOKENS_OUT_DIR redirects the output and
-// TOKENS_SOURCE the input, for the drift and plugin tests.
+// tokens.ts for the mobile theme, without the desktop groups breakpoint and
+// layout. TOKENS_OUT_DIR redirects the output and TOKENS_SOURCE the input, for
+// the drift and plugin tests.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -45,6 +46,10 @@ export default defineConfig({
         },
       ],
     }),
-    typescriptTheme({ filename: 'tokens.ts' }),
+    // The desktop layout groups are for the admin only (#167).
+    typescriptTheme({
+      filename: 'tokens.ts',
+      exclude: ['breakpoint', 'layout'],
+    }),
   ],
 });
