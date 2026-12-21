@@ -41,7 +41,7 @@ Issue #147 of roadmap #145: desktop artboards for the owner's web panel (`apps/a
 | T5  | S8             | Maintainer reviews on the canvas and picks a direction                                       | human  | human (L6, L8)                         |
 | T6  | S5, S7         | Setup wizard and home summary in the chosen direction                                        | inline | 746913f, 41b4d5a, 81f86e1              |
 | T7  | S7             | Record the choice (`handoffs.json`, Log), comment on #148 and #150, issue for missing tokens | inline | #163, #167, comments on #148 #150 #151 |
-| T8  | S9             | Pull request with the design and this document                                               | inline |                                        |
+| T8  | S9             | Pull request with the design and this document                                               | inline | PR #168                                |
 
 ## Log
 
