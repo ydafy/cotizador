@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { blockExternalTraffic } from './block-external-traffic';
+import { fakeOwnerSession } from './fake-owner-session';
 
 // The app shell of design/admin-desktop/05-a-fichas-con-tendencia.html
 // (odd/tasks/admin-auth.md, S3): full side navigation from the breakpoint.wide
@@ -25,6 +26,7 @@ test('at 1280 px the side navigation shows its labels and marks Inicio', async (
 }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const blocked = await blockExternalTraffic(page, baseURL ?? '');
+  await fakeOwnerSession(page);
   await page.goto('/');
 
   const nav = navigation(page);
@@ -60,6 +62,7 @@ test('at 1024 px the navigation is an icon rail with accessible names', async ({
 }, testInfo) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const blocked = await blockExternalTraffic(page, baseURL ?? '');
+  await fakeOwnerSession(page);
   await page.goto('/insumos');
 
   const nav = navigation(page);

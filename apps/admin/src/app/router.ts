@@ -10,8 +10,8 @@ import {
 import { HomeScreen } from '@/features/home/screens/home-screen';
 import { MaterialsScreen } from '@/features/materials/screens/materials-screen';
 
-import { NotFoundScreen } from './not-found-screen';
-import { AppShell } from './shell/app-shell';
+import { GatedNotFound } from './gated-not-found';
+import { OwnerShell } from './shell/owner-shell';
 import { SignInLayout } from './sign-in-layout';
 
 /**
@@ -25,6 +25,13 @@ export interface RouterAuth {
    * `@tanstack/react-router`; to let them in, return.
    */
   beforeAppRoute: (args: { location: ParsedLocation }) => void | Promise<void>;
+  /**
+   * Runs before `/entrar`. To send a visitor elsewhere, such as a signed-in
+   * owner to Inicio, throw `redirect({ to: '/' })`; to show sign-in, return.
+   */
+  beforeSignInRoute: (args: {
+    location: ParsedLocation;
+  }) => void | Promise<void>;
 }
 
 export interface RouterContext {
@@ -32,20 +39,26 @@ export interface RouterContext {
 }
 
 /**
- * Lets everyone in. A placeholder until T3 adds the session and the owner
- * gate: every route except `/entrar` will then require both.
+ * Lets everyone in, for tests of the routes themselves. The app passes the
+ * owner gate (src/app/session-auth.ts): every route except `/entrar` requires
+ * a session and an owner membership.
  */
-export const openAuth: RouterAuth = { beforeAppRoute: () => undefined };
+export const openAuth: RouterAuth = {
+  beforeAppRoute: () => undefined,
+  beforeSignInRoute: () => undefined,
+};
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: Outlet,
-  notFoundComponent: NotFoundScreen,
+  notFoundComponent: GatedNotFound,
 });
 
-/** Sign-in, without the shell. T3 renders its screens inside the layout. */
+/** Sign-in and the screens of who does not get the panel, without the shell. */
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/entrar',
+  beforeLoad: ({ context, location }) =>
+    context.auth.beforeSignInRoute({ location }),
   component: SignInLayout,
 });
 
@@ -55,7 +68,7 @@ const appRoute = createRoute({
   id: '_app',
   beforeLoad: ({ context, location }) =>
     context.auth.beforeAppRoute({ location }),
-  component: AppShell,
+  component: OwnerShell,
 });
 
 const homeRoute = createRoute({

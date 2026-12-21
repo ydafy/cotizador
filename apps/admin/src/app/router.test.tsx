@@ -9,10 +9,16 @@ import {
 } from '@tanstack/react-router';
 import { renderToString } from 'react-dom/server';
 
+import {
+  SessionContext,
+  type SessionValue,
+} from '@/features/auth/hooks/session-provider';
+import type { OwnerGate } from '@/features/auth/logic/owner-gate';
 import type { Env } from '@/shared/env';
 import { EnvProvider } from '@/shared/env-context';
 
 import { createAppRouter, openAuth, type RouterAuth } from './router';
+import { createGatedAuth } from './session-auth';
 import { NAV_ITEMS } from './shell/nav-items';
 
 const TEST_ENV: Env = {
@@ -20,6 +26,23 @@ const TEST_ENV: Env = {
   supabaseUrl: 'https://supabase-test.invalid',
   supabasePublishableKey: 'test-placeholder-not-a-credential',
   sentryDsn: undefined,
+};
+
+const OWNER_SESSION: SessionValue = {
+  state: {
+    status: 'member',
+    member: {
+      id: '00000000-0000-4000-8000-000000000001',
+      companyId: '00000000-0000-4000-8000-000000000002',
+      userId: '00000000-0000-4000-8000-000000000003',
+      role: 'owner',
+      displayName: 'Laura Méndez',
+      companyName: 'Concretos del Bajío',
+    },
+  },
+  signOut: () => undefined,
+  retry: () => undefined,
+  signOutFailed: false,
 };
 
 const routerAt = (path: string, auth: RouterAuth = openAuth) =>
@@ -33,18 +56,25 @@ const routerAt = (path: string, auth: RouterAuth = openAuth) =>
  * loads it. Bun has no `document`, so the router would act as a server and
  * keep a redirect for the response; this one navigates like the browser does.
  */
-const matchedRouteIds = async (path: string, auth?: RouterAuth) => {
+const browserRouterAt = (path: string, auth?: RouterAuth) => {
   const router = routerAt(path, auth);
   router.update({
     ...router.options,
     isServer: false,
     origin: 'http://panel.test',
   });
+  return router;
+};
+
+const currentRoute = (router: ReturnType<typeof routerAt>) => ({
+  pathname: router.state.location.pathname,
+  routeIds: router.state.matches.map((match) => match.routeId),
+});
+
+const matchedRouteIds = async (path: string, auth?: RouterAuth) => {
+  const router = browserRouterAt(path, auth);
   await router.load();
-  return {
-    pathname: router.state.location.pathname,
-    routeIds: router.state.matches.map((match) => match.routeId),
-  };
+  return currentRoute(router);
 };
 
 describe('admin routes', () => {
@@ -83,6 +113,7 @@ describe('the auth hook for T3', () => {
   test('runs before every route in the app shell, with the location', async () => {
     const seen: string[] = [];
     const auth: RouterAuth = {
+      ...openAuth,
       beforeAppRoute: ({ location }) => {
         seen.push(location.pathname);
       },
@@ -95,6 +126,7 @@ describe('the auth hook for T3', () => {
   test('never runs for /entrar', async () => {
     const seen: string[] = [];
     await matchedRouteIds('/entrar', {
+      ...openAuth,
       beforeAppRoute: ({ location }) => {
         seen.push(location.pathname);
       },
@@ -104,12 +136,74 @@ describe('the auth hook for T3', () => {
 
   test('a redirect it throws sends the visitor to /entrar', async () => {
     const result = await matchedRouteIds('/insumos', {
+      ...openAuth,
       beforeAppRoute: () => {
         throw redirect({ to: '/entrar' });
       },
     });
     expect(result.pathname).toBe('/entrar');
     expect(result.routeIds).toEqual(['__root__', '/entrar']);
+  });
+});
+
+const gateAt = (gate: OwnerGate) => createGatedAuth(gate).auth;
+
+describe('the owner gate at the router', () => {
+  test.each<[OwnerGate, string]>([
+    ['owner', '/insumos'],
+    ['wait', '/insumos'],
+    ['sign-in', '/entrar'],
+    ['seller', '/entrar'],
+    ['no-access', '/entrar'],
+    ['check-failed', '/entrar'],
+  ])('a %s visitor of /insumos ends at %s', async (gate, pathname) => {
+    expect((await matchedRouteIds('/insumos', gateAt(gate))).pathname).toBe(
+      pathname,
+    );
+  });
+
+  test.each<[string, SessionValue['state'], boolean]>([
+    ['an owner', OWNER_SESSION.state, true],
+    ['a signed-out visitor', { status: 'signed-out' }, false],
+    ['a user with no company', { status: 'no-membership' }, false],
+    ['a session still being checked', { status: 'checking' }, false],
+  ])(
+    'a path that matches no route: the not-found page for %s is shown: %#',
+    async (_label, state, shown) => {
+      const html = await renderAt('/no-existe', state);
+      expect(html.includes('No encontramos esta página')).toBe(shown);
+    },
+  );
+
+  test.each<[OwnerGate, string]>([
+    ['owner', '/'],
+    ['wait', '/entrar'],
+    ['sign-in', '/entrar'],
+    ['seller', '/entrar'],
+    ['no-access', '/entrar'],
+    ['check-failed', '/entrar'],
+  ])('a %s visitor of /entrar ends at %s', async (gate, pathname) => {
+    expect((await matchedRouteIds('/entrar', gateAt(gate))).pathname).toBe(
+      pathname,
+    );
+  });
+
+  test('checks again when the session changes and the router is invalidated', async () => {
+    const { auth, setGate } = createGatedAuth('wait');
+    const router = browserRouterAt('/', auth);
+    await router.load();
+    expect(currentRoute(router).pathname).toBe('/');
+    expect(setGate('sign-in')).toBe(true);
+    await router.invalidate();
+    expect(currentRoute(router)).toEqual({
+      pathname: '/entrar',
+      routeIds: ['__root__', '/entrar'],
+    });
+    expect(setGate('owner')).toBe(true);
+    await router.invalidate();
+    expect(currentRoute(router).pathname).toBe('/');
+    // The same gate again is no change, so the app does not invalidate.
+    expect(setGate('owner')).toBe(false);
   });
 });
 
@@ -160,6 +254,18 @@ describe('the app shell', () => {
     expect(html).toContain('<h1 class="page__title">Inicio</h1>');
   });
 
+  test("shows the owner's name and Cerrar sesión at the right of the top bar", async () => {
+    const html = await renderAt('/');
+    const header = html.slice(
+      html.indexOf('<header'),
+      html.indexOf('</header>'),
+    );
+    expect(header).toContain('<span class="account__name">Laura Méndez</span>');
+    expect(header).toMatch(
+      /<button[^>]*class="header-action"[^>]*>.*Cerrar sesión<\/button>/,
+    );
+  });
+
   test('renders Insumos with only its heading', async () => {
     const html = await renderAt('/insumos');
     expect(html).toContain('<h1 class="page__title">Insumos</h1>');
@@ -174,12 +280,17 @@ describe('the app shell', () => {
 });
 
 /** The server-rendered markup of the panel at `path`, inside the providers the app gives it. */
-async function renderAt(path: string): Promise<string> {
+async function renderAt(
+  path: string,
+  state: SessionValue['state'] = OWNER_SESSION.state,
+): Promise<string> {
   const router = routerAt(path);
   await router.load();
   return renderToString(
     <EnvProvider env={TEST_ENV}>
-      <RouterProvider router={router} />
+      <SessionContext.Provider value={{ ...OWNER_SESSION, state }}>
+        <RouterProvider router={router} />
+      </SessionContext.Provider>
     </EnvProvider>,
   );
 }

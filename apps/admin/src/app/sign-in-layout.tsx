@@ -1,13 +1,6 @@
-import { Outlet } from '@tanstack/react-router';
+import { SignInScreen } from '@/features/auth/screens/sign-in-screen';
 
-/**
- * `/entrar`, without the shell (design/admin-desktop/01-entrar.html). A
- * placeholder container: T3 builds the brand panel and the sign-in screens.
- */
+/** `/entrar`, without the shell (design/admin-desktop/01-entrar.html). */
 export function SignInLayout() {
-  return (
-    <main className="sign-in">
-      <Outlet />
-    </main>
-  );
+  return <SignInScreen />;
 }
