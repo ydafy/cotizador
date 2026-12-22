@@ -8,15 +8,19 @@ import * as SecureStore from 'expo-secure-store';
 import type { Env } from '../env';
 
 import { createAppClient } from './create-app-client';
-import { createEncryptedStorage } from './encrypted-storage';
+import {
+  createEncryptedStorage,
+  type KeyValueStore,
+} from './encrypted-storage';
 import type { AppSupabaseClient } from './types';
 
 /**
- * The one Supabase client, from the validated env (Supabase's Expo guide). The
- * session is encrypted in AsyncStorage under a key kept in SecureStore.
+ * The session store: encrypted in AsyncStorage under a key kept in SecureStore.
+ * Make it once, because it runs its writes one at a time: a client and its
+ * replacement must share it.
  */
-export function createSupabaseClient(env: Env): AppSupabaseClient {
-  const storage = createEncryptedStorage({
+export function createSessionStorage(): KeyValueStore {
+  return createEncryptedStorage({
     keys: {
       getItem: (key) => SecureStore.getItemAsync(key),
       setItem: (key, value) => SecureStore.setItemAsync(key, value),
@@ -25,6 +29,13 @@ export function createSupabaseClient(env: Env): AppSupabaseClient {
     values: AsyncStorage,
     randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
   });
+}
+
+/** A Supabase client from the validated env (Supabase's Expo guide). */
+export function createSupabaseClient(
+  env: Env,
+  storage: KeyValueStore,
+): AppSupabaseClient {
   return createAppClient({
     url: env.supabaseUrl,
     key: env.supabasePublishableKey,

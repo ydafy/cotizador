@@ -528,6 +528,15 @@
     },
     "loading": "Cargando"
   },
+  "waitingForNetwork": {
+    "title": "No pudimos conectarnos",
+    "message": "Revisa tu internet. Seguimos intentando: en cuanto haya conexión, entras sin pedir otro código."
+  },
+  "notFound": {
+    "title": "No encontramos esta pantalla",
+    "message": "El enlace que abriste no existe o ya cambió.",
+    "home": "Ir al inicio"
+  },
   "configError": {
     "title": "Falta configurar la app",
     "message": "Esta versión no tiene la configuración que necesita para arrancar. Avísale a quien te la instaló.",

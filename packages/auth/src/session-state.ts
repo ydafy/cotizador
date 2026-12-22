@@ -16,7 +16,8 @@ export type MemberResult =
  * What the session provider holds. `userId` is undefined until Auth reports
  * the stored session and null without one. `generation` counts sessions: it
  * changes on every sign-in and sign-out, so a result resolved for an earlier
- * session, even of the same user, is never shown. `attempt` counts retries.
+ * session, even of the same user, is never shown. `attempt` counts retries and
+ * re-checks.
  */
 export interface SessionModel {
   userId: string | null | undefined;
@@ -33,13 +34,42 @@ export type SessionEvent =
       attempt: number;
       result: MemberResult;
     }
-  | { type: 'retry' };
+  /** Resolves again and shows `checking` meanwhile. */
+  | { type: 'retry' }
+  /** Resolves again in silence: what is on screen stays until the answer. */
+  | { type: 'recheck' };
 
 export const initialSession: SessionModel = {
   userId: undefined,
   generation: 0,
   attempt: 0,
   resolved: null,
+};
+
+// Compares every field, so one added to Member later counts too.
+const sameMember = (a: Member, b: Member): boolean => {
+  const fields = new Map<string, unknown>(Object.entries(a));
+  return Object.entries(b).every(([name, value]) => fields.get(name) === value);
+};
+
+/**
+ * What to hold after an answer. With something already on screen the answer is
+ * a re-check's: a failed one proves nothing, so it takes no access away, and an
+ * equal member keeps its object, so nothing renders again.
+ */
+const nextResolved = (
+  current: MemberResult | null,
+  next: MemberResult,
+): MemberResult => {
+  if (!current || current.kind === 'failed') {
+    return next;
+  }
+  const unchanged =
+    next.kind === 'failed' ||
+    (current.kind === 'member' &&
+      next.kind === 'member' &&
+      sameMember(current.member, next.member));
+  return unchanged ? current : next;
 };
 
 export const sessionReducer = (
@@ -57,11 +87,19 @@ export const sessionReducer = (
             attempt: 0,
             resolved: null,
           };
-    case 'resolved':
-      return event.generation === model.generation &&
-        event.attempt === model.attempt
-        ? { ...model, resolved: event.result }
-        : model;
+    case 'resolved': {
+      if (
+        event.generation !== model.generation ||
+        event.attempt !== model.attempt
+      ) {
+        return model;
+      }
+      const resolved = nextResolved(model.resolved, event.result);
+      return resolved === model.resolved ? model : { ...model, resolved };
+    }
+    case 'recheck':
+      // Without an answer yet, the pending check is already the newest.
+      return model.resolved ? { ...model, attempt: model.attempt + 1 } : model;
     default:
       return { ...model, attempt: model.attempt + 1, resolved: null };
   }
