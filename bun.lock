@@ -24,6 +24,7 @@
       "dependencies": {
         "@base-ui/react": "1.9.0",
         "@cotizador/auth": "workspace:*",
+        "@cotizador/costs": "workspace:*",
         "@cotizador/design-tokens": "workspace:*",
         "@fontsource/roboto-slab": "5.3.1",
         "@hookform/resolvers": "7.0.16",
@@ -57,6 +58,7 @@
       "dependencies": {
         "@cotizador/auth": "workspace:*",
         "@cotizador/contracts": "workspace:*",
+        "@cotizador/costs": "workspace:*",
         "@cotizador/db-types": "workspace:*",
         "@cotizador/design-tokens": "workspace:*",
         "@expo-google-fonts/roboto-slab": "0.4.2",
@@ -120,6 +122,22 @@
       "name": "@cotizador/contracts",
       "version": "0.0.0",
       "dependencies": {
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "@cotizador/tsconfig": "workspace:*",
+        "@types/bun": "1.4.5",
+        "oxlint": "1.97.0",
+        "oxlint-tsgolint": "7.0.2009",
+        "typescript": "6.0.3",
+      },
+    },
+    "packages/costs": {
+      "name": "@cotizador/costs",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cotizador/auth": "workspace:*",
+        "@cotizador/contracts": "workspace:*",
         "zod": "4.6.7",
       },
       "devDependencies": {
@@ -342,6 +360,8 @@
     "@cotizador/auth": ["@cotizador/auth@workspace:packages/auth"],
 
     "@cotizador/contracts": ["@cotizador/contracts@workspace:packages/contracts"],
+
+    "@cotizador/costs": ["@cotizador/costs@workspace:packages/costs"],
 
     "@cotizador/db-types": ["@cotizador/db-types@workspace:packages/db-types"],
 

@@ -1,8 +1,8 @@
 import type { MaterialId } from '@cotizador/contracts/materials';
+import { currentPrice } from '@cotizador/costs/dated-prices';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
-import { currentPrice } from '@/shared/dated-prices';
 import { leavingFirst } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
 import { useToast } from '@/shared/toast';

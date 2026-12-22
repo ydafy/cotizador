@@ -1,7 +1,6 @@
 import type { QuantityUnit } from '@cotizador/contracts/materials';
+import { formatDecimalText } from '@cotizador/costs/amounts';
 import { useTranslation } from 'react-i18next';
-
-import { formatDecimalText } from '@/shared/amounts';
 
 import type { MixDesign } from '../logic/mix-design-rows';
 

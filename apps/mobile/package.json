@@ -19,6 +19,7 @@
   "dependencies": {
     "@cotizador/auth": "workspace:*",
     "@cotizador/contracts": "workspace:*",
+    "@cotizador/costs": "workspace:*",
     "@cotizador/db-types": "workspace:*",
     "@cotizador/design-tokens": "workspace:*",
     "@expo-google-fonts/roboto-slab": "0.4.2",

@@ -1,6 +1,6 @@
+import { formatCents, formatDecimalText } from '@cotizador/costs/amounts';
 import { useTranslation } from 'react-i18next';
 
-import { formatCents, formatDecimalText } from '@/shared/amounts';
 import { useDateLabel } from '@/shared/use-date-label';
 import type { Material, MaterialPrice } from '../logic/material-rows';
 
@@ -12,7 +12,7 @@ const bagKg = (price: PriceUnit) =>
 /**
  * The es-MX words for a material and its prices: the kind, "por tonelada",
  * "$245.00 por bulto de 50 kg", and dates such as "1 dic 2026". Amounts come
- * from integer cents (shared/amounts).
+ * from integer cents (@cotizador/costs/amounts).
  */
 export function useMaterialLabels() {
   const { t } = useTranslation();

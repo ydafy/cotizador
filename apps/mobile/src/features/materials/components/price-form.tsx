@@ -3,13 +3,13 @@ import {
   type MaterialId,
   type NewMaterialPriceInput,
 } from '@cotizador/contracts/materials';
+import { parseTypedDate } from '@cotizador/costs/local-date';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { parseTypedDate } from '@/shared/local-date';
 import type { SubmitGuard } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
 import { ChoiceGroup } from '@/shared/ui/choice-group';

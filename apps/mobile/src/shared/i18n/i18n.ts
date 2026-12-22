@@ -2,7 +2,7 @@
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import esMX from './locales/es-MX.json';
+import { esMX } from './resources';
 
 // One locale from day 1: Spanish for Mexico, addressing the user with "tú".
 export const LOCALE = 'es-MX';

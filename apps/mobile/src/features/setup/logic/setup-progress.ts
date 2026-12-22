@@ -1,5 +1,5 @@
-import { currentPrice, pricedMaterialIds } from '@/shared/dated-prices';
-import { sortedCopy } from '@/shared/sorted-copy';
+import { currentPrice, pricedMaterialIds } from '@cotizador/costs/dated-prices';
+import { sortedCopy } from '@cotizador/costs/sorted-copy';
 
 /** The three steps of "Configura tu planta" (S12), in order. */
 export const SETUP_STEPS = ['materials', 'prices', 'mixDesigns'] as const;

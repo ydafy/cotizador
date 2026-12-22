@@ -76,6 +76,7 @@ src/
 
 - Code, identifiers, comments, tests, commits, and docs are in English.
 - UI copy is Spanish for Mexico. Address the user with "tú", never voseo: "Ingresa tu correo", not "Ingresá tu correo".
+- Copy about costs that both apps show lives in `packages/costs/src/es-MX.json`, and each app reads it under the key `costs`. Screen copy, such as titles and hints, stays in each app.
 - Prices in the UI include IVA.
 
 ## Docs

@@ -1,4 +1,4 @@
-import { pricedMaterialIds } from '@/shared/dated-prices';
+import { pricedMaterialIds } from '@cotizador/costs/dated-prices';
 import { describe, expect, test } from 'bun:test';
 
 import {

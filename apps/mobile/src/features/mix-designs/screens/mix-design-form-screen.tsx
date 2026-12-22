@@ -1,4 +1,4 @@
-import { pricedMaterialIds } from '@/shared/dated-prices';
+import { pricedMaterialIds } from '@cotizador/costs/dated-prices';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 

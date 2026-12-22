@@ -1,0 +1,30 @@
+{
+  "name": "@cotizador/costs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./amounts": "./src/amounts.ts",
+    "./dated-prices": "./src/dated-prices.ts",
+    "./es-MX.json": "./src/es-MX.json",
+    "./local-date": "./src/local-date.ts",
+    "./sorted-copy": "./src/sorted-copy.ts"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@cotizador/auth": "workspace:*",
+    "@cotizador/contracts": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cotizador/tsconfig": "workspace:*",
+    "@types/bun": "1.4.5",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "6.0.3"
+  }
+}

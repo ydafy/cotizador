@@ -4,8 +4,8 @@
  * RLS decides who may do each one. A save writes the header and its lines in
  * one transaction through public.save_mix_design, which runs as the caller.
  * The current price of a material is picked on the device from the price
- * dates (shared/dated-prices), never read from current_material_prices, whose
- * current_date is UTC (L6). No cost is read or shown (S8).
+ * dates (@cotizador/costs/dated-prices), never read from
+ * current_material_prices, whose current_date is UTC (L6). No cost is read or shown (S8).
  */
 import type { MixDesignInput } from '@cotizador/contracts/mix-designs';
 import { z } from 'zod';

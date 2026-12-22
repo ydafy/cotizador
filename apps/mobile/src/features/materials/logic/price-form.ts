@@ -5,15 +5,14 @@ import {
   type NewMaterialPriceInput,
   type PurchaseUnit,
 } from '@cotizador/contracts/materials';
-import { z } from 'zod';
-
-import { parsePesosToCents, type PesosError } from '@/shared/amounts';
+import { parsePesosToCents, type PesosError } from '@cotizador/costs/amounts';
 import {
   localDateFromIso,
   localIsoDate,
   parseTypedDate,
   typedDate,
-} from '@/shared/local-date';
+} from '@cotizador/costs/local-date';
+import { z } from 'zod';
 
 const fieldErrors = [
   'priceRequired',

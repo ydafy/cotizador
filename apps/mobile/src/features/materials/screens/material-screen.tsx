@@ -1,9 +1,9 @@
+import { formatCents, formatDecimalText } from '@cotizador/costs/amounts';
+import { priceHistory } from '@cotizador/costs/dated-prices';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
-import { formatCents, formatDecimalText } from '@/shared/amounts';
-import { priceHistory } from '@/shared/dated-prices';
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 import { FigureCard } from '@/shared/ui/figure-card';

@@ -11,23 +11,6 @@
   "toast": {
     "dismissHint": "Tócalo para cerrarlo."
   },
-  "dates": {
-    "short": "{{day}} {{month}} {{year}}",
-    "months": {
-      "jan": "ene",
-      "feb": "feb",
-      "mar": "mar",
-      "apr": "abr",
-      "may": "may",
-      "jun": "jun",
-      "jul": "jul",
-      "aug": "ago",
-      "sep": "sep",
-      "oct": "oct",
-      "nov": "nov",
-      "dec": "dic"
-    }
-  },
   "env": {
     "local": "Local",
     "staging": "Pruebas",

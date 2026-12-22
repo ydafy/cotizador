@@ -1,6 +1,6 @@
+import type { PriceStatus } from '@cotizador/costs/dated-prices';
 import { useTranslation } from 'react-i18next';
 
-import type { PriceStatus } from '@/shared/dated-prices';
 import { Box, Text } from '@/shared/theme/theme';
 import { HistoryTable } from '@/shared/ui/history-table';
 import { StatusLabel, type StatusTone } from '@/shared/ui/status-label';

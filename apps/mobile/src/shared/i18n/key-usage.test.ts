@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-import esMX from './locales/es-MX.json';
+import { esMX } from './resources';
 
 // A `t('a.b')` call whose key is missing shows the raw key to the user. The scan
 // matches literal calls only; a dynamic key must be typed against the locale

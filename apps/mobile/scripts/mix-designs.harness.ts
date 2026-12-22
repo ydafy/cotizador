@@ -15,6 +15,7 @@ import {
   type QuantityUnit,
 } from '@cotizador/contracts/materials';
 import { mixDesignInput } from '@cotizador/contracts/mix-designs';
+import { localIsoDate } from '@cotizador/costs/local-date';
 import { SQL } from 'bun';
 import { z } from 'zod';
 
@@ -28,7 +29,6 @@ import {
   setMixDesignArchived,
 } from '../src/features/mix-designs/lib/mix-designs-api';
 import { mixDesignListItems } from '../src/features/mix-designs/logic/mix-design-rows';
-import { localIsoDate } from '../src/shared/local-date';
 import { parsePhone } from '../src/shared/phone';
 import { createAppClient } from '../src/shared/supabase/create-app-client';
 import {
