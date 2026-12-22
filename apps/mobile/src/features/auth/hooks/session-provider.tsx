@@ -6,6 +6,7 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useState,
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +22,7 @@ import { reportAuthFailure } from '../lib/report-auth-failure';
 import { appReturn } from '../logic/app-return';
 import { AUTO_RETRY_MS, waitsForNetwork } from '../logic/auto-retry';
 import { followSession } from '../logic/follow-session';
+import { runningChecks } from '../logic/running-checks';
 import {
   initialSession,
   sessionReducer,
@@ -51,6 +53,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const replaceClient = useReplaceSupabase();
   const [model, dispatch] = useReducer(sessionReducer, initialSession);
   const { userId, generation, attempt, resolved } = model;
+  const [checks] = useState(runningChecks);
   // The failure already reported, so checks that repeat it do not flood Sentry.
   const reportedFailure = useRef<string | null>(null);
 
@@ -61,11 +64,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           dispatch({ type: 'session', userId: sessionUserId });
         },
         onTokenRefreshed: () => {
-          dispatch({ type: 'recheck' });
+          if (!checks.any()) {
+            dispatch({ type: 'recheck' });
+          }
         },
         onUnreachable: replaceClient,
       }),
-    [client, replaceClient],
+    [client, replaceClient, checks],
   );
 
   useEffect(() => {
@@ -85,7 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     if (userId) {
-      void resolveMember(client).then((result) => {
+      void checks.track(resolveMember(client)).then((result) => {
         if (result.kind !== 'failed') {
           reportedFailure.current = null;
         } else if (result.report) {
@@ -103,7 +108,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [client, userId, generation, attempt]);
+  }, [client, checks, userId, generation, attempt]);
 
   // Each failed answer is a new `resolved`, so the next check is scheduled again.
   useEffect(() => {
