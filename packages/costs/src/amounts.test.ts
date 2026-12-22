@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  compareDecimalText,
   formatCents,
   formatDecimalText,
   parsePesosToCents,
@@ -117,5 +118,22 @@ describe('sameDecimalText', () => {
   ])('%s and %s: %p', (a, b, same) => {
     expect(sameDecimalText(a, b)).toBe(same);
     expect(sameDecimalText(b, a)).toBe(same);
+  });
+});
+
+describe('compareDecimalText', () => {
+  test.each([
+    ['9.5', '10', -1],
+    ['100', '20', 1],
+    ['12', '12.5', -1],
+    ['12.5', '12.45', 1],
+    ['12.50', '12.5', 0],
+    ['012', '12.0', 0],
+    // A float would read both as the same number.
+    ['9007199254740992', '9007199254740993', -1],
+    ['0.1', '0.10000000000000001', -1],
+  ])('%s and %s: %i', (a, b, sign) => {
+    expect(Math.sign(compareDecimalText(a, b))).toBe(sign);
+    expect(Math.sign(compareDecimalText(b, a))).toBe(sign === 0 ? 0 : -sign);
   });
 });

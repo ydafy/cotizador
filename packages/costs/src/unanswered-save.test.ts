@@ -6,8 +6,10 @@ import {
 } from '@cotizador/contracts/materials';
 
 import type { Material, MaterialPrice } from './material-rows';
+import type { MixDesign } from './mix-design-rows';
 import {
   materialNameKey,
+  unansweredArchive,
   unansweredMaterialSave,
   unansweredPriceSave,
 } from './unanswered-save';
@@ -147,5 +149,39 @@ describe('a material saved with no answer (S8)', () => {
     expect(materialNameKey('Arena  de río')).not.toBe(
       materialNameKey('Arena de río'),
     );
+  });
+});
+
+const mix = (archivedAt: string | null): MixDesign => ({
+  id: CEMENT,
+  name: 'Losa 250',
+  strengthKgCm2: '250',
+  slumpCm: '12',
+  maxAggregateSizeMm: '19',
+  archivedAt,
+});
+
+describe('an archive or a restore with no answer (odd/tasks/admin-mix-designs.md, S8)', () => {
+  const active = mix(null);
+  const archived = mix('2026-12-22T15:00:00+00:00');
+
+  test('a mix design already in the wanted state is saved', () => {
+    expect(unansweredArchive(true, archived)).toEqual({
+      kind: 'saved',
+      row: archived,
+    });
+    expect(unansweredArchive(false, active)).toEqual({
+      kind: 'saved',
+      row: active,
+    });
+  });
+
+  test('one still in the other state is not saved', () => {
+    expect(unansweredArchive(true, active)).toEqual({ kind: 'notSaved' });
+    expect(unansweredArchive(false, archived)).toEqual({ kind: 'notSaved' });
+  });
+
+  test('a read that failed too leaves it unknown', () => {
+    expect(unansweredArchive(true, null)).toEqual({ kind: 'unknown' });
   });
 });

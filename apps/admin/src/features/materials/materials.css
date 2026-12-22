@@ -27,12 +27,6 @@
   margin: 0;
 }
 
-.materials__caption {
-  margin: 0;
-  color: var(--color-text-muted);
-  font: var(--typography-caption);
-}
-
 .materials-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -47,22 +41,6 @@
   .materials-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-}
-
-.materials-empty {
-  --sillar-chamfer: var(--chamfer-xl);
-  --sillar-edge: var(--color-divider);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-  max-width: var(--layout-dialog-width);
-  padding: var(--space-l);
-}
-
-.materials-empty__title {
-  margin: 0;
-  font: var(--typography-title);
-  letter-spacing: var(--typography-title-letter-spacing);
 }
 
 /* The drawer (05-a, frames 2, 2b and 2c). */
@@ -266,26 +244,4 @@
   margin: 0;
   color: var(--color-text-muted);
   font: var(--typography-caption);
-}
-
-/* A form in the drawer (02-lista-y-panel-lateral.html, frames 3 and 4). */
-.side-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-l);
-}
-
-.side-form__note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-xs);
-  margin: 0;
-  color: var(--color-text-muted);
-  font: var(--typography-caption);
-}
-
-.side-form__note .icon {
-  width: var(--admin-icon-size-s);
-  height: var(--admin-icon-size-s);
-  margin-top: var(--admin-gap-xxs);
 }

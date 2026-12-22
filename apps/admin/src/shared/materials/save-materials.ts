@@ -17,6 +17,7 @@ import {
   loadMaterials,
   type MaterialFailure,
 } from '@cotizador/costs/materials-api';
+import type { MixDesignErrorKey } from '@cotizador/costs/mix-design-error';
 import type { NewMaterialPriceInput } from '@cotizador/costs/price-form';
 import {
   unansweredMaterialSave,
@@ -37,7 +38,7 @@ export interface SaveContext {
 }
 
 /** Whether a save that ended like this can still be on the server, or reach it. */
-export const mayHaveSaved = (error: SaveError): boolean =>
+export const mayHaveSaved = (error: SaveError | MixDesignErrorKey): boolean =>
   error === 'network' || error === 'timeout' || error === 'unconfirmed';
 
 const settle = async <Row>(

@@ -77,3 +77,22 @@ const plainDecimal = (text: string): string => {
   const fraction = (match[2] ?? '').replace(/\.?0+$/, '');
   return `${integer}${fraction}`;
 };
+
+/**
+ * Orders two exact decimals kept as text by their value, negative when `a` is
+ * smaller. They compare as digits, never as floats (ADR 0004).
+ */
+export const compareDecimalText = (a: string, b: string): number => {
+  const [integerA = '', fractionA = ''] = plainDecimal(a).split('.');
+  const [integerB = '', fractionB = ''] = plainDecimal(b).split('.');
+  // Without leading zeros, more digits is more; of the same length, digits
+  // compare as text. The digits after the point always do.
+  return (
+    integerA.length - integerB.length ||
+    compareDigits(integerA, integerB) ||
+    compareDigits(fractionA, fractionB)
+  );
+};
+
+const compareDigits = (a: string, b: string): number =>
+  a === b ? 0 : a < b ? -1 : 1;

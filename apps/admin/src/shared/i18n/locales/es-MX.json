@@ -11,7 +11,8 @@
   "nav": {
     "label": "Secciones",
     "home": "Inicio",
-    "materials": "Insumos"
+    "materials": "Insumos",
+    "mixDesigns": "Mezclas"
   },
   "home": {
     "greeting": "Hola, {{name}}",
@@ -43,7 +44,7 @@
       "namesMore": "{{names}} y {{count}} más",
       "mixDesigns": "Mezclas activas",
       "mixDesignsLoading": "Cargando tus mezclas…",
-      "mixDesignsInApp": "Por ahora tus mezclas se capturan y se editan en la app."
+      "mixDesignsCaption": "Tus recetas por m³, para verlas o cambiarlas."
     },
     "latest": {
       "title": "Último cambio de precio"
@@ -189,6 +190,86 @@
       "message": "Todavía no lo guardas. Si sales, se pierde.",
       "discard": "Descartar",
       "keep": "Seguir editando"
+    }
+  },
+  "mixDesigns": {
+    "title": "Mezclas",
+    "loading": "Cargando tus mezclas…",
+    "loadFailed": "No pudimos cargar tus mezclas",
+    "refreshFailed": "No pudimos actualizar tus mezclas",
+    "activeOne": "1 activa",
+    "activeMany": "{{count}} activas",
+    "archivedOne": "1 archivada",
+    "archivedMany": "{{count}} archivadas",
+    "ordered": "{{count}}, de menor a mayor f'c",
+    "noActive": "No tienes mezclas activas. Crea una nueva o restaura una archivada.",
+    "empty": {
+      "title": "Aún no tienes mezclas",
+      "message": "Arma cada receta por m³ con tus insumos: f'c, revenimiento, tamaño máximo de agregado y la cantidad de cada insumo.",
+      "caption": "Si te falta un insumo, agrégalo primero en Insumos."
+    },
+    "noMaterials": {
+      "title": "Empieza por tus insumos",
+      "message": "Una mezcla se arma con tus insumos. Agrégalos en Insumos y vuelve aquí.",
+      "action": "Ir a Insumos"
+    },
+    "filters": {
+      "label": "Filtrar mezclas",
+      "active": "Activas",
+      "archived": "Archivadas"
+    },
+    "facts": {
+      "strength": "f'c",
+      "slump": "Revenimiento",
+      "maxAggregateSize": "TMA"
+    },
+    "table": {
+      "captionActive": "Mezclas activas",
+      "captionArchived": "Mezclas archivadas",
+      "name": "Mezcla",
+      "withUnit": "{{name}} ({{unit}})",
+      "materials": "Insumos",
+      "notices": "Avisos",
+      "missingPricesOne": "1 insumo sin precio",
+      "missingPricesMany": "{{count}} insumos sin precio"
+    },
+    "detail": {
+      "title": "Mezcla",
+      "loading": "Cargando la mezcla…",
+      "archivedLabel": "Archivada",
+      "lines": "Insumos",
+      "lineCountOne": "1 insumo por m³",
+      "lineCountMany": "{{count}} insumos por m³",
+      "caption": "Insumos por m³ de {{name}}",
+      "columnMaterial": "Insumo",
+      "columnKind": "Tipo",
+      "columnQuantity": "Por m³",
+      "quantity": "{{quantity}} {{unit}}",
+      "addPrice": "Agregar precio",
+      "addPriceFor": "Agregar precio de {{name}}"
+    },
+    "archive": {
+      "archive": "Archivar",
+      "restore": "Restaurar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "archived": "Archivaste «{{name}}». Ya no aparece en tu lista de mezclas; no se borró.",
+      "restored": "Restauraste «{{name}}». Ya aparece de nuevo en tu lista de mezclas.",
+      "failed": "No se guardó el cambio",
+      "unconfirmed": {
+        "title": "No sabemos si se guardó el cambio",
+        "message": "Se perdió la conexión y el cambio pudo haberse guardado. Cuando tengas internet, inténtalo otra vez."
+      },
+      "confirmArchive": {
+        "title": "¿Archivar esta mezcla?",
+        "message": "«{{name}}» deja de aparecer en tu lista de mezclas. No se borra.",
+        "confirm": "Archivar mezcla"
+      },
+      "confirmRestore": {
+        "title": "¿Restaurar esta mezcla?",
+        "message": "«{{name}}» vuelve a aparecer en tu lista de mezclas.",
+        "confirm": "Restaurar mezcla"
+      }
     }
   },
   "notFound": {

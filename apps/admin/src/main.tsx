@@ -12,6 +12,8 @@ import '@/shared/theme/global.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/shared/ui/primitives.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
+import '@/shared/ui/page-blocks.css';
+// oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/shared/materials/material-card.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/app/shell/shell.css';
@@ -21,6 +23,8 @@ import '@/features/auth/auth.css';
 import '@/features/materials/materials.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/features/home/home.css';
+// oxlint-disable-next-line import/no-unassigned-import -- side-effect module
+import '@/features/mix-designs/mix-designs.css';
 
 import { reactErrorHandler } from '@sentry/react';
 import { StrictMode } from 'react';

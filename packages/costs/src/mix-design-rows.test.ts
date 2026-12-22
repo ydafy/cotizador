@@ -6,6 +6,7 @@ import {
   loadedMixDesign,
   mixDesignLines,
   mixDesignListItems,
+  mixDesignsByStrength,
   parseMixDesignLineRows,
   parseMixDesignRow,
   parseMixDesignRows,
@@ -227,6 +228,45 @@ describe('mixDesignListItems', () => {
       active: [],
       archived: [],
     });
+  });
+});
+
+const named = (
+  name: string,
+  strengthKgCm2: string,
+  slumpCm: string,
+): MixDesign => mix({ id: name, name, strengthKgCm2, slumpCm });
+const names = (mixes: readonly MixDesign[]) =>
+  mixDesignsByStrength(mixes).map(({ name }) => name);
+
+describe('mixDesignsByStrength', () => {
+  test("orders by f'c, then slump, as numbers and not as text", () => {
+    expect(
+      names([
+        named('Muro', '1000', '10'),
+        named('Losa bombeable', '250', '14'),
+        named('Losa', '250', '9.5'),
+        named('Firme', '90', '10'),
+      ]),
+    ).toEqual(['Firme', 'Losa', 'Losa bombeable', 'Muro']);
+  });
+
+  test("the same f'c and slump, written in any way, go by name in Spanish", () => {
+    expect(
+      names([
+        named('Zapata', '250', '10'),
+        named('Ñandú', '250', '10.0'),
+        named('Nube', '250', '10'),
+        named('ábaco', '250', '10.00'),
+        named('Banqueta', '250', '10'),
+      ]),
+    ).toEqual(['ábaco', 'Banqueta', 'Nube', 'Ñandú', 'Zapata']);
+  });
+
+  test('leaves the list it got as it was', () => {
+    const mixes = [named('B', '300', '10'), named('A', '100', '10')];
+    mixDesignsByStrength(mixes);
+    expect(mixes.map(({ name }) => name)).toEqual(['B', 'A']);
   });
 });
 

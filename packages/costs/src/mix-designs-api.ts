@@ -1,6 +1,7 @@
 /**
  * The owner's mix designs calls, for both apps. They take the client as an
- * argument, so each app builds its own.
+ * argument, so each app builds its own. The specs and the log named here are
+ * the ones of odd/tasks/costs-mix-designs.md.
  * RLS decides who may do each one. A save writes the header and its lines in
  * one transaction through public.save_mix_design, which runs as the caller.
  * The current price of a material is picked on the device from the price

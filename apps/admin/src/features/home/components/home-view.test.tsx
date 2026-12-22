@@ -198,12 +198,13 @@ describe('Inicio with data', () => {
       '|Para revisar|2|Precios de hace más de 90 días y sin precio.|',
     );
     expect(text(html)).toContain(
-      '|Mezclas activas|3|Por ahora tus mezclas se capturan y se editan en la app.|',
+      '|Mezclas activas|3|Tus recetas por m³, para verlas o cambiarlas.|',
     );
     expect(links(html)).toEqual([
       ['Insumos', '/insumos'],
       ['Sin precio', '/insumos?insumo=Curador'],
       ['Para revisar', '/insumos?filtro=revisar'],
+      ['Mezclas activas', '/mezclas'],
     ]);
   });
 
@@ -225,7 +226,7 @@ describe('Inicio with data', () => {
     ]);
   });
 
-  test('when nothing needs attention it says so, and links only to the materials', () => {
+  test('when nothing needs attention it says so, and links only to the lists', () => {
     const html = render(HEALTHY);
     expect(html).not.toContain('Necesita tu atención');
     expect(text(html)).toContain(
@@ -236,15 +237,17 @@ describe('Inicio with data', () => {
     );
     expect(links(section(html, 'Tu planta'))).toEqual([
       ['Insumos', '/insumos'],
+      ['Mezclas activas', '/mezclas'],
     ]);
     expect(html).not.toContain('Próximos precios programados');
   });
 
-  test('materials with no mix designs: 0 and where they are entered, with no control', () => {
+  test('materials with no mix designs: 0, still with the way to the list', () => {
     const html = render({ ...HEALTHY, mixDesigns: mixesRead(0) });
     expect(text(html)).toContain(
-      '|Mezclas activas|0|Por ahora tus mezclas se capturan y se editan en la app.|',
+      '|Mezclas activas|0|Tus recetas por m³, para verlas o cambiarlas.|',
     );
+    expect(links(html)).toContainEqual(['Mezclas activas', '/mezclas']);
     expect(html).not.toContain('Configura tu planta');
   });
 

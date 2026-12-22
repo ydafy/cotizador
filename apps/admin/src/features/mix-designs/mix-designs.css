@@ -1,0 +1,241 @@
+/*
+ * Mezclas, the list and the detail
+ * (design/admin-desktop/09-mezclas-lista-y-detalle.html). Values come from the
+ * variables of @cotizador/design-tokens/tokens.css; the --admin-* ones in
+ * src/shared/theme/global.css have no token yet. The cards, the headings and
+ * the covering links are in src/shared/ui/page-blocks.css.
+ */
+.mix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+  max-width: var(--layout-content-max-width);
+}
+
+.mix--list {
+  gap: var(--space-l);
+}
+
+.mix__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-l);
+}
+
+.mix__heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.mix__heading .page__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The link back, as tall as any target without moving the title down. */
+.mix__heading > .link-button {
+  margin-block: calc(-1 * var(--space-s)) 0;
+}
+
+.mix__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m);
+  min-width: 0;
+}
+
+.mix__actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-s);
+}
+
+/* Always on the page for a screen reader, and out of its flow while empty. */
+.mix__news:empty {
+  position: absolute;
+}
+
+.mix__group-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* f'c, slump and TMA. */
+.mix-facts {
+  --sillar-chamfer: var(--chamfer-xl);
+  --sillar-edge: var(--color-divider);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-l);
+  margin: 0;
+  padding: var(--space-l);
+}
+
+.mix-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.mix-facts dt {
+  color: var(--color-text-secondary);
+  font: var(--typography-label);
+  letter-spacing: var(--typography-label-letter-spacing);
+}
+
+.mix-facts dd {
+  margin: 0;
+  font: var(--typography-heading);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The table of the list and the one of a recipe. */
+.mix-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* The name of the table, for a screen reader. */
+.mix-table__caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mix-table thead th {
+  padding: var(--space-m);
+  border-bottom: var(--border-width-default) solid var(--color-border);
+  color: var(--color-text-secondary);
+  font: var(--typography-label-font-weight)
+    var(--typography-caption-font-size) / var(--typography-label-line-height)
+    var(--font-family-sans);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.mix-table tbody th,
+.mix-table tbody td {
+  height: var(--layout-table-row-height);
+  padding: var(--space-xs) var(--space-m);
+  border-bottom: var(--border-width-default) solid var(--color-divider);
+  color: var(--color-text-primary);
+  font: var(--typography-body);
+  text-align: left;
+}
+
+.mix-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.mix-table tbody th {
+  font-weight: var(--typography-button-font-weight);
+  overflow-wrap: anywhere;
+}
+
+.mix-table thead .mix-table__number,
+.mix-table tbody .mix-table__number {
+  text-align: right;
+}
+
+.mix-table tbody .mix-table__number {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The slab has only its bold weight (src/shared/theme/fonts.ts). */
+.mix-table tbody .mix-table__number--main {
+  font-family: var(--font-family-slab);
+  font-weight: var(--typography-title-font-weight);
+}
+
+.mix-table tbody .mix-table__kind {
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+/* Apart from the number before it, which ends where this column starts. */
+.mix-table thead .mix-table__notices,
+.mix-table tbody .mix-table__notices {
+  padding-left: var(--space-xl);
+}
+
+.mix-table--links tbody tr {
+  position: relative;
+}
+
+.mix-table--links tbody tr:hover > * {
+  background: var(--color-surface-muted);
+}
+
+.mix-table--links tbody tr:has(.home-link:focus-visible) {
+  outline: var(--border-width-focus) solid var(--color-focus);
+}
+
+.mix-table__warning {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-warning);
+  font: var(--typography-button-font-weight)
+    var(--typography-caption-font-size) / var(--typography-caption-line-height)
+    var(--font-family-sans);
+  vertical-align: middle;
+}
+
+.mix-table__warning .icon {
+  width: var(--admin-icon-size-s);
+  height: var(--admin-icon-size-s);
+}
+
+/* The columns of a recipe keep their place whatever it holds. */
+.mix-table--lines {
+  table-layout: fixed;
+}
+
+.mix-table--lines thead th:nth-child(1) {
+  width: 34%;
+}
+
+.mix-table--lines thead th:nth-child(2) {
+  width: 15%;
+}
+
+.mix-table--lines thead th:nth-child(3) {
+  width: 17%;
+}
+
+.mix-table--lines thead .mix-table__notices,
+.mix-table--lines tbody .mix-table__notices {
+  padding-left: var(--space-xxl);
+}
+
+.mix-table__no-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-m);
+}
+
+/* A row while it loads, as tall as the one that takes its place. */
+.mix-skeleton-row {
+  display: grid;
+  grid-template-columns: 34%;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: center;
+  height: var(--layout-table-row-height);
+  padding: 0 var(--space-m);
+  border-bottom: var(--border-width-default) solid var(--color-divider);
+}
+
+.mix-skeleton-row:last-child {
+  border-bottom: 0;
+}

@@ -203,6 +203,13 @@ test('a row opens its drawer; Back and the close button both return to Inicio', 
   await expect(page).toHaveURL(/\/insumos\?filtro=revisar$/);
   await page.goBack();
   await expect(title(page)).toBeVisible();
+  await figure(page, 'Mezclas activas').getByRole('link').click();
+  await expect(page).toHaveURL(/\/mezclas$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Mezclas' }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(title(page)).toBeVisible();
 });
 
 test('a drawer opened by its address closes to Insumos, not out of the panel', async ({

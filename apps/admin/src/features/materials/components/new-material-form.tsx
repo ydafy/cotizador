@@ -13,12 +13,11 @@ import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import type { SaveResult } from '@/shared/materials/save-materials';
+import { useFormSave, type FormState } from '@/shared/materials/use-form-save';
 import { ChoiceField } from '@/shared/ui/choice-field';
+import { SaveFailureNotice } from '@/shared/ui/save-failure-notice';
 import { TextField } from '@/shared/ui/text-field';
-
-import { useFormSave, type FormState } from '../hooks/use-form-save';
-import type { SaveResult } from '../lib/save-materials';
-import { SaveFailureNotice } from './save-failure-notice';
 
 export const MATERIAL_FIRST_FIELD_ID = 'new-material-name';
 

@@ -145,22 +145,27 @@ function ReviewLink({ children }: { children: string }) {
 }
 
 /**
- * How many mix designs are in use, or null while they load. No link: they
- * have no web page yet (#151).
+ * How many mix designs are in use, or null while they load, with the way to
+ * their list (odd/tasks/admin-mix-designs.md, S10).
  */
 export function MixDesignsFigure({ count }: { count: number | null }) {
   const { t } = useTranslation();
   return (
-    <Figure label={t('home.plant.mixDesigns')} value={count}>
+    <Figure
+      label={
+        <Link className="home-link" to="/mezclas">
+          {t('home.plant.mixDesigns')}
+        </Link>
+      }
+      value={count}
+      opens
+    >
       {count === null ? (
         <output className="home__caption">
           {t('home.plant.mixDesignsLoading')}
         </output>
       ) : (
-        <p className="material-card__note">
-          <Icon name="phone" />
-          {t('home.plant.mixDesignsInApp')}
-        </p>
+        <p className="home__caption">{t('home.plant.mixDesignsCaption')}</p>
       )}
     </Figure>
   );

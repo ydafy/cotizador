@@ -6,6 +6,7 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
+import { compareDecimalText } from './amounts';
 import { pricedMaterialIds } from './dated-prices';
 import { sortedCopy } from './sorted-copy';
 
@@ -180,6 +181,21 @@ export const mixDesignLines = (
       byName(a.material, b.material),
   );
 };
+
+/**
+ * The mix designs by f'c, then slump, then name: the order of the panel's
+ * list (odd/tasks/admin-mix-designs.md, L2).
+ */
+export const mixDesignsByStrength = (
+  mixes: readonly MixDesign[],
+): MixDesign[] =>
+  sortedCopy(
+    mixes,
+    (a, b) =>
+      compareDecimalText(a.strengthKgCm2, b.strengthKgCm2) ||
+      compareDecimalText(a.slumpCm, b.slumpCm) ||
+      byName(a, b),
+  );
 
 /** A row of the mix designs list. No cost: it waits for the partners (S8). */
 export interface MixDesignListItem {
