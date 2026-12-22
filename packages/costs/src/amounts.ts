@@ -74,8 +74,19 @@ const plainDecimal = (text: string): string => {
     return text;
   }
   const integer = (match[1] ?? '').replace(/^0+(?=\d)/, '');
-  const fraction = (match[2] ?? '').replace(/\.?0+$/, '');
-  return `${integer}${fraction}`;
+  return `${integer}${withoutTrailingZeros(match[2] ?? '')}`;
+};
+
+/**
+ * The point and the digits after it, or nothing when they are all zeros. A
+ * loop and not /0+$/, which starts again at each zero of a long text.
+ */
+const withoutTrailingZeros = (fraction: string): string => {
+  let end = fraction.length;
+  while (fraction[end - 1] === '0') {
+    end -= 1;
+  }
+  return end > 1 ? fraction.slice(0, end) : '';
 };
 
 /**

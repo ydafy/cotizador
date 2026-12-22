@@ -169,12 +169,19 @@ const buttons = (html: string) =>
     inner.replace(/<[^>]+>/g, ''),
   );
 
+/** The words between the tags. */
+const textIn = (html: string) =>
+  html
+    .split('<')
+    .map((part) => part.slice(part.indexOf('>') + 1))
+    .join('');
+
 /** The links that look like buttons, with where they go. */
 const actions = (html: string) =>
   [
     ...html.matchAll(/<a\b[^>]*class="sillar button[^"]*"[^>]*>(.*?)<\/a>/g),
   ].map(([link, inner = '']) => [
-    inner.replace(/<[^>]+>/g, ''),
+    textIn(inner),
     /href="([^"]*)"/.exec(link)?.[1],
   ]);
 const newLinks = (html: string) =>
