@@ -3,6 +3,7 @@ import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 
 import { createAppClient } from '@/shared/supabase/create-app-client';
+import { reportOnce } from '@cotizador/auth/failure-report';
 
 import { followSession, type SessionAuth } from './follow-session';
 
@@ -30,6 +31,11 @@ const offline = () => {
   setSystemTime(new Date(Date.now() + PAST_THE_RETRIES_MS));
   throw new TypeError('Network request failed');
 };
+// Both forms of a gateway failure: a JSON body, and one that is not JSON.
+const outage = (status: number, body: string) => () => {
+  setSystemTime(new Date(Date.now() + PAST_THE_RETRIES_MS));
+  return new Response(body, { status });
+};
 const online = () => Response.json(session(3600));
 const rejected = () =>
   Response.json(
@@ -45,6 +51,8 @@ const app = (stored: Session | null, answer: () => Response) => {
   }
   const server = { answer, requests: 0 };
   const log: string[] = [];
+  const reports: unknown[] = [];
+  const onAuthOutage = reportOnce((report) => reports.push(report));
   const start = () => {
     const client = createAppClient({
       url: 'http://127.0.0.1:54321',
@@ -72,6 +80,7 @@ const app = (stored: Session | null, answer: () => Response) => {
           resolve();
         },
         onTokenRefreshed: () => undefined,
+        onAuthOutage,
         onUnreachable: () => {
           log.push('unreachable');
           stop();
@@ -82,7 +91,7 @@ const app = (stored: Session | null, answer: () => Response) => {
       });
     });
   };
-  return { data, log, server, start };
+  return { data, log, reports, server, start };
 };
 
 afterEach(() => {
@@ -91,7 +100,7 @@ afterEach(() => {
 
 describe('followSession with the app client', () => {
   test('an offline start keeps the stored session, and a new client signs in once the network returns', async () => {
-    const { data, log, server, start } = app(session(-3600), offline);
+    const { data, log, reports, server, start } = app(session(-3600), offline);
     await start();
     expect(log).toEqual(['unreachable']);
     expect(data.has(STORAGE_KEY)).toBe(true);
@@ -100,6 +109,28 @@ describe('followSession with the app client', () => {
     server.answer = online;
     await start();
     expect(log).toEqual(['unreachable', USER_ID]);
+    // A lack of network is not an outage.
+    expect(reports).toEqual([]);
+  });
+
+  test('an Auth outage is reported once for every client of an app start', async () => {
+    for (const [status, body] of [
+      [502, '<html>Bad gateway</html>'],
+      [503, JSON.stringify({ msg: 'No answer for +525500000001' })],
+      [504, ''],
+    ] as const) {
+      const { data, log, reports, start } = app(
+        session(-3600),
+        outage(status, body),
+      );
+      await start();
+      await start();
+      expect(log).toEqual(['unreachable', 'unreachable']);
+      expect(data.has(STORAGE_KEY)).toBe(true);
+      expect(reports).toMatchObject([{ step: 'refresh', status }]);
+      expect(reports).toHaveLength(1);
+      expect(JSON.stringify(reports)).not.toContain('5500000001');
+    }
   });
 
   test('a start without a stored session is signed out, with no request', async () => {
@@ -156,6 +187,9 @@ const controlled = () => {
       },
       onTokenRefreshed: () => {
         log.push('refreshed');
+      },
+      onAuthOutage: () => {
+        log.push('outage');
       },
       onUnreachable: () => {
         log.push('unreachable');

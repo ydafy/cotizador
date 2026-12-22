@@ -52,3 +52,27 @@ export const describeFailure = (
     ...(message ? { message: redact(message) } : {}),
   };
 };
+
+/**
+ * Whether a failure is new, so checks that repeat one do not flood Sentry.
+ * Null is a success: the same failure after it is new again.
+ */
+export const newFailures = () => {
+  let last: string | null = null;
+  return (failure: string | null): boolean => {
+    const isNew = failure !== null && failure !== last;
+    last = failure;
+    return isNew;
+  };
+};
+
+/** Sends only the first report it gets. */
+export const reportOnce = (send: (report: FailureReport) => void) => {
+  let sent = false;
+  return (report: FailureReport): void => {
+    if (!sent) {
+      sent = true;
+      send(report);
+    }
+  };
+};

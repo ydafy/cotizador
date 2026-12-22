@@ -62,6 +62,7 @@ describe('runningChecks', () => {
           check();
         }
       },
+      onAuthOutage: () => undefined,
       onUnreachable: () => undefined,
     });
     await new Promise((resolve) => setTimeout(resolve, 300));

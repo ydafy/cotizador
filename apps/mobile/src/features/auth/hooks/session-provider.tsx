@@ -18,9 +18,10 @@ import {
 } from '@/shared/supabase/supabase-context';
 
 import { resolveMember, signOut } from '@cotizador/auth/auth-api';
+import { newFailures, reportOnce } from '@cotizador/auth/failure-report';
 import { reportAuthFailure } from '../lib/report-auth-failure';
 import { appReturn } from '../logic/app-return';
-import { AUTO_RETRY_MS, waitsForNetwork } from '../logic/auto-retry';
+import { checkSchedule } from '../logic/auto-retry';
 import { followSession } from '../logic/follow-session';
 import { runningChecks } from '../logic/running-checks';
 import {
@@ -40,12 +41,16 @@ interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 
+// Once per app start: an outage replaces the client again and again.
+const reportAuthOutage = reportOnce(reportAuthFailure);
+
 /**
  * Follows the Auth session and resolves the signed-in user's membership with
  * claim_invitation() on every sign-in and app start. It checks again, without
  * leaving the screen, when the user comes back to the app and on a token
- * refresh, so a removed seller loses access then. A stored session that cannot
- * reach Auth stays `loading`. Render it inside SupabaseProvider.
+ * refresh, so a removed seller loses access then, and by itself after a failure
+ * (auto-retry.ts). A stored session that cannot reach Auth stays `loading`.
+ * Render it inside SupabaseProvider.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -54,8 +59,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [model, dispatch] = useReducer(sessionReducer, initialSession);
   const { userId, generation, attempt, resolved } = model;
   const [checks] = useState(runningChecks);
-  // The failure already reported, so checks that repeat it do not flood Sentry.
-  const reportedFailure = useRef<string | null>(null);
+  const [isNewFailure] = useState(newFailures);
+  const [schedule] = useState(() =>
+    checkSchedule(() => {
+      dispatch({ type: 'recheck' });
+    }),
+  );
+  const shown = useRef(resolved);
+  useEffect(() => {
+    shown.current = resolved;
+  }, [resolved]);
 
   useEffect(
     () =>
@@ -68,6 +81,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             dispatch({ type: 'recheck' });
           }
         },
+        onAuthOutage: reportAuthOutage,
         onUnreachable: replaceClient,
       }),
     [client, replaceClient, checks],
@@ -79,49 +93,40 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const next = appReturn(wasInBackground, state);
       wasInBackground = next.wasInBackground;
       if (next.returned) {
+        schedule.restart();
         dispatch({ type: 'recheck' });
       }
     });
     return () => {
       subscription.remove();
     };
-  }, []);
+  }, [schedule]);
 
   useEffect(() => {
     let active = true;
     if (userId) {
       void checks.track(resolveMember(client)).then((result) => {
         if (result.kind !== 'failed') {
-          reportedFailure.current = null;
-        } else if (result.report) {
-          const failure = JSON.stringify(result.report);
-          if (failure !== reportedFailure.current) {
-            reportedFailure.current = failure;
-            reportAuthFailure(result.report);
-          }
+          isNewFailure(null);
+        } else if (
+          result.report &&
+          isNewFailure(JSON.stringify(result.report))
+        ) {
+          reportAuthFailure(result.report);
         }
         if (active) {
+          schedule.answered(shown.current, result);
           dispatch({ type: 'resolved', generation, attempt, result });
         }
       });
+    } else {
+      schedule.restart();
     }
     return () => {
       active = false;
+      schedule.cancel();
     };
-  }, [client, checks, userId, generation, attempt]);
-
-  // Each failed answer is a new `resolved`, so the next check is scheduled again.
-  useEffect(() => {
-    if (!waitsForNetwork(resolved)) {
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      dispatch({ type: 'recheck' });
-    }, AUTO_RETRY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [resolved]);
+  }, [client, checks, isNewFailure, schedule, userId, generation, attempt]);
 
   // A sign-out that worked leaves for the sign-in screen even when Auth never
   // reported SIGNED_OUT, such as after a partial storage cleanup. One that
@@ -140,8 +145,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
   }, [client, t]);
   const retry = useCallback(() => {
+    schedule.restart();
     dispatch({ type: 'retry' });
-  }, []);
+  }, [schedule]);
 
   const value = useMemo(
     () => ({ state: sessionState(model), signOut: handleSignOut, retry }),

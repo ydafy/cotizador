@@ -2,6 +2,11 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 
 import type { AppSupabaseClient } from '@/shared/supabase/types';
 
+import {
+  describeFailure,
+  type FailureReport,
+} from '@cotizador/auth/failure-report';
+
 export type SessionAuth = Pick<
   AppSupabaseClient['auth'],
   'getSession' | 'onAuthStateChange'
@@ -16,17 +21,20 @@ const RETRY_DELAY_MS = 3_000;
  * the same as no session. getSession() tells them apart: a retryable error
  * means a session is waiting for the network, so `onUnreachable` asks for a new
  * client after a pause. This client would repeat its cached failure for 60 s.
+ * When that error has an HTTP status, Auth answered: `onAuthOutage` gets it.
  */
 export const followSession = (
   auth: SessionAuth,
   {
     onSession,
     onTokenRefreshed,
+    onAuthOutage,
     onUnreachable,
     retryDelayMs = RETRY_DELAY_MS,
   }: {
     onSession: (userId: string | null) => void;
     onTokenRefreshed: () => void;
+    onAuthOutage: (report: FailureReport) => void;
     onUnreachable: () => void;
     retryDelayMs?: number;
   },
@@ -41,17 +49,21 @@ export const followSession = (
   };
 
   const checkInitialNull = async (current: number) => {
-    const { userId, unreachable } = await auth.getSession().then(
+    const { userId, retryable } = await auth.getSession().then(
       ({ data, error }) => ({
         userId: data.session?.user.id ?? null,
-        unreachable: isAuthRetryableFetchError(error),
+        retryable: isAuthRetryableFetchError(error) ? error : null,
       }),
-      () => ({ userId: null, unreachable: false }),
+      () => ({ userId: null, retryable: null }),
     );
     if (current !== latest) {
       return;
     }
-    if (unreachable) {
+    if (retryable) {
+      // A gateway's 502 to 504 keeps its status; a lack of network has 0.
+      if (retryable.status) {
+        onAuthOutage(describeFailure('refresh', retryable));
+      }
       timer = setTimeout(onUnreachable, retryDelayMs);
     } else {
       onSession(userId);
