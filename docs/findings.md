@@ -98,6 +98,17 @@ An idea blocks the launch only when it fixes something that meets the "Go-live" 
 
 Do not keep backlog lists in `odd/tasks/`.
 
+## Record a question for the partners or the maintainer
+
+A question that only the partners or the maintainer can answer goes to [issue #15](https://github.com/ydafy/cotizador/issues/15), so no session loses it. Do not leave it only in Engram, a feature document, or a comment. A technical question that you can settle from the code or its docs does not go there.
+
+1. Read the list. When the question is already there, add only what is new.
+2. Read the current body right before you change it, because other sessions edit it too: `gh issue view 15 -R ydafy/cotizador --json body -q .body`.
+3. Add the question to the section it belongs to, in Spanish and in plain words, with the next free number, what it blocks or what the app does meanwhile, and the issue it came from. Raise the next free number. Never reuse or change a number, because documents cite them.
+4. Save it with `gh issue edit 15 -R ydafy/cotizador --body-file <file>`, and cite the number where the question came up, such as "#15 question 10".
+
+When an answer arrives, check its box and write the answer and its date there. Say when it is provisional. Then update what it decides: [`glossary.md`](glossary.md) for a business rule, and the issue it was blocking.
+
 ## Open an issue
 
 Open Findings, Ideas, Bugs, and agent mistakes with `bun run issue:new`, never with `gh issue create` and a body written by hand. A body written by hand drifts from the form, and the labeler may not find its `### Priority` and `### Area` answers.
