@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>01 · Línea simple — Ilustraciones</title>
+<style>
+:root{--color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;--color-action:#2a2926;--color-action-pressed:#4f4b43;--color-background:#eae4d3;--color-border:#857c6a;--color-danger:#b3261e;--color-divider:#d6cdb6;--color-focus:#1034a6;--color-header:#1034a6;--color-inverse:#2a2926;--color-on-accent:#fff;--color-on-action:#f7f4ec;--color-on-header:#fff;--color-on-inverse:#f7f4ec;--color-on-inverse-muted:#bdb6a5;--color-success:#1e6b34;--color-surface:#f7f4ec;--color-surface-muted:#e6dfcc;--color-text-muted:#5f594e;--color-text-primary:#2a2926;--color-text-secondary:#4f4b43;--color-warning:#a64b00;
+  --font-family-sans:system-ui,'Segoe UI','Roboto','Helvetica Neue','Arial',sans-serif;
+  --font-family-slab:'Roboto Slab','Rockwell','Georgia',serif;
+  --space-xs:4px;--space-s:8px;--space-m:12px;--space-l:16px;--space-xl:24px;--space-xxl:32px;
+  --chamfer-s:6px;--chamfer-m:8px;--chamfer-l:10px;--chamfer-xl:12px;
+  --border-width-default:1.5px;--border-width-strong:2px;--border-width-focus:3px}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1440px;background:var(--color-surface-muted);color:var(--color-text-primary);font:400 15px/1.4 var(--font-family-sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0;padding:0}
+ul{list-style:none}
+:focus-visible{outline:var(--border-width-focus) solid var(--color-focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.num{font-family:var(--font-family-slab);font-variant-numeric:tabular-nums lining-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Board */
+.board-head{padding:var(--space-xxl) 64px var(--space-s);display:flex;flex-direction:column;gap:var(--space-m);max-width:1312px}
+.kicker{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.board-head h1{font:700 34px/1.05 var(--font-family-slab)}
+.brief{font-size:15px;color:var(--color-text-secondary);max-width:960px}
+.trade{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m) var(--space-l);display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xl)}
+.trade h2,.note h2{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary);margin-bottom:var(--space-xs)}
+.pts li{list-style:disc;margin-left:var(--space-l);margin-top:2px}
+.note{--c:var(--chamfer-xl);--edge:var(--color-border);padding:var(--space-m) var(--space-l)}
+.note p{color:var(--color-text-primary);max-width:1100px}
+.row{padding:var(--space-xxl) 64px 0}
+.row>h2{font:700 22px/1.15 var(--font-family-slab);margin-bottom:var(--space-l)}
+.frames{display:flex;gap:64px}
+.frame{margin:0;width:390px;flex:none;display:flex;flex-direction:column;gap:var(--space-m)}
+.frame figcaption{min-height:84px;font-size:15px;color:var(--color-text-secondary)}
+.frame figcaption b{display:block;font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-primary);margin-bottom:2px}
+.end{height:64px}
+
+/* Phone */
+.phone{position:relative;width:390px;height:780px;border:var(--border-width-strong) solid var(--color-border);border-radius:32px;overflow:hidden;background:var(--color-background);display:flex;flex-direction:column}
+.appbar{flex:none;background:var(--color-header);color:var(--color-on-header);padding:0 var(--space-xs) var(--space-xs)}
+.sb{height:32px;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 var(--font-family-sans);padding:0 var(--space-l);flex:none}
+.hdr{display:grid;grid-template-columns:80px minmax(0,1fr) 80px;align-items:center;min-height:48px}
+.hdr-l{display:flex;justify-content:flex-start}.hdr-r{display:flex;justify-content:flex-end}
+.hdr-t{font:700 17px/1.2 var(--font-family-slab);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr-btn{min-width:44px;min-height:44px;border:0;background:none;padding:0 var(--space-s);color:var(--color-on-header);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.hdr-btn .i{width:22px;height:22px}
+.hdr-btn:focus-visible{outline-color:var(--color-on-header);outline-offset:-3px}
+.scroll{flex:1;overflow:auto;padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-l)}
+.title{font:700 17px/1.2 var(--font-family-slab)}
+.heading{font:700 22px/1.15 var(--font-family-slab)}
+.label{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.caption{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.hint{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.msg{color:var(--color-text-secondary)}
+
+/* Sillar block: edge and fill as two clipped layers */
+.ch{--c:var(--chamfer-m);--bw:var(--border-width-default);--edge:var(--color-border);--fill:var(--color-surface);position:relative;isolation:isolate;background:var(--edge);
+  clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c))}
+.ch::before{--ci:calc(var(--c) - var(--bw) * .586);content:"";position:absolute;inset:var(--bw);z-index:-1;background:var(--fill);
+  clip-path:polygon(var(--ci) 0,calc(100% - var(--ci)) 0,100% var(--ci),100% calc(100% - var(--ci)),calc(100% - var(--ci)) 100%,var(--ci) 100%,0 calc(100% - var(--ci)),0 var(--ci))}
+.ch:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-7px;--edge:var(--color-focus);--bw:var(--border-width-focus)}
+.card{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-s)}
+
+/* Buttons */
+.btn{--c:var(--chamfer-l);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);min-height:48px;width:100%;border:0;padding:0 var(--space-l);display:flex;align-items:center;justify-content:center;gap:var(--space-s);font:700 16px/1.25 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
+.btn:active{--fill:var(--color-surface-muted)}
+.btn.primary{--bw:var(--border-width-default);--edge:var(--color-action);--fill:var(--color-action);color:var(--color-on-action)}
+.btn.primary:active{--fill:var(--color-action-pressed)}
+.btn.primary:focus-visible{--edge:var(--color-focus);outline-color:var(--color-on-action)}
+.icon-btn{width:44px;height:44px;flex:none;border:0;background:none;color:var(--color-text-secondary);display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+/* Fields */
+.field{display:flex;flex-direction:column;gap:var(--space-xs)}
+.input{min-height:44px;display:flex;align-items:center;gap:var(--space-s);background:var(--color-surface);border:var(--border-width-default) solid var(--color-border);padding:0 var(--space-m)}
+.input input{flex:1;min-width:0;height:41px;border:0;background:none;padding:0;font:400 16px/1.4 var(--font-family-sans);color:var(--color-text-primary)}
+.input input:focus{outline:none}
+.input input::placeholder{color:var(--color-text-muted)}
+.input .affix{font:400 15px/1 var(--font-family-sans);color:var(--color-text-secondary);flex:none}
+.input:focus-within{border:var(--border-width-focus) solid var(--color-focus);padding:0 calc(var(--space-m) - 1.5px)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-s)}
+.three>.field{min-width:0}
+.calc .input{padding:0 var(--space-s)}
+.calc .input:focus-within{padding:0 calc(var(--space-s) - 1.5px)}
+
+/* Options, items, switches */
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-s)}
+.opt{--c:var(--chamfer-s);--edge:var(--color-border);--fill:var(--color-surface);min-height:44px;border:0;padding:0 var(--space-s);font:600 14px/1.2 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
+.opt[aria-checked="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.item{--c:var(--chamfer-xl);--edge:var(--color-border);display:flex;align-items:center;gap:var(--space-m);min-height:64px;padding:var(--space-m);color:inherit;width:100%;border:0;text-align:left;font:inherit;cursor:pointer}
+.item-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.item .chev{width:18px;height:18px;flex:none;color:var(--color-text-secondary)}
+.services{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:0}
+.sw-row{display:flex;align-items:center;gap:var(--space-m);min-height:52px;padding:0 var(--space-m);border-bottom:var(--border-width-default) solid var(--color-divider)}
+.sw-row:last-child{border-bottom:0}
+.sw-row .lbl{flex:1;font:400 16px/1.3 var(--font-family-sans)}
+.sw{--c:var(--chamfer-s);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface-muted);width:52px;height:32px;flex:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center}
+.sw i{display:block;width:20px;height:20px;margin-left:6px;background:var(--color-border);clip-path:polygon(4px 0,16px 0,20px 4px,20px 16px,16px 20px,4px 20px,0 16px,0 4px)}
+.sw[aria-checked="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent)}
+.sw[aria-checked="true"] i{margin-left:26px;background:var(--color-on-accent)}
+
+/* Guided sections */
+.q-sec{display:flex;flex-direction:column;gap:var(--space-s)}
+.q-h{display:flex;align-items:center;gap:var(--space-s);min-height:28px}
+.q-n{--c:var(--chamfer-s);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);width:28px;height:28px;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px/1 var(--font-family-slab);color:var(--color-text-secondary)}
+.q-n .i{width:16px;height:16px}
+.q-t{flex:1;min-width:0;font:700 17px/1.2 var(--font-family-slab)}
+.q-st{font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-muted);white-space:nowrap}
+.q-sec.done .q-n{--edge:var(--color-success);--fill:var(--color-success);color:var(--color-on-accent)}
+.q-sec.done .q-st{color:var(--color-success)}
+.calc{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-m)}
+.exact{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-s);padding-top:var(--space-s);border-top:var(--border-width-default) solid var(--color-divider)}
+.exact .v{font:700 22px/1.15 var(--font-family-slab)}
+
+/* Sticky summary: never illustrated */
+.sum{flex:none;background:var(--color-inverse);color:var(--color-on-inverse);padding:var(--space-s) var(--space-l) var(--space-l);display:flex;flex-direction:column}
+.sum .meta{font:400 13px/1.4 var(--font-family-sans);color:var(--color-on-inverse-muted)}
+.sum .what{font:600 14px/1.3 var(--font-family-sans)}
+.sum .total{font:700 28px/1 var(--font-family-slab);margin-top:var(--space-xs)}
+.q-go{--c:var(--chamfer-s);--edge:var(--color-on-inverse-muted);--fill:var(--color-inverse);min-height:44px;width:100%;border:0;padding:0 var(--space-m);display:flex;align-items:center;gap:var(--space-s);color:var(--color-on-inverse);font:600 15px/1.3 var(--font-family-sans);text-align:left;cursor:pointer}
+.q-go span{flex:1;min-width:0}
+.q-go .i{width:16px;height:16px;flex:none}
+.q-ready{min-height:44px;display:flex;align-items:center;gap:var(--space-s);font:600 15px/1.3 var(--font-family-sans)}
+.q-open{min-height:44px;width:100%;border:0;background:none;color:inherit;padding:var(--space-s) 0 0;margin:0;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:var(--space-xs);font:inherit}
+.q-total{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-s)}
+.q-more{display:inline-flex;align-items:center;gap:2px;font:600 14px/1.3 var(--font-family-sans);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.q-more .i{width:14px;height:14px}
+.sum :focus-visible{outline-color:var(--color-on-inverse)}
+
+/* Empty and error states */
+.state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--space-m);padding:var(--space-xl) var(--space-s) 0}
+.state .title.danger{color:var(--color-danger)}
+.state .btn{width:auto;min-width:180px}
+
+/* Sign-in */
+.phone.plain .sb{color:var(--color-text-primary)}
+.signin{padding:0 var(--space-l) var(--space-l);display:flex;flex-direction:column;gap:var(--space-l);flex:1}
+.signin .lead{display:flex;flex-direction:column;gap:var(--space-s)}
+
+/* Palette card */
+.pal{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m) var(--space-l);display:flex;flex-direction:column;gap:var(--space-s)}
+.pal li{display:grid;grid-template-columns:28px 1fr;gap:var(--space-m);align-items:center;min-height:36px}
+.sw-c{--c:var(--chamfer-s);width:28px;height:28px}
+.pal code{font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-primary)}
+.pal .use{display:block;font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-secondary)}
+.rn{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-secondary);padding-top:var(--space-s);border-top:var(--border-width-default) solid var(--color-divider)}
+
+/* Illustrations: inline SVG, token colors only */
+svg.il{display:block;fill:none;stroke-linejoin:miter}
+.slab-fig{width:100%;height:auto}
+.state-fig{width:200px;height:120px}
+.signin-fig{width:100%;height:auto}
+.mark{width:28px;height:20px;flex:none;overflow:visible}
+.w1{stroke-width:1}.w15{stroke-width:1.5}.w2{stroke-width:2}.w3{stroke-width:3}
+.rc{stroke-linecap:round;stroke-linejoin:round}
+.dash{stroke-dasharray:4 3}
+.svt{font:400 13px/1 var(--font-family-sans)}
+.svb{font-weight:600}
+.f-accent{fill:var(--color-accent)}.k-accent{stroke:var(--color-accent)}
+.f-accent-pressed{fill:var(--color-accent-pressed)}.k-accent-pressed{stroke:var(--color-accent-pressed)}
+.f-background{fill:var(--color-background)}.k-background{stroke:var(--color-background)}
+.f-border{fill:var(--color-border)}.k-border{stroke:var(--color-border)}
+.f-divider{fill:var(--color-divider)}.k-divider{stroke:var(--color-divider)}
+.f-inverse{fill:var(--color-inverse)}.k-inverse{stroke:var(--color-inverse)}
+.f-on-accent{fill:var(--color-on-accent)}.k-on-accent{stroke:var(--color-on-accent)}
+.f-on-inverse{fill:var(--color-on-inverse)}.k-on-inverse{stroke:var(--color-on-inverse)}
+.f-on-inverse-muted{fill:var(--color-on-inverse-muted)}.k-on-inverse-muted{stroke:var(--color-on-inverse-muted)}
+.f-success{fill:var(--color-success)}.k-success{stroke:var(--color-success)}
+.f-surface{fill:var(--color-surface)}.k-surface{stroke:var(--color-surface)}
+.f-surface-muted{fill:var(--color-surface-muted)}.k-surface-muted{stroke:var(--color-surface-muted)}
+.f-text-muted{fill:var(--color-text-muted)}.k-text-muted{stroke:var(--color-text-muted)}
+.f-text-primary{fill:var(--color-text-primary)}.k-text-primary{stroke:var(--color-text-primary)}
+.f-text-secondary{fill:var(--color-text-secondary)}.k-text-secondary{stroke:var(--color-text-secondary)}
+.f-warning{fill:var(--color-warning)}.k-warning{stroke:var(--color-warning)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:no-preference){.pop{animation:pop .4s ease-out 1 both;transform-origin:center}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-back" viewBox="0 0 20 20"><path d="M13 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-check" viewBox="0 0 20 20"><path d="M3 10.5l4.5 4.5L17 5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-x" viewBox="0 0 20 20"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>
+<header class="board-head">
+<p class="kicker">Ilustraciones · prueba, no requisito (odd/tasks/ui-polish.md, T1)</p>
+<h1>01 · Línea simple</h1>
+<p class="brief">Dibujos de un solo trazo delgado, como un plano de obra: el azul de la empresa para lo que importa y la tinta para lo demás. Sin rellenos de color. Los mismos cuatro lugares en las tres direcciones: la calculadora de losa, el catálogo vacío y con error, «Todo listo» y la entrada. Cada dibujo explica o tranquiliza; si no ayuda a hacer algo, no va.</p>
+<div class="ch trade"><div><h2>A favor</h2><ul class="pts"><li>La más sobria: se lee como plano técnico, el idioma de la obra, y no compite con nada de la pantalla.</li><li>Sólo dos colores de dibujo (azul y tinta): cuando otra empresa cambia su azul, las ilustraciones cambian con él (ADR 0006).</li><li>La más barata de construir y mantener: trazos simples en react-native-svg, poco peso.</li></ul></div><div><h2>En contra</h2><ul class="pts"><li>Es la que menos personalidad agrega; si la meta es que la app se sienta propia, se queda corta.</li><li>Un trazo de 1.5 px se pierde con el brillo bajo o a pleno sol en la obra.</li><li>La línea delgada no repite el bloque con chaflán de botones y tarjetas: se siente de otra familia.</li></ul></div></div>
+<section class="ch note" aria-labelledby="no-il"><h2 id="no-il">Dónde no ponemos ilustraciones</h2><p>En el resumen fijo de abajo y en la hoja «Resumen para tu cliente»: el volumen, el diseño y el total son lo que el vendedor le enseña al cliente, y nada compite con ese número. La marca de «Todo listo» vive en la línea de estado, nunca junto al total. Tampoco van en los campos, en la negociación (las hiladas) ni en el logo (el piramidión): esas formas ya tienen dueño, y el oro sigue sólo en el logo.</p></section>
+</header>
+<main>
+<section class="row" aria-labelledby="r1"><h2 id="r1">Explicar: la losa y el catálogo</h2><div class="frames">
+<figure class="frame"><figcaption><b>1 · Calculadora de losa</b>El dibujo nombra cada medida con las mismas palabras que los campos. Mide unos 80 px de alto: los tres campos y el volumen exacto siguen a la vista sobre el resumen fijo. Sólo aparece en «Losa».</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="scroll"><section class="q-sec done" aria-labelledby="am"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="am">Diseño de mezcla</h3><span class="q-st">Listo</span></div>
+<button class="ch item" aria-labelledby="am amv"><span class="item-t" id="amv"><b>f'c 250</b><span class="caption">Rev. 14 cm · TMA 19 mm</span></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button></section>
+<section class="q-sec done" aria-labelledby="av"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="av">Volumen</h3><span class="q-st">Listo</span></div>
+<div class="opts" role="radiogroup" aria-label="Cómo capturas el volumen"><button class="ch opt" role="radio" aria-checked="false">m³ directo</button><button class="ch opt" role="radio" aria-checked="true">Losa</button></div>
+<div class="ch calc"><svg class="il slab-fig" viewBox="0 0 330 80" role="img" aria-labelledby="slab-t slab-d"><title id="slab-t">Medidas de la losa</title><desc id="slab-d">Largo y ancho son los lados de la losa, en metros. Espesor es el grueso de la losa, en centímetros.</desc><path class="f-surface k-text-secondary w15" d="M66 46H186L240 22H120Z"/><path class="f-surface k-text-secondary w15" d="M66 46H186V60H66Z"/><path class="f-surface k-text-secondary w15" d="M186 46L240 22V36L186 60Z"/><path class="k-text-muted w1" d="M52 46L62 46"/><path class="k-text-muted w1" d="M52 60L62 60"/><path class="k-accent w15" d="M56 46L56 60"/><path class="k-accent w15" d="M59 50.5L56 46L53 50.5"/><path class="k-accent w15" d="M53 55.5L56 60L59 55.5"/><text class="svt f-text-secondary" x="50" y="57.5" text-anchor="end">Espesor</text><path class="k-text-muted w1" d="M187.2 62.7L191.7 72.8"/><path class="k-text-muted w1" d="M241.2 38.7L245.7 48.8"/><path class="k-accent w15" d="M190.5 70.1L244.5 46.1"/><path class="k-accent w15" d="M193.6 64.9L190.5 70.1L196.5 71.3"/><path class="k-accent w15" d="M241.4 51.3L244.5 46.1L238.5 44.9"/><text class="svt f-text-secondary" x="252" y="64">Ancho</text><path class="k-text-muted w1" d="M66 63L66 77"/><path class="k-text-muted w1" d="M186 63L186 77"/><path class="k-accent w15" d="M66 72L104 72"/><path class="k-accent w15" d="M71 68.5L66 72L71 75.5"/><path class="k-accent w15" d="M148 72L186 72"/><path class="k-accent w15" d="M181 75.5L186 72L181 68.5"/><text class="svt f-text-secondary" x="126" y="76.5" text-anchor="middle">Largo</text></svg>
+<div class="three">
+<div class="field"><label class="label" for="sl">Largo</label><div class="input"><input id="sl" inputmode="decimal" value="4"><span class="affix">m</span></div></div>
+<div class="field"><label class="label" for="sw">Ancho</label><div class="input"><input id="sw" inputmode="decimal" value="3.2"><span class="affix">m</span></div></div>
+<div class="field"><label class="label" for="st">Espesor</label><div class="input"><input id="st" inputmode="decimal" value="12"><span class="affix">cm</span></div></div>
+</div>
+<div class="exact"><span class="label">Volumen exacto</span><span class="v num">1.536 m³</span></div>
+<div class="q-sec"><span class="label">¿Cuánto cotizas?</span><div class="opts" role="radiogroup" aria-label="Volumen a cotizar"><button class="ch opt" role="radio" aria-checked="false">1.5 m³</button><button class="ch opt" role="radio" aria-checked="true">2 m³</button></div></div>
+</div></section></div>
+<div class="sum" role="status"><button class="ch q-go"><span>Falta: distancia</span><span class="q-more">Ir<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></button>
+<button class="q-open" aria-haspopup="dialog"><span class="what">2 m³ · f'c 250</span><span class="meta">Sin servicios</span><span class="q-total"><span class="total">Precio pendiente</span><span class="q-more">Ver resumen<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></span></button></div></div></figure>
+<figure class="frame"><figcaption><b>2a · Catálogo vacío</b>Explica por qué está vacío y quién lo resuelve: el dueño da de alta los diseños. Sin botón, porque el vendedor no puede crearlos.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"></div><h2 class="hdr-t">Diseño de mezcla</h2><div class="hdr-r"><button class="hdr-btn" aria-label="Cerrar"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div></div></div><div class="scroll"><div class="state" role="status"><svg class="il state-fig" viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+<path class="k-border w1" d="M30 112H170"/>
+<path class="f-surface k-text-secondary w15" d="M60 14H124L140 30V106H60Z"/><path class="k-text-secondary w15" d="M124 14V30H140"/>
+<path class="k-accent w15" d="M74 42H80L82 44V50L80 52H74L72 50V44Z"/><path class="k-text-muted w15 dash" d="M88 47H128"/>
+<path class="k-accent w15" d="M74 62H80L82 64V70L80 72H74L72 70V64Z"/><path class="k-text-muted w15 dash" d="M88 67H128"/>
+<path class="k-accent w15" d="M74 82H80L82 84V90L80 92H74L72 90V84Z"/><path class="k-text-muted w15 dash" d="M88 87H120"/>
+</svg>
+<h3 class="title">Aún no hay diseños de mezcla</h3><p class="msg">El dueño de la planta los da de alta. Sin un diseño no puedes cotizar.</p></div></div></div></figure>
+<figure class="frame"><figcaption><b>2b · No cargó el catálogo</b>El título en rojo dice qué falló y Reintentar es la salida. El dibujo queda neutro para no sumar otro rojo ni alarmar.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"></div><h2 class="hdr-t">Diseño de mezcla</h2><div class="hdr-r"><button class="hdr-btn" aria-label="Cerrar"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div></div></div><div class="scroll"><div class="state" role="alert"><svg class="il state-fig" viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+<path class="k-border w1" d="M20 104H180"/>
+<path class="k-text-secondary w15" d="M20 70C40 70 50 76 66 76H84"/>
+<path class="k-text-secondary w15" d="M87 64H97L100 67V83L97 86H87L84 83V67Z"/><path class="k-text-secondary w15" d="M100 70H108M100 80H108"/>
+<path class="k-text-secondary w15" d="M125 62H137L140 65V85L137 88H125L122 85V65Z"/><path class="k-text-secondary w15" d="M127 70H131M127 80H131"/>
+<path class="k-text-secondary w15" d="M140 75H152C164 75 170 68 182 68"/>
+<path class="k-accent w15" d="M111 58L108 52M115 56V48M119 58L122 52M111 92L108 98M115 94V102M119 92L122 98"/>
+</svg>
+<h3 class="title danger">No pudimos cargar los diseños</h3><p class="msg">Revisa tu conexión e intenta de nuevo.</p><button class="ch btn primary">Reintentar</button></div></div></div></figure>
+</div></section>
+<section class="row" aria-labelledby="r2"><h2 id="r2">Tranquilizar: «Todo listo» y la entrada</h2><div class="frames">
+<figure class="frame"><figcaption><b>3 · Todo listo</b>Una marca chica y fija junto al texto de estado. El total y «Ver resumen» quedan igual: ahí no se dibuja nada.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="scroll"><section class="q-sec done" aria-labelledby="cm"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="cm">Diseño de mezcla</h3><span class="q-st">Listo</span></div>
+<button class="ch item" aria-labelledby="cm cmv"><span class="item-t" id="cmv"><b>f'c 250</b><span class="caption">Rev. 14 cm · TMA 19 mm</span></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button></section>
+<section class="q-sec done" aria-labelledby="cv"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="cv">Volumen</h3><span class="q-st">Listo</span></div>
+<div class="opts" role="radiogroup" aria-label="Cómo capturas el volumen"><button class="ch opt" role="radio" aria-checked="true">m³ directo</button><button class="ch opt" role="radio" aria-checked="false">Losa</button></div>
+<div class="field"><label class="sr" for="cvi">Volumen en m³</label><div class="input"><input id="cvi" inputmode="decimal" value="6.5"><span class="affix">m³</span></div><p class="hint">En pasos de 0.5 m³</p></div></section>
+<section class="q-sec done" aria-labelledby="cs"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="cs">Servicios</h3><span class="q-st">Listo</span></div>
+<div class="ch services" role="group" aria-labelledby="cs"><div class="sw-row"><span class="lbl" aria-hidden="true">Bombeo</span><button class="ch sw" role="switch" aria-checked="true" aria-label="Bombeo"><i></i></button></div><div class="sw-row"><span class="lbl" aria-hidden="true">Fibra</span><button class="ch sw" role="switch" aria-checked="false" aria-label="Fibra"><i></i></button></div></div></section>
+<section class="q-sec done" aria-labelledby="ck"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="ck">Distancia a la obra</h3><span class="q-st">Listo</span></div>
+<div class="field"><label class="sr" for="cki">Distancia a la obra en km</label><div class="input"><input id="cki" inputmode="decimal" value="12"><span class="affix">km</span></div></div></section></div>
+<div class="sum" role="status"><p class="q-ready"><svg class="il mark" viewBox="0 0 28 20" aria-hidden="true" focusable="false"><path class="k-on-inverse w15" d="M6 2H14L18 6V14L14 18H6L2 14V6Z"/><path class="k-on-inverse w15" d="M6 10.5L9 13.5L14.5 7"/><path class="k-on-inverse-muted w15" d="M21 5L25 1M22 10H27M21 15L25 19"/></svg>Todo listo para enseñárselo al cliente</p>
+<button class="q-open" aria-haspopup="dialog"><span class="what">6.5 m³ · f'c 250</span><span class="meta">Bombeo · 12 km</span><span class="q-total"><span class="total">Precio pendiente</span><span class="q-more">Ver resumen<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></span><span class="meta">Aparece cuando haya una tarifa publicada.</span></button></div></div></figure>
+<figure class="frame"><figcaption><b>4 · Entra con tu celular</b>La planta y la olla dan la bienvenida antes del número. Con el teclado abierto la ilustración se oculta para que el campo y «Enviar código» queden a la vista.</figcaption><div class="phone plain"><div class="sb"><span>9:41</span><span></span></div><div class="signin"><svg class="il signin-fig" viewBox="0 0 340 166" aria-hidden="true" focusable="false">
+<path class="k-text-muted w15" d="M12 154H328"/>
+<path class="k-accent w15" d="M30 30L36 22H60L66 30V100L52 116H44L30 100Z"/><path class="k-accent w15" d="M34 104V154M62 104V154"/><path class="k-text-muted w1" d="M34 128L62 154M62 128L34 154M30 44H66"/>
+<path class="k-text-secondary w15" d="M80 54H144V60H80ZM84 60H140V154H84Z"/><path class="k-text-secondary w1" d="M96 72H104L106 74V82L104 84H96L94 82V74ZM120 72H128L130 74V82L128 84H120L118 82V74ZM104 154V124H120V154"/>
+<path class="k-text-muted w15" d="M140 70L196 136M146 66L202 132"/><path class="k-text-muted w1" d="M180 118V154"/>
+<path class="k-accent w15" d="M212 100H262L276 114V124L264 136H214L204 126V110Z"/><path class="k-accent w1" d="M228 101L240 135M246 101L258 135"/><path class="k-accent w15" d="M204 120L194 128"/>
+<path class="k-text-secondary w15" d="M196 140H320"/><path class="k-text-secondary w15" d="M284 108H306L318 122V140H284Z"/><path class="k-text-secondary w1" d="M290 114H303L310 122H290Z"/>
+<circle class="f-background k-text-secondary w15" cx="222" cy="146" r="8"/><circle class="f-background k-text-secondary w15" cx="262" cy="146" r="8"/><circle class="f-background k-text-secondary w15" cx="304" cy="146" r="8"/>
+</svg>
+<div class="lead"><h3 class="heading">Entra con tu celular</h3><p class="msg">Te enviamos un código para entrar. Solo entra quien tiene una invitación de su empresa.</p></div>
+<div class="field"><label class="label" for="ph">Número de celular</label><div class="input"><input id="ph" inputmode="tel" autocomplete="tel" placeholder="Por ejemplo 477 123 4567"></div><p class="hint">Escribe tus 10 dígitos. Si tu número no es de México, empieza con + y la lada de tu país.</p></div>
+<button class="ch btn primary">Enviar código</button></div></div></figure>
+<figure class="frame"><figcaption><b>Colores de esta dirección</b>Sólo tokens de design/system.md. El oro (<code>--color-detail</code>) no aparece: es del logo.</figcaption><div class="ch pal"><ul><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-accent)" aria-hidden="true"></span><span><code>--color-accent</code><span class="use">Lo que explica: flechas de medida, la olla, el silo</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-text-secondary)" aria-hidden="true"></span><span><code>--color-text-secondary</code><span class="use">El contorno de las cosas</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-text-muted)" aria-hidden="true"></span><span><code>--color-text-muted</code><span class="use">Líneas guía y el piso</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-border)" aria-hidden="true"></span><span><code>--color-border</code><span class="use">Piso de los estados</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-surface)" aria-hidden="true"></span><span><code>--color-surface</code><span class="use">Relleno detrás del trazo</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-on-inverse)" aria-hidden="true"></span><span><code>--color-on-inverse</code><span class="use">«Todo listo», sobre el resumen</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-on-inverse-muted)" aria-hidden="true"></span><span><code>--color-on-inverse-muted</code><span class="use">Destellos de «Todo listo»</span></span></li></ul><p class="rn">En la app: un componente por ilustración con Path y Circle de react-native-svg, colores leídos del tema. Costo bajo.</p></div></figure>
+</div></section>
+<div class="end"></div>
+</main>
+</body>
+</html>

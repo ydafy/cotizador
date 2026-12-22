@@ -1,0 +1,35 @@
+{
+  "title": "Ilustraciones",
+  "brief": "Prueba de ilustraciones SVG que le den personalidad a la app sin estorbar: tres estilos aplicados a los mismos cuatro lugares (la calculadora de losa con largo, ancho y espesor; el catálogo de diseños vacío y con error; el «Todo listo» del resumen fijo; la entrada «Entra con tu celular» con la planta y la olla). Sólo tokens de design/system.md, SVG en línea, sin fotos, y nada en la zona del precio que el vendedor le enseña al cliente. Empresa de ejemplo: Concretos del Bajío.",
+  "feature": "odd/tasks/ui-polish.md",
+  "artboards": [
+    {
+      "file": "01-linea.html",
+      "title": "Línea simple",
+      "tradeoff": "La más sobria y barata: trazo delgado de plano de obra en azul y tinta, que cambia con el azul de cada empresa; a cambio, agrega poca personalidad, el trazo fino se pierde a pleno sol y no repite el bloque Sillar.",
+      "width": 1440,
+      "height": 2440
+    },
+    {
+      "file": "02-sillar.html",
+      "title": "Bloques sillar",
+      "tradeoff": "La más de la marca: bloques con chaflán y rellenos planos en piedra y azul, legibles a pleno sol y sin colores nuevos; a cambio, cuesta más dibujar cada una, puede sentirse rígida y un bloque dibujado se parece a un botón.",
+      "width": 1440,
+      "height": 2440
+    },
+    {
+      "file": "03-calida.html",
+      "title": "Cálida",
+      "tradeoff": "La más amigable: objetos de obra (cinta métrica, cono, sol) con más tokens, ideal para estados vacíos, errores y la entrada; a cambio, usa el naranja de aviso y el verde de dentro de rango como adorno, suma pares de contraste y se aleja de «Sin adornos».",
+      "width": 1440,
+      "height": 2440
+    },
+    {
+      "file": "04-iconos-servicios.html",
+      "title": "04 · Íconos de servicios y distancia",
+      "tradeoff": "A, íconos chicos (recomendada): un ícono de línea de 24 px por servicio y en la distancia ayuda a reconocer cada fila sin agregar altura; a cambio, una bomba a 24 px es difícil de dibujar clara y son cuatro íconos que mantener. B, viñetas de sección: más personalidad con sólo dos dibujos; a cambio, cada título crece 28 px, el campo de distancia baja hacia el dock y el teclado, y las filas siguen siendo sólo texto.",
+      "width": 1440,
+      "height": 2620
+    }
+  ]
+}
