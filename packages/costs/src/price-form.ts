@@ -5,16 +5,13 @@ import {
   type NewMaterialPriceInput,
   type PurchaseUnit,
 } from '@cotizador/contracts/materials';
-import { parsePesosToCents, type PesosError } from '@cotizador/costs/amounts';
-import {
-  localDateFromIso,
-  localIsoDate,
-  parseTypedDate,
-  typedDate,
-} from '@cotizador/costs/local-date';
 import { z } from 'zod';
 
-const fieldErrors = [
+import { parsePesosToCents, type PesosError } from './amounts';
+import { parseTypedDate, typedDate } from './local-date';
+
+/** The messages of the form's fields: the keys under materials.priceFormErrors in es-MX.json. */
+export const PRICE_FIELD_ERRORS = [
   'priceRequired',
   'priceFormat',
   'priceTooManyDecimals',
@@ -25,10 +22,9 @@ const fieldErrors = [
   'bagKgTooManyDecimals',
   'bagKgNotPositive',
   'dateInvalid',
+  'unknownField',
 ] as const;
-
-/** A field's message: a key under materials.priceForm.errors in es-MX. */
-export type PriceFieldError = (typeof fieldErrors)[number] | 'unknownField';
+export type PriceFieldError = (typeof PRICE_FIELD_ERRORS)[number];
 
 /** What the fields hold while the owner types; '' is "not chosen yet". */
 export interface PriceFormValues {
@@ -123,7 +119,7 @@ export const priceFormSchema = (materialId: MaterialId) =>
       return parsed.success && price.ok ? parsed.data : z.NEVER;
     });
 
-const fieldError = z.enum(fieldErrors);
+const fieldError = z.enum(PRICE_FIELD_ERRORS);
 
 /** The copy key for a field's message, or null when the field is valid. */
 export const priceFieldError = (
@@ -135,17 +131,3 @@ export const priceFieldError = (
   const parsed = fieldError.safeParse(message);
   return parsed.success ? parsed.data : 'unknownField';
 };
-
-/**
- * A date picked in the platform picker (S12) as the `validFrom` field holds
- * it, day/month/year on the device's calendar: a pick at 23:30 stays that day.
- */
-export const pickedValidFrom = (date: Date): string =>
-  typedDate(localIsoDate(date));
-
-/**
- * The date the picker opens on: the one the field holds, or `today` (the
- * device's local date, YYYY-MM-DD) when it holds none.
- */
-export const validFromPickerDate = (validFrom: string, today: string): Date =>
-  localDateFromIso(parseTypedDate(validFrom) ?? today) ?? new Date();

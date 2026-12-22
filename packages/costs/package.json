@@ -8,6 +8,10 @@
     "./dated-prices": "./src/dated-prices.ts",
     "./es-MX.json": "./src/es-MX.json",
     "./local-date": "./src/local-date.ts",
+    "./material-error": "./src/material-error.ts",
+    "./material-form": "./src/material-form.ts",
+    "./material-rows": "./src/material-rows.ts",
+    "./price-form": "./src/price-form.ts",
     "./sorted-copy": "./src/sorted-copy.ts"
   },
   "scripts": {

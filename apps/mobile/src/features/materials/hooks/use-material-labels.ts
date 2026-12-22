@@ -1,8 +1,8 @@
 import { formatCents, formatDecimalText } from '@cotizador/costs/amounts';
+import type { Material, MaterialPrice } from '@cotizador/costs/material-rows';
 import { useTranslation } from 'react-i18next';
 
 import { useDateLabel } from '@/shared/use-date-label';
-import type { Material, MaterialPrice } from '../logic/material-rows';
 
 type PriceUnit = Pick<MaterialPrice, 'purchaseUnit' | 'bagKg'>;
 
@@ -19,10 +19,10 @@ export function useMaterialLabels() {
   const date = useDateLabel();
 
   const perUnit = (price: PriceUnit) =>
-    t(`materials.perUnit.${price.purchaseUnit}`, { bagKg: bagKg(price) });
+    t(`costs.materials.perUnit.${price.purchaseUnit}`, { bagKg: bagKg(price) });
 
   const kind = (material: Pick<Material, 'kind'>) =>
-    t(`materials.kinds.${material.kind}`);
+    t(`costs.materials.kinds.${material.kind}`);
 
   return {
     kind,
@@ -35,13 +35,13 @@ export function useMaterialLabels() {
             density: formatDecimalText(material.densityKgPerM3),
           }),
     quantityUnit: (material: Pick<Material, 'quantityUnit'>) =>
-      t(`materials.quantityUnits.${material.quantityUnit}`),
+      t(`costs.materials.quantityUnits.${material.quantityUnit}`),
     perUnit,
     /** "$245.00 por bulto de 50 kg sin IVA". */
     priceWithUnit: (
       price: PriceUnit & Pick<MaterialPrice, 'priceBeforeIvaCents'>,
     ) =>
-      t('materials.priceWithUnit', {
+      t('costs.materials.priceWithUnit', {
         price: formatCents(price.priceBeforeIvaCents),
         per: perUnit(price),
       }),
@@ -51,7 +51,7 @@ export function useMaterialLabels() {
     ) =>
       t('materials.detail.historyPrice', {
         price: formatCents(price.priceBeforeIvaCents),
-        unit: t(`materials.unitShort.${price.purchaseUnit}`, {
+        unit: t(`costs.materials.unitShort.${price.purchaseUnit}`, {
           bagKg: bagKg(price),
         }),
       }),

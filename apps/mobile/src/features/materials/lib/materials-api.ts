@@ -11,19 +11,13 @@ import type {
   NewMaterialInput,
   NewMaterialPriceInput,
 } from '@cotizador/contracts/materials';
-
-import type { Database } from '@cotizador/db-types';
-
-import { readAllPages } from '@/shared/supabase/read-all-pages';
-import type { AppSupabaseClient } from '@/shared/supabase/types';
-
 import {
   describeMaterialFailure,
   materialErrorKey,
   type MaterialErrorKey,
   type MaterialFailureReport,
   type MaterialStep,
-} from '../logic/material-error';
+} from '@cotizador/costs/material-error';
 import {
   MATERIAL_COLUMNS,
   PRICE_COLUMNS,
@@ -33,7 +27,11 @@ import {
   parsePriceRows,
   type Material,
   type MaterialPrice,
-} from '../logic/material-rows';
+} from '@cotizador/costs/material-rows';
+import type { Database } from '@cotizador/db-types';
+
+import { readAllPages } from '@/shared/supabase/read-all-pages';
+import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 export type MaterialFailure = {
   ok: false;

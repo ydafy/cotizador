@@ -1,3 +1,4 @@
+import { materialListItems } from '@cotizador/costs/material-rows';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
@@ -10,7 +11,6 @@ import { ListSkeleton } from '@/shared/ui/skeleton';
 
 import { MaterialList } from '../components/material-list';
 import { useMaterials } from '../hooks/use-materials';
-import { materialListItems } from '../logic/material-rows';
 
 /**
  * The owner's materials list without its header (S3, S12), so the materials
@@ -54,7 +54,7 @@ export function MaterialsPanel({
         {error ? (
           <Notice
             title={t('materials.loadFailed')}
-            message={t(`materials.errors.${error}`)}
+            message={t(`costs.materials.errors.${error}`)}
             actionLabel={t('materials.retry')}
             onAction={refresh}
           />

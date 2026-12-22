@@ -3,6 +3,14 @@ import {
   QUANTITY_UNITS,
   type NewMaterialInput,
 } from '@cotizador/contracts/materials';
+import type { MaterialErrorKey } from '@cotizador/costs/material-error';
+import {
+  EMPTY_MATERIAL_FORM,
+  materialFieldError,
+  materialFormSchema,
+  type MaterialFormValues,
+} from '@cotizador/costs/material-form';
+import type { Material } from '@cotizador/costs/material-rows';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -18,14 +26,6 @@ import { UnitField } from '@/shared/ui/unit-field';
 import type { SubmitGuard } from '@/shared/submit-guard';
 
 import type { MaterialFailure } from '../lib/materials-api';
-import type { MaterialErrorKey } from '../logic/material-error';
-import {
-  EMPTY_MATERIAL_FORM,
-  materialFieldError,
-  materialFormSchema,
-  type MaterialFormValues,
-} from '../logic/material-form';
-import type { Material } from '../logic/material-rows';
 
 /**
  * The new material form (S3): name, kind, the unit in a mix, and an optional
@@ -78,7 +78,7 @@ export function MaterialForm({
 
   const fieldMessage = (message: string | undefined) => {
     const key = materialFieldError(message);
-    return key ? t(`materials.form.errors.${key}`) : null;
+    return key ? t(`costs.materials.formErrors.${key}`) : null;
   };
   // A refusal was about the values before this edit.
   const edited = () => {
@@ -93,7 +93,7 @@ export function MaterialForm({
           {submitError ? (
             <Notice
               title={t('materials.form.saveFailed')}
-              message={t(`materials.errors.${submitError}`)}
+              message={t(`costs.materials.errors.${submitError}`)}
             />
           ) : null}
           <Controller
@@ -124,7 +124,7 @@ export function MaterialForm({
                 label={t('materials.form.kindLabel')}
                 choices={MATERIAL_KINDS.map((kind) => ({
                   value: kind,
-                  label: t(`materials.kinds.${kind}`),
+                  label: t(`costs.materials.kinds.${kind}`),
                 }))}
                 value={field.value}
                 onChange={(kind) => {
@@ -145,7 +145,7 @@ export function MaterialForm({
                 label={t('materials.form.unitLabel')}
                 choices={QUANTITY_UNITS.map((unit) => ({
                   value: unit,
-                  label: t(`materials.quantityUnits.${unit}`),
+                  label: t(`costs.materials.quantityUnits.${unit}`),
                 }))}
                 columns={2}
                 value={field.value}

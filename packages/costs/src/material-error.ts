@@ -1,16 +1,17 @@
+import { isRequestTimeout } from '@cotizador/auth/request-timeout';
 import { z } from 'zod';
 
-import { isRequestTimeout } from '@/shared/supabase/request-timeout';
-
-/** The user message for a failed materials call; each one is a key under materials.errors in es-MX. */
-export type MaterialErrorKey =
-  | 'duplicateName'
-  | 'duplicateDate'
-  | 'notFound'
-  | 'notAllowed'
-  | 'network'
-  | 'timeout'
-  | 'unknown';
+/** The user messages for a failed materials call: the keys under materials.errors in es-MX.json. */
+export const MATERIAL_ERROR_KEYS = [
+  'duplicateName',
+  'duplicateDate',
+  'notFound',
+  'notAllowed',
+  'network',
+  'timeout',
+  'unknown',
+] as const;
+export type MaterialErrorKey = (typeof MATERIAL_ERROR_KEYS)[number];
 
 /** Listing the materials, reading one, adding a material, or adding a price. */
 export type MaterialStep = 'load' | 'loadOne' | 'addMaterial' | 'addPrice';

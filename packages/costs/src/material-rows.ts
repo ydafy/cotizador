@@ -6,8 +6,9 @@ import {
   type PurchaseUnit,
   type QuantityUnit,
 } from '@cotizador/contracts/materials';
-import { currentPrice } from '@cotizador/costs/dated-prices';
 import { z } from 'zod';
+
+import { currentPrice } from './dated-prices';
 
 /** A material of the owner's company (S3). */
 export interface Material {

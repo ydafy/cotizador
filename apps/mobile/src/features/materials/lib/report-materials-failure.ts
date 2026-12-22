@@ -1,6 +1,5 @@
+import type { MaterialFailureReport } from '@cotizador/costs/material-error';
 import * as Sentry from '@sentry/react-native';
-
-import type { MaterialFailureReport } from '../logic/material-error';
 
 /**
  * Sends an unexpected materials failure to Sentry, when the build reports

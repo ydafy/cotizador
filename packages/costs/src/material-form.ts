@@ -8,17 +8,17 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
-const fieldErrors = [
+/** The messages of the form's fields: the keys under materials.formErrors in es-MX.json. */
+export const MATERIAL_FIELD_ERRORS = [
   'nameRequired',
   'kindRequired',
   'unitRequired',
   'densityFormat',
   'densityTooManyDecimals',
   'densityNotPositive',
+  'unknownField',
 ] as const;
-
-/** A field's message: a key under materials.form.errors in es-MX. */
-export type MaterialFieldError = (typeof fieldErrors)[number] | 'unknownField';
+export type MaterialFieldError = (typeof MATERIAL_FIELD_ERRORS)[number];
 
 /** What the fields hold while the owner types; '' is "not chosen yet". */
 export interface MaterialFormValues {
@@ -92,7 +92,7 @@ export const materialFormSchema = z
     return z.NEVER;
   });
 
-const fieldError = z.enum(fieldErrors);
+const fieldError = z.enum(MATERIAL_FIELD_ERRORS);
 
 /** The copy key for a field's message, or null when the field is valid. */
 export const materialFieldError = (
