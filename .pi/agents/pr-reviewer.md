@@ -1,7 +1,6 @@
 ---
 name: pr-reviewer
 description: Read-only pre-merge reviewer for delicate cotizador pull requests. Runs the pr-review-discipline skill and returns a short verdict package; never edits, pushes, comments, approves, or merges.
-thinking: medium
 tools:
   - '*': false
   - read
