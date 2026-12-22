@@ -1,6 +1,6 @@
 # Session on resume and on an offline start
 
-Status: active
+Status: closed
 
 Closes issue #108: the mobile app keeps a stored session when it starts with no network, checks the membership again when the user comes back, and fixes two leftovers of the sign-in work: English router screens and the phone input.
 
@@ -40,3 +40,4 @@ Closes issue #108: the mobile app keeps a stored session when it starts with no 
 - L4 (2026-12-22): Accepted from the same verify: if two checks overlap and the second fails offline, a removal waits for the next check, and RLS blocks the data meanwhile. auth-js deletes an expired session when a refresh gets a 403, 429 or 511, so some captive portals can still sign a user out.
 - L5 (2026-12-22): Android emulator, Expo Go, `5cc0b8b`: a volume typed before leaving the app was there on return; a seller removed meanwhile saw the no-access screen on return; `0445500000012` signed in; an unknown link and `_sitemap` showed the Spanish screen.
 - L6 (2026-12-22): Android emulator, e2e build of `149012f`, airplane mode: with a valid and with an expired access token the app says that it cannot connect, never shows the sign-in screen, and enters by itself when the network returns. With the phone clock 2 hours ahead it then refreshed the session about 4 times a second without end, because each check refreshed the session and each refresh asked for a check. A refresh during a check no longer asks for another.
+- L7 (2026-12-22): Native review of `de74944` approved it with three non-blocking suggestions, filed as #229 with the overlap from L4. Expo Go with the clock 2 hours ahead: 7 refreshes on entering and then none until the next 30 s tick.
