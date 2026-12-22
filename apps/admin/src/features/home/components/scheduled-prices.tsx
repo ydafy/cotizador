@@ -20,18 +20,18 @@ export function ScheduledPrices({
   const labels = useMaterialLabels();
   return (
     <section
-      className="home-group home-group--wide"
+      className="page-group page-group--wide"
       aria-labelledby="home-scheduled"
     >
-      <h2 id="home-scheduled" className="home-group__title">
+      <h2 id="home-scheduled" className="page-group__title">
         {t('home.scheduled.title')}{' '}
-        <span className="home__caption">
+        <span className="page-caption">
           {steps.length === 1
             ? t('home.scheduled.countOne')
             : t('home.scheduled.countMany', { count: steps.length })}
         </span>
       </h2>
-      <div className="sillar home-panel">
+      <div className="sillar row-card">
         {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops the role with `list-style: none` */}
         <ul className="home-list" role="list">
           {steps.map(({ material, price }) => (
@@ -43,7 +43,7 @@ export function ScheduledPrices({
                   <p className="home-row__price">
                     {formatCents(price.priceBeforeIvaCents)}
                   </p>
-                  <p className="home__caption">{labels.perUnit(price)}</p>
+                  <p className="page-caption">{labels.perUnit(price)}</p>
                   <ChangeNote change={price.change} />
                 </>
               }
@@ -58,7 +58,7 @@ export function ScheduledPrices({
                       date: labels.date(price.validFrom),
                     })}
                   </p>
-                  <p className="home__caption">
+                  <p className="page-caption">
                     {labels.startsIn(price, today)}
                   </p>
                 </>

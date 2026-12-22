@@ -194,6 +194,7 @@
   },
   "mixDesigns": {
     "title": "Mezclas",
+    "add": "Nueva mezcla",
     "loading": "Cargando tus mezclas…",
     "loadFailed": "No pudimos cargar tus mezclas",
     "refreshFailed": "No pudimos actualizar tus mezclas",
@@ -246,7 +247,9 @@
       "columnQuantity": "Por m³",
       "quantity": "{{quantity}} {{unit}}",
       "addPrice": "Agregar precio",
-      "addPriceFor": "Agregar precio de {{name}}"
+      "addPriceFor": "Agregar precio de {{name}}",
+      "edit": "Editar",
+      "duplicate": "Duplicar"
     },
     "archive": {
       "archive": "Archivar",
@@ -269,6 +272,44 @@
         "title": "¿Restaurar esta mezcla?",
         "message": "«{{name}}» vuelve a aparecer en tu lista de mezclas.",
         "confirm": "Restaurar mezcla"
+      }
+    },
+    "editor": {
+      "editTitle": "Editar mezcla",
+      "duplicateTitle": "Nueva mezcla (copia)",
+      "duplicateContextOne": "Copiamos el renglón de «{{name}}». Ponle otro nombre: debe ser único.",
+      "duplicateContextMany": "Copiamos los {{count}} renglones de «{{name}}». Ponle otro nombre: debe ser único.",
+      "copyName": "{{name}} (copia)",
+      "data": "Datos",
+      "name": "Nombre",
+      "dataHint": "f'c en kg/cm², revenimiento en cm y tamaño máximo de agregado (TMA) en mm.",
+      "linesHint": "La cantidad de cada insumo por m³, en su unidad.",
+      "linesEmpty": "Aún no tiene renglones. Agrega cada insumo con su cantidad por m³.",
+      "caption": "Insumos de la mezcla",
+      "quantityLabel": "{{name}} por m³",
+      "unknownMaterial": "Insumo",
+      "remove": "Quitar",
+      "removeLine": "Quitar {{name}}",
+      "pick": "Elige un insumo",
+      "pickList": "Insumos que la mezcla no tiene",
+      "pickOne": "Agregar {{name}}",
+      "pickAllUsed": "Ya usaste todos tus insumos en esta mezcla.",
+      "pickFull": "Una mezcla lleva hasta {{count}} insumos. Quita uno para agregar otro.",
+      "lineAdded": "Agregaste {{name}} a la mezcla.",
+      "lineRemoved": "Quitaste {{name}} de la mezcla.",
+      "cancel": "Cancelar",
+      "submit": "Guardar mezcla",
+      "saved": "Guardaste la mezcla {{name}}",
+      "saveFailed": "No se guardó la mezcla",
+      "unconfirmed": {
+        "title": "No sabemos si se guardó la mezcla",
+        "message": "Se perdió la conexión y la mezcla pudo haberse guardado. Cuando tengas internet, guárdala otra vez: no se va a duplicar."
+      },
+      "changed": {
+        "title": "Esta mezcla cambió mientras la editabas",
+        "message": "Se guardó otra versión de «{{name}}», por ejemplo desde tu celular. Si guardas la tuya, reemplazas esa versión. Si abres la guardada, pierdes lo que capturaste aquí.",
+        "open": "Abrir la guardada",
+        "save": "Guardar la mía"
       }
     }
   },

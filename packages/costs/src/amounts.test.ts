@@ -121,6 +121,15 @@ describe('sameDecimalText', () => {
   });
 });
 
+test('zeros in the middle of a very long decimal do not freeze the screen', () => {
+  const long = `1.${'0'.repeat(50_000)}1`;
+  const start = performance.now();
+  expect(sameDecimalText(long, '1')).toBe(false);
+  expect(sameDecimalText(long, `${long}00`)).toBe(true);
+  // Read once per digit it takes a few ms. The pattern /0+$/ took seconds.
+  expect(performance.now() - start).toBeLessThan(250);
+});
+
 describe('compareDecimalText', () => {
   test.each([
     ['9.5', '10', -1],

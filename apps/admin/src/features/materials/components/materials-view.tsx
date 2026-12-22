@@ -92,9 +92,7 @@ export function MaterialsView({
         busy
         action={addButton}
         caption={
-          <output className="materials__caption">
-            {t('materials.loading')}
-          </output>
+          <output className="page-caption">{t('materials.loading')}</output>
         }
       >
         <MaterialsSkeleton />
@@ -117,14 +115,14 @@ export function MaterialsView({
       <MaterialsFrame>
         {staleNotice}
         <section
-          className="sillar materials-empty"
+          className="sillar empty-card"
           aria-labelledby="materials-empty-title"
         >
-          <h2 id="materials-empty-title" className="materials-empty__title">
+          <h2 id="materials-empty-title" className="empty-card__title">
             {t('materials.empty.title')}
           </h2>
           <p className="page__text">{t('materials.empty.message')}</p>
-          <p className="materials__caption">{t('materials.empty.caption')}</p>
+          <p className="page-caption">{t('materials.empty.caption')}</p>
           <div>{addButton}</div>
         </section>
       </MaterialsFrame>
@@ -141,7 +139,7 @@ export function MaterialsView({
     <MaterialsFrame
       action={addButton}
       caption={
-        <p className="materials__caption">
+        <p className="page-caption">
           {materials.length === 1
             ? t('materials.countOne')
             : t('materials.countMany', { count: materials.length })}
@@ -163,7 +161,7 @@ export function MaterialsView({
         onChange={onFilter}
       />
       {chosen === 'review' ? (
-        <p className="materials__caption">
+        <p className="page-caption">
           {t('materials.filters.reviewHint', { days: REVIEW_AFTER_DAYS })}
         </p>
       ) : null}

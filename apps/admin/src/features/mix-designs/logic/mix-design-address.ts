@@ -53,3 +53,50 @@ export const mixDesignSearch = (
 ): MixDesignSearch => ({
   precio: uuidOrNull(search.precio) ?? undefined,
 });
+
+/** The search params of `/mezclas/nueva`. */
+export interface NewMixDesignSearch extends MixDesignSearch {
+  /** The mix design that it copies. */
+  copia?: string | undefined;
+}
+
+export const newMixDesignSearch = (
+  search: Record<string, unknown>,
+): NewMixDesignSearch => ({
+  ...mixDesignSearch(search),
+  copia: uuidOrNull(search.copia) ?? undefined,
+});
+
+/** The page of a mix design that is open: its detail or its editor. */
+export type MixPage = {
+  /** The material whose new price form is open over it. */
+  priceOf: string | null;
+} &
+  /** The id is null when the address has none. */
+  (
+    | { kind: 'detail'; id: string | null }
+    | { kind: 'edit'; id: string | null }
+    | {
+        kind: 'new';
+        /** The mix design it starts from, or null for an empty one. */
+        copyOf: string | null;
+      }
+  );
+
+/** The same for one page whether its price form is open or not. Null is the list. */
+export const mixPageKey = (page: MixPage | null): string =>
+  page === null
+    ? 'list'
+    : `${page.kind} ${(page.kind === 'new' ? page.copyOf : page.id) ?? ''}`;
+
+interface Address {
+  pathname: string;
+  search: object;
+}
+
+const editorOf = ({ pathname, search }: Address): string =>
+  `${pathname.replace(/\/$/, '')} ${newMixDesignSearch({ ...search }).copia ?? ''}`;
+
+/** Whether two addresses show the same editor: only its price form may open or close. */
+export const sameEditor = (current: Address, next: Address): boolean =>
+  editorOf(current) === editorOf(next);

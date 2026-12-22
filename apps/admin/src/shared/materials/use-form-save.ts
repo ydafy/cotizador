@@ -16,23 +16,24 @@ export const CLEAN_FORM: FormState = { dirty: false, busy: false };
 /**
  * One save at a time for a form of the panel: a double click or an Enter
  * while it saves, or after it saved, sends nothing. A save that answers after
- * the form is gone does not move the owner. `onState` must be stable.
+ * the form is gone does not move the owner. What it saves, and why that can
+ * fail (`ErrorKey`), belong to each form. `onState` must be stable.
  */
-export function useFormSave<Input, Row>({
+export function useFormSave<Input, Row, ErrorKey = SaveError>({
   dirty,
   onSave,
   onSaved,
   onState,
 }: {
   dirty: boolean;
-  onSave: (input: Input) => Promise<SaveResult<Row>>;
+  onSave: (input: Input) => Promise<SaveResult<Row, ErrorKey>>;
   onSaved: (row: Row) => void;
   onState: (state: FormState) => void;
 }) {
   const [guard] = useState(createSubmitGuard);
   const saved = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<SaveError | null>(null);
+  const [error, setError] = useState<ErrorKey | null>(null);
 
   useEffect(() => {
     guard.enter();
@@ -64,7 +65,7 @@ export function useFormSave<Input, Row>({
       }
     },
     /** Sends the parsed values. Returns the error, or null when they are saved. */
-    send: async (input: Input): Promise<SaveError | null> => {
+    send: async (input: Input): Promise<ErrorKey | null> => {
       setError(null);
       setBusy(true);
       const result = await onSave(input);

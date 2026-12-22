@@ -4,31 +4,28 @@ import {
   type MixDesignLineItem,
 } from '@cotizador/costs/mix-design-rows';
 import { Link } from '@tanstack/react-router';
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
-import { Icon } from '@/shared/ui/icon';
-import { LinkButton } from '@/shared/ui/link-button';
 import { Notice } from '@/shared/ui/notice';
 
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
 import type { MixDesignsRead } from '../hooks/use-mix-designs';
 import type { MixDesignNews } from '../logic/mix-design-news';
+import {
+  MIX_DESIGN_TITLE_ID,
+  MixDesignNotFound,
+  MixPageFrame,
+} from './mix-page-frame';
+import { NoPrice } from './no-price';
 import { ReadFailure } from './read-failure';
 
-/** The page's heading, which takes the focus when what held it is gone. */
-export const MIX_DESIGN_TITLE_ID = 'mix-design-title';
 const ARCHIVE_ID = 'mix-design-archive';
-/** **Agregar precio** of a line, which takes the focus when its form closes. */
-export const addPriceId = (materialId: string) => `add-price-${materialId}`;
+/** The links that open the editor, which take the focus when it closes. */
+export const EDIT_MIX_DESIGN_ID = 'mix-design-edit';
+export const DUPLICATE_MIX_DESIGN_ID = 'mix-design-duplicate';
 
 /**
  * One mix design in each state (09-mezclas-lista-y-detalle.html, frames 3 to
@@ -63,37 +60,32 @@ export function MixDesignDetail({
 
   if (missing || !data || !mix) {
     return (
-      <DetailFrame
+      <MixPageFrame
         onBack={onBack}
         title={t('mixDesigns.detail.title')}
         busy={!missing && !error}
         caption={
           missing || error ? null : (
-            <output className="home__caption">
+            <output className="page-caption">
               {t('mixDesigns.detail.loading')}
             </output>
           )
         }
       >
         {missing ? (
-          <Notice
-            tone="info"
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- `output` cannot hold the paragraphs of a notice
-            role="status"
-            title={t('costs.mixDesigns.errors.notFound')}
-          />
+          <MixDesignNotFound />
         ) : error ? (
           <ReadFailure read={read} nextFocusId={MIX_DESIGN_TITLE_ID} />
         ) : (
           <DetailSkeleton />
         )}
-      </DetailFrame>
+      </MixPageFrame>
     );
   }
 
   const { lines, materials, prices } = data.value;
   return (
-    <DetailFrame
+    <MixPageFrame
       onBack={onBack}
       title={mix.name}
       archived={mix.archivedAt !== null}
@@ -104,12 +96,32 @@ export function MixDesignDetail({
         </>
       }
       actions={
-        <ArchiveButton
-          key={mix.id}
-          mix={mix}
-          busy={archiving}
-          onArchive={onArchive}
-        />
+        <>
+          <ArchiveButton
+            key={mix.id}
+            mix={mix}
+            busy={archiving}
+            onArchive={onArchive}
+          />
+          <Link
+            id={DUPLICATE_MIX_DESIGN_ID}
+            className="sillar button"
+            to="/mezclas/nueva"
+            search={{ copia: mix.id }}
+            state={{ openedFromPage: true }}
+          >
+            {t('mixDesigns.detail.duplicate')}
+          </Link>
+          <Link
+            id={EDIT_MIX_DESIGN_ID}
+            className="sillar button button--primary"
+            to="/mezclas/$id/editar"
+            params={{ id: mix.id }}
+            state={{ openedFromPage: true }}
+          >
+            {t('mixDesigns.detail.edit')}
+          </Link>
+        </>
       }
     >
       <Facts mix={mix} />
@@ -123,86 +135,9 @@ export function MixDesignDetail({
         )}
         onAddPrice={onAddPrice}
       />
-    </DetailFrame>
+    </MixPageFrame>
   );
 }
-
-/** The way back, the name and the actions, above each state. */
-function DetailFrame({
-  title,
-  archived = false,
-  caption,
-  busy = false,
-  notices,
-  actions,
-  onBack,
-  children,
-}: {
-  title: string;
-  archived?: boolean;
-  caption?: ReactNode;
-  busy?: boolean;
-  notices?: ReactNode;
-  actions?: ReactNode;
-  onBack: (() => void) | undefined;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation();
-  const page = useRef<HTMLDivElement>(null);
-  // It opens at its start, wherever the list was.
-  useLayoutEffect(() => {
-    const area = page.current?.closest('main');
-    if (area) {
-      area.scrollTop = 0;
-    }
-  }, []);
-  return (
-    <div ref={page} className="mix" aria-busy={busy || undefined}>
-      {notices}
-      <div className="mix__head">
-        <div className="mix__heading">
-          <Link
-            className="link-button"
-            to="/mezclas"
-            onClick={
-              onBack &&
-              ((event) => {
-                if (opensHere(event)) {
-                  event.preventDefault();
-                  onBack();
-                }
-              })
-            }
-          >
-            <Icon name="back" />
-            {t('mixDesigns.title')}
-          </Link>
-          <div className="mix__title">
-            <h1 id={MIX_DESIGN_TITLE_ID} className="page__title" tabIndex={-1}>
-              {title}
-            </h1>
-            {archived ? (
-              <span className="pill pill--inverse">
-                {t('mixDesigns.detail.archivedLabel')}
-              </span>
-            ) : null}
-          </div>
-          {caption}
-        </div>
-        {actions ? <div className="mix__actions">{actions}</div> : null}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-/** A plain click, and not one that asks for another tab. */
-const opensHere = (event: MouseEvent) =>
-  event.button === 0 &&
-  !event.metaKey &&
-  !event.ctrlKey &&
-  !event.shiftKey &&
-  !event.altKey;
 
 /** What just happened, or why it did not. */
 function News({ news, name }: { news: MixDesignNews | null; name: string }) {
@@ -214,6 +149,8 @@ function News({ news, name }: { news: MixDesignNews | null; name: string }) {
         return t('mixDesigns.archive.archived', { name });
       case 'restored':
         return t('mixDesigns.archive.restored', { name });
+      case 'saved':
+        return t('mixDesigns.editor.saved', { name });
       case 'priceSaved':
         return t('materials.priceSaved', { name: news.material });
       case 'failed':
@@ -331,20 +268,20 @@ function Lines({
   const { t } = useTranslation();
   const labels = useMixDesignLabels();
   return (
-    <section className="home-group" aria-labelledby="mix-design-lines">
+    <section className="page-group" aria-labelledby="mix-design-lines">
       <div className="mix__group-head">
-        <h2 id="mix-design-lines" className="home-group__title">
+        <h2 id="mix-design-lines" className="page-group__title">
           {t('mixDesigns.detail.lines')}
         </h2>
-        <p className="home__caption">
+        <p className="page-caption">
           {items.length === 1
             ? t('mixDesigns.detail.lineCountOne')
             : t('mixDesigns.detail.lineCountMany', { count: items.length })}
         </p>
       </div>
-      <div className="sillar home-panel">
+      <div className="sillar row-card">
         <table className="mix-table mix-table--lines">
-          <caption className="mix-table__caption">
+          <caption className="visually-hidden">
             {t('mixDesigns.detail.caption', { name })}
           </caption>
           <thead>
@@ -373,23 +310,7 @@ function Lines({
                   </td>
                   <td className="mix-table__notices">
                     {hasPrice ? null : (
-                      <div className="mix-table__no-price">
-                        <span className="pill pill--warning">
-                          <Icon name="warn" />
-                          {t('costs.mixDesigns.noPrice')}
-                        </span>
-                        <LinkButton
-                          id={addPriceId(material.id)}
-                          aria-label={t('mixDesigns.detail.addPriceFor', {
-                            name: material.name,
-                          })}
-                          onClick={() => {
-                            onAddPrice(material.id);
-                          }}
-                        >
-                          {t('mixDesigns.detail.addPrice')}
-                        </LinkButton>
-                      </div>
+                      <NoPrice material={material} onAddPrice={onAddPrice} />
                     )}
                   </td>
                 </tr>
@@ -414,7 +335,7 @@ function DetailSkeleton() {
           </div>
         ))}
       </div>
-      <div className="sillar home-panel" aria-hidden="true">
+      <div className="sillar row-card" aria-hidden="true">
         {['a', 'b', 'c', 'd'].map((row) => (
           <div key={row} className="mix-skeleton-row">
             {['name', 'kind', 'quantity'].map((cell) => (

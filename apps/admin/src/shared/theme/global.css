@@ -42,6 +42,13 @@
   /* Inicio (07-inicio.html): the widest notice and start card, and a loading figure. */
   --admin-home-block-width: 720px;
   --admin-skeleton-figure-height: 28px;
+  /* The editor of a mix design (11-b-editor-con-insumos-al-lado.html): the materials beside the recipe, */
+  --admin-mix-pick-width: 320px;
+  --admin-mix-pick-width-narrow: 272px;
+  /* what the window has above and below them, */
+  --admin-mix-pick-around: 270px;
+  /* and the column of the quantities. */
+  --admin-mix-quantity-width: 190px;
 }
 
 *,

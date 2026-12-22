@@ -151,6 +151,17 @@ a.button {
   height: var(--admin-icon-size-s);
 }
 
+/* Off the screen, for a screen reader. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* TextField: square, no chamfer. */
 .field {
   display: flex;
@@ -367,6 +378,13 @@ a.button {
 
 .icon-button:hover {
   background: var(--color-surface-muted);
+}
+
+.icon-button:disabled,
+.icon-button:disabled:hover {
+  background: none;
+  color: var(--color-divider);
+  cursor: not-allowed;
 }
 
 .icon-button:focus-visible {

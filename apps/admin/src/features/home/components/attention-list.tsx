@@ -22,11 +22,11 @@ export function AttentionList({
   const { t } = useTranslation();
   const labels = useMaterialLabels();
   return (
-    <section className="home-group" aria-labelledby="home-attention">
-      <h2 id="home-attention" className="home-group__title">
+    <section className="page-group" aria-labelledby="home-attention">
+      <h2 id="home-attention" className="page-group__title">
         {t('home.attention.title')}
       </h2>
-      <div className="sillar home-panel">
+      <div className="sillar row-card">
         {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops the role with `list-style: none` */}
         <ul className="home-list" role="list">
           {materials
@@ -41,7 +41,7 @@ export function AttentionList({
                       <p className="home-row__price">
                         {formatCents(current.priceBeforeIvaCents)}
                       </p>
-                      <p className="home__caption">{labels.perUnit(current)}</p>
+                      <p className="page-caption">{labels.perUnit(current)}</p>
                     </>
                   ) : (
                     <span className="pill pill--warning">
@@ -57,7 +57,7 @@ export function AttentionList({
                       {labels.age(current, today, true)}
                     </p>
                   ) : (
-                    <p className="home__caption">
+                    <p className="page-caption">
                       {scheduled
                         ? labels.scheduledWithUnit(scheduled)
                         : t('materials.card.noHistory')}

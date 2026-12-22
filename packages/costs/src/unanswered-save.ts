@@ -9,10 +9,16 @@ import type {
   NewMaterialInput,
   NewMaterialPriceInput,
 } from '@cotizador/contracts/materials';
+import type { MixDesignInput } from '@cotizador/contracts/mix-designs';
 
 import { sameDecimalText } from './amounts';
 import type { Material, MaterialPrice } from './material-rows';
-import type { MixDesign } from './mix-design-rows';
+import type { MixDesign, MixDesignLine } from './mix-design-rows';
+import {
+  sameMixDesign,
+  sentMixDesign,
+  type MixDesignVersion,
+} from './mix-design-version';
 import { comparablePrices } from './price-change';
 
 export type UnansweredSave<Row> =
@@ -99,4 +105,43 @@ export const unansweredArchive = (
   return (mix.archivedAt !== null) === archived
     ? { kind: 'saved', row: mix }
     : { kind: 'notSaved' };
+};
+
+/**
+ * A new mix design (no `mixDesignId`) or an edit of one. `stored` are the mix
+ * designs read after it with their lines, or null when that read failed. A new
+ * one is found by its name, which is unique: with the same content it is ours,
+ * and with another the name belongs to a different one. Nothing else can have
+ * the place of an edit, so one that is not stored as sent is not saved
+ * (odd/tasks/admin-mix-designs.md, S6).
+ */
+export const unansweredMixDesignSave = (
+  sent: MixDesignInput,
+  mixDesignId: string | null,
+  stored: {
+    mixes: readonly MixDesign[];
+    lines: readonly MixDesignLine[];
+  } | null,
+): UnansweredSave<MixDesignVersion> => {
+  if (stored === null) {
+    return { kind: 'unknown' };
+  }
+  const mix = stored.mixes.find(({ id, name }) =>
+    mixDesignId === null
+      ? materialNameKey(name) === materialNameKey(sent.name)
+      : id === mixDesignId,
+  );
+  if (!mix) {
+    return { kind: 'notSaved' };
+  }
+  const row: MixDesignVersion = {
+    mix,
+    lines: stored.lines.filter((line) => line.mixDesignId === mix.id),
+  };
+  // A new one is never archived.
+  const archivedAt = mixDesignId === null ? null : mix.archivedAt;
+  if (sameMixDesign(row, sentMixDesign({ id: mix.id, archivedAt }, sent))) {
+    return { kind: 'saved', row };
+  }
+  return { kind: mixDesignId === null ? 'taken' : 'notSaved' };
 };

@@ -8,8 +8,8 @@ export function HomeSkeleton() {
   const { t } = useTranslation();
   return (
     <>
-      <section className="home-group" aria-labelledby="home-plant">
-        <h2 id="home-plant" className="home-group__title">
+      <section className="page-group" aria-labelledby="home-plant">
+        <h2 id="home-plant" className="page-group__title">
           {t('home.plant.title')}
         </h2>
         <ul className="home-grid" aria-hidden="true">
@@ -28,7 +28,7 @@ export function HomeSkeleton() {
         </ul>
       </section>
       <div className="home-grid" aria-hidden="true">
-        <div className="home-group">
+        <div className="page-group">
           <span className="skeleton-line skeleton-line--long" />
           <div className="sillar material-card material-card--loading">
             <span className="skeleton-line skeleton-line--long" />
@@ -38,9 +38,9 @@ export function HomeSkeleton() {
             <span className="skeleton-line skeleton-line--long" />
           </div>
         </div>
-        <div className="home-group home-group--wide">
+        <div className="page-group page-group--wide">
           <span className="skeleton-line skeleton-line--short" />
-          <div className="sillar home-panel">
+          <div className="sillar row-card">
             {['first', 'second'].map((row) => (
               <div key={row} className="home-row home-row--loading">
                 {['name', 'amount', 'detail'].map((cell) => (

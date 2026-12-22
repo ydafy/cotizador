@@ -5,7 +5,8 @@ import { Button } from './button';
 
 /**
  * A question that stops the owner before something is lost, on Base UI's Alert
- * Dialog. Escape and the main button stay; only `confirmLabel` goes on. Render
+ * Dialog. Escape and the main button stay; only `confirmLabel`, and
+ * `otherAction` when there are two ways to go on, do something else. Render
  * it inside the panel it interrupts, so one Escape closes only the question.
  */
 export function ConfirmDialog({
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   focusAfterConfirm,
+  otherAction,
 }: {
   open: boolean;
   title: string;
@@ -27,6 +29,8 @@ export function ConfirmDialog({
   onCancel: () => void;
   /** The element that takes the focus when it goes on and the page stays. */
   focusAfterConfirm?: () => HTMLElement | null;
+  /** A third button, before the main one. The page stays, and so does its focus. */
+  otherAction?: { label: string; onClick: () => void };
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const confirmed = useRef(false);
@@ -72,6 +76,11 @@ export function ConfirmDialog({
               >
                 {confirmLabel}
               </Button>
+              {otherAction ? (
+                <Button onClick={otherAction.onClick}>
+                  {otherAction.label}
+                </Button>
+              ) : null}
               <Button ref={cancel} variant="primary" onClick={onCancel}>
                 {cancelLabel}
               </Button>

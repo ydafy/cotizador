@@ -21,7 +21,7 @@ export function HomeStart() {
         <Icon name="plus" />
         {t('materials.add')}
       </Link>
-      <p className="home__caption">{t('home.start.private')}</p>
+      <p className="page-caption">{t('home.start.private')}</p>
     </section>
   );
 }

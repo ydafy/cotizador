@@ -12,15 +12,19 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Icon } from '@/shared/ui/icon';
 import { OptionGroup } from '@/shared/ui/option-group';
 
 import type { MixDesignsRead } from '../hooks/use-mix-designs';
 import { shownMixFilter, type MixFilter } from '../logic/mix-design-address';
 import { MixDesignsTable } from './mix-designs-table';
+import { NoMaterials } from './no-materials';
 import { ReadFailure } from './read-failure';
 
 /** The page's heading, which takes the focus when what held it is gone. */
 export const MIX_DESIGNS_TITLE_ID = 'mix-designs-title';
+/** **Nueva mezcla**, in the head or in the empty list. */
+export const NEW_MIX_DESIGN_ID = 'new-mix-design';
 
 /**
  * Mezclas in each state (design/admin-desktop/09-mezclas-lista-y-detalle.html,
@@ -61,9 +65,18 @@ export function MixDesignsView({
 
   const frame = (
     content: ReactNode,
-    { caption, busy }: { caption?: ReactNode; busy?: boolean } = {},
+    {
+      caption,
+      busy,
+      action = <NewMixDesignLink />,
+    }: { caption?: ReactNode; busy?: boolean; action?: ReactNode } = {},
   ) => (
-    <ListFrame caption={caption} busy={busy} keptScroll={keptScroll}>
+    <ListFrame
+      caption={caption}
+      busy={busy}
+      action={action}
+      keptScroll={keptScroll}
+    >
       {content}
     </ListFrame>
   );
@@ -77,7 +90,7 @@ export function MixDesignsView({
       : frame(<ListSkeleton />, {
           busy: true,
           caption: (
-            <output className="home__caption">{t('mixDesigns.loading')}</output>
+            <output className="page-caption">{t('mixDesigns.loading')}</output>
           ),
         });
   }
@@ -87,6 +100,8 @@ export function MixDesignsView({
         {failure}
         {data.value.materials.length === 0 ? <NoMaterials /> : <NoMixDesigns />}
       </>,
+      // One button only, in the card.
+      { action: null },
     );
   }
 
@@ -138,7 +153,7 @@ function Count({ filter, count }: { filter: MixFilter; count: number }) {
       ? t('mixDesigns.archivedMany', { count })
       : t('mixDesigns.activeMany', { count });
   return (
-    <p className="home__caption">
+    <p className="page-caption">
       {count === 1
         ? one
         : count === 0
@@ -152,11 +167,13 @@ function Count({ filter, count }: { filter: MixFilter; count: number }) {
 function ListFrame({
   caption,
   busy = false,
+  action,
   keptScroll,
   children,
 }: {
   caption?: ReactNode;
   busy?: boolean | undefined;
+  action: ReactNode;
   keptScroll: RefObject<number>;
   children: ReactNode;
 }) {
@@ -183,9 +200,25 @@ function ListFrame({
           </h1>
           {caption}
         </div>
+        {action}
       </div>
       {children}
     </div>
+  );
+}
+
+function NewMixDesignLink() {
+  const { t } = useTranslation();
+  return (
+    <Link
+      id={NEW_MIX_DESIGN_ID}
+      className="sillar button button--primary"
+      to="/mezclas/nueva"
+      state={{ openedFromPage: true }}
+    >
+      <Icon name="plus" />
+      {t('mixDesigns.add')}
+    </Link>
   );
 }
 
@@ -194,39 +227,16 @@ function NoMixDesigns() {
   const { t } = useTranslation();
   return (
     <section
-      className="sillar materials-empty"
+      className="sillar empty-card"
       aria-labelledby="mix-designs-empty-title"
     >
-      <h2 id="mix-designs-empty-title" className="materials-empty__title">
+      <h2 id="mix-designs-empty-title" className="empty-card__title">
         {t('mixDesigns.empty.title')}
       </h2>
       <p className="page__text">{t('mixDesigns.empty.message')}</p>
-      <p className="materials__caption">{t('mixDesigns.empty.caption')}</p>
-    </section>
-  );
-}
-
-/** No material to make one with (frame 8): it opens the form of the first one. */
-function NoMaterials() {
-  const { t } = useTranslation();
-  return (
-    <section
-      className="sillar materials-empty"
-      aria-labelledby="mix-designs-empty-title"
-    >
-      <h2 id="mix-designs-empty-title" className="materials-empty__title">
-        {t('mixDesigns.noMaterials.title')}
-      </h2>
-      <p className="page__text">{t('mixDesigns.noMaterials.message')}</p>
+      <p className="page-caption">{t('mixDesigns.empty.caption')}</p>
       <div>
-        <Link
-          className="sillar button button--primary"
-          to="/insumos"
-          search={{ nuevo: 'insumo' }}
-          state={{ openedFromPage: true }}
-        >
-          {t('mixDesigns.noMaterials.action')}
-        </Link>
+        <NewMixDesignLink />
       </div>
     </section>
   );
@@ -238,7 +248,7 @@ const SKELETON_CELLS = ['name', 'strength', 'slump', 'size', 'lines'] as const;
 /** The shape of the table until the first answer, still and hidden from a screen reader. */
 function ListSkeleton() {
   return (
-    <div className="sillar home-panel" aria-hidden="true">
+    <div className="sillar row-card" aria-hidden="true">
       {SKELETON_ROWS.map((row, index) => (
         <div key={row} className="mix-skeleton-row">
           {SKELETON_CELLS.map((cell) => (
