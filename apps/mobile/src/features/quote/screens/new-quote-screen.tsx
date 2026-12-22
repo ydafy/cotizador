@@ -1,9 +1,12 @@
+import { typography } from '@cotizador/design-tokens';
 import { StatusBar } from 'expo-status-bar';
 import { useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
+  KeyboardAvoidingView,
   ScrollView,
+  TextInput,
   type HostInstance,
   type ScrollViewInstance,
   type TextInputInstance,
@@ -12,22 +15,33 @@ import {
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { AppHeader } from '@/shared/ui/app-header';
 import { Button } from '@/shared/ui/button';
+import {
+  CatalogErrorIllustration,
+  EmptyCatalogIllustration,
+} from '@/shared/ui/illustrations/catalog-illustrations';
+import { DistanceIcon } from '@/shared/ui/illustrations/service-icons';
 import { Notice } from '@/shared/ui/notice';
 import { Sillar } from '@/shared/ui/sillar';
 
-import { AffixField } from '../components/affix-field';
+import {
+  AffixField,
+  MIN_TOUCH_HEIGHT as DISTANCE_INPUT_HEIGHT,
+} from '../components/affix-field';
 import { CustomerSummarySheet } from '../components/customer-summary-sheet';
 import { MixDesignButton } from '../components/mix-design-button';
 import { MixDesignPicker } from '../components/mix-design-picker';
 import { OptionGroup, type Option } from '../components/option-group';
 import { QuoteNotice } from '../components/quote-notice';
 import { QuoteSection, type SectionState } from '../components/quote-section';
+import { ServiceIcon } from '../components/service-icon';
 import { SlabCalculator } from '../components/slab-calculator';
 import { StickySummary, type SummaryGuide } from '../components/sticky-summary';
 import { SwitchRow } from '../components/switch-row';
 import { useKeyboardVisible } from '../hooks/use-keyboard-visible';
 import { useMixDesignCatalog } from '../hooks/use-mix-design-catalog';
 import type { MixDesignCatalog } from '../lib/mix-design-catalog';
+import { dockOverlap } from '../logic/dock-layout';
+import { scrollToReveal } from '../logic/keyboard-scroll';
 import { filterMixDesigns } from '../logic/mix-design';
 import {
   EMPTY_QUOTE_FORM,
@@ -82,8 +96,18 @@ export function NewQuoteScreen({
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [target, setTarget] = useState<RequiredSection | null>(null);
   const keyboardVisible = useKeyboardVisible();
+  // How far the top of the floating summary sits from the bottom of the screen.
+  const [dockClearance, setDockClearance] = useState(0);
+  const dockSpace = keyboardVisible ? 0 : dockClearance;
+  // The screen's height, which ends at the tab bar when there is one.
+  const [frameHeight, setFrameHeight] = useState(0);
 
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const contentRef = useRef<HostInstance>(null);
+  const scrollY = useRef(0);
+  const viewportHeight = useRef(0);
+  const viewportBottom = useRef(0);
+  const screenHeight = useRef(0);
   const sectionY = useRef<Partial<Record<QuoteSectionKey, number>>>({});
   const mixButtonRef = useRef<HostInstance>(null);
   const directRef = useRef<TextInputInstance>(null);
@@ -114,16 +138,53 @@ export function NewQuoteScreen({
     },
   });
 
+  /**
+   * Scrolls the focused field into the visible part of the scroll view. While
+   * the keyboard is open, that part ends at the keyboard (T3); otherwise it
+   * ends at the floating summary (T6).
+   */
+  const revealFocusedField = () => {
+    const input = TextInput.State.currentlyFocusedInput();
+    const content = contentRef.current;
+    if (!input || !content) {
+      return;
+    }
+    input.measureLayout(
+      content,
+      (_left, top, _width, height) => {
+        const covered = dockOverlap({
+          viewportBottom: viewportBottom.current,
+          screenHeight: screenHeight.current,
+          clearance: dockSpace,
+        });
+        const y = scrollToReveal(
+          { top, bottom: top + height },
+          {
+            scrollY: scrollY.current,
+            height: viewportHeight.current - covered,
+          },
+          theme.spacing.l,
+        );
+        if (y !== null) {
+          scrollY.current = y;
+          scrollRef.current?.scrollTo({ y, animated: true });
+        }
+      },
+      // A field outside this screen, such as the picker's search.
+      () => {},
+    );
+  };
+
   const jumpToMissing = () => {
     const [next] = progress.missing;
     if (next === undefined) {
       return;
     }
     setTarget(next);
-    scrollRef.current?.scrollTo({
-      y: Math.max(0, (sectionY.current[next] ?? 0) - theme.spacing.s),
-      animated: true,
-    });
+    const y = Math.max(0, (sectionY.current[next] ?? 0) - theme.spacing.s);
+    // The field's focus below reveals it from where the jump lands.
+    scrollY.current = y;
+    scrollRef.current?.scrollTo({ y, animated: true });
     if (next === 'mixDesign') {
       if (mixButtonRef.current) {
         AccessibilityInfo.sendAccessibilityEvent(mixButtonRef.current, 'focus');
@@ -175,20 +236,30 @@ export function NewQuoteScreen({
         return <Text variant="body">{t('quote.mixDesign.loading')}</Text>;
       case 'failed':
         return (
-          <Notice
-            title={t('quote.mixDesign.failedTitle')}
-            message={t('quote.mixDesign.failedMessage')}
-            actionLabel={t('quote.mixDesign.retry')}
-            onAction={mixDesigns.retry}
-          />
+          <Box gap="m">
+            <Box alignItems="center">
+              <CatalogErrorIllustration />
+            </Box>
+            <Notice
+              title={t('quote.mixDesign.failedTitle')}
+              message={t('quote.mixDesign.failedMessage')}
+              actionLabel={t('quote.mixDesign.retry')}
+              onAction={mixDesigns.retry}
+            />
+          </Box>
         );
       case 'ready':
         if (mixDesigns.state.designs.length === 0) {
           return (
-            <QuoteNotice
-              title={t('quote.mixDesign.emptyTitle')}
-              message={t('quote.mixDesign.emptyMessage')}
-            />
+            <Box gap="m">
+              <Box alignItems="center">
+                <EmptyCatalogIllustration />
+              </Box>
+              <QuoteNotice
+                title={t('quote.mixDesign.emptyTitle')}
+                message={t('quote.mixDesign.emptyMessage')}
+              />
+            </Box>
           );
         }
         return (
@@ -236,13 +307,47 @@ export function NewQuoteScreen({
   }
 
   return (
-    <Box flex={1} backgroundColor="background">
+    // Expo apps are edge-to-edge, so Android no longer resizes the window for
+    // the keyboard: padding on both platforms leaves the screen the part above it.
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      onLayout={(event) => {
+        screenHeight.current = event.nativeEvent.layout.height;
+        setFrameHeight(event.nativeEvent.layout.height);
+      }}
+    >
       {/* The header is dark blue in both modes, so the status bar text is always light. */}
       <StatusBar style="light" />
       <AppHeader />
-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled">
-        <Box padding="l" gap="xl">
-          <Text variant="title" accessibilityRole="header">
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          scrollY.current = event.nativeEvent.contentOffset.y;
+        }}
+        onLayout={(event) => {
+          // The keyboard opening shrinks the scroll view and hides the summary.
+          const { y, height } = event.nativeEvent.layout;
+          viewportHeight.current = height;
+          viewportBottom.current = y + height;
+          revealFocusedField();
+        }}
+      >
+        <Box
+          ref={contentRef}
+          padding="l"
+          gap="xl"
+          // The last field and "Volver" scroll fully above the floating summary.
+          style={{ paddingBottom: dockSpace + theme.spacing.l }}
+        >
+          <Text
+            variant="display"
+            fontSize={typography.heading.fontSize}
+            lineHeight={typography.heading.lineHeight}
+            accessibilityRole="header"
+          >
             {t('quote.title')}
           </Text>
 
@@ -290,9 +395,16 @@ export function NewQuoteScreen({
                     : null
                 }
                 inputRef={directRef}
+                onFocus={revealFocusedField}
               />
             ) : (
               <SlabCalculator
+                diagram={{
+                  lengthLabel: t('quote.volume.lengthM'),
+                  widthLabel: t('quote.volume.widthM'),
+                  thicknessLabel: t('quote.volume.thicknessCm'),
+                  label: t('quote.volume.slabDiagram'),
+                }}
                 fields={SLAB_FIELDS.map((field) => ({
                   label: t(`quote.volume.${field}`),
                   affix: t(`quote.units.${SLAB_UNITS[field]}`),
@@ -304,6 +416,7 @@ export function NewQuoteScreen({
                     dispatch({ type: 'setSlabField', field, text });
                   },
                   inputRef: slabRefs[field],
+                  onFocus: revealFocusedField,
                 }))}
                 errorLine={
                   volume.status === 'missing'
@@ -341,6 +454,7 @@ export function NewQuoteScreen({
                 <SwitchRow
                   key={service}
                   label={t(`quote.services.${service}`)}
+                  icon=<ServiceIcon service={service} />
                   value={form.services[service]}
                   onValueChange={(on) => {
                     dispatch({ type: 'setService', service, on });
@@ -359,23 +473,32 @@ export function NewQuoteScreen({
             highlighted={highlighted('distance')}
             {...trackY('distance')}
           >
-            <AffixField
-              label={t('quote.sections.distance')}
-              labelHidden
-              affix={t('quote.units.km')}
-              value={form.distanceKm}
-              onChangeText={(text) => {
-                dispatch({ type: 'setDistance', text });
-              }}
-              placeholder={t('quote.distance.placeholder')}
-              keyboardType="number-pad"
-              error={
-                distance.status === 'missing' && distance.error
-                  ? t(`quote.distance.errors.${distance.error}`)
-                  : null
-              }
-              inputRef={distanceRef}
-            />
+            {/* The icon goes before the field, centered on the input, not on its message (T8). */}
+            <Box flexDirection="row" alignItems="flex-start" gap="m">
+              <Box height={DISTANCE_INPUT_HEIGHT} justifyContent="center">
+                <DistanceIcon />
+              </Box>
+              <Box flex={1} minWidth={0}>
+                <AffixField
+                  label={t('quote.sections.distance')}
+                  labelHidden
+                  affix={t('quote.units.km')}
+                  value={form.distanceKm}
+                  onChangeText={(text) => {
+                    dispatch({ type: 'setDistance', text });
+                  }}
+                  placeholder={t('quote.distance.placeholder')}
+                  keyboardType="number-pad"
+                  error={
+                    distance.status === 'missing' && distance.error
+                      ? t(`quote.distance.errors.${distance.error}`)
+                      : null
+                  }
+                  inputRef={distanceRef}
+                  onFocus={revealFocusedField}
+                />
+              </Box>
+            </Box>
           </QuoteSection>
 
           {onBack ? (
@@ -397,6 +520,8 @@ export function NewQuoteScreen({
           priceText={t('quote.summary.pricePending')}
           priceHint={t('quote.summary.pricePendingHint')}
           openLabel={t('quote.summary.open')}
+          screenHeight={frameHeight}
+          onClearanceChange={setDockClearance}
           onOpen={
             catalogEmpty
               ? undefined
@@ -448,6 +573,6 @@ export function NewQuoteScreen({
         priceHint={t('quote.summary.pricePendingHint')}
         keepEditingLabel={t('quote.recap.keepEditing')}
       />
-    </Box>
+    </KeyboardAvoidingView>
   );
 }

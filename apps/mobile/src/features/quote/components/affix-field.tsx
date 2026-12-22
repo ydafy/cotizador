@@ -8,7 +8,7 @@ import {
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 
 /** The artboard's input height; at least the 44 px touch target of ADR 0008. */
-const MIN_TOUCH_HEIGHT = 44;
+export const MIN_TOUCH_HEIGHT = 44;
 
 /**
  * A square number field with its unit after the value (the artboard's
@@ -30,6 +30,7 @@ export function AffixField({
   keyboardType = 'decimal-pad',
   compact = false,
   inputRef,
+  onFocus,
   testID,
 }: {
   label: string;
@@ -46,6 +47,8 @@ export function AffixField({
   /** Narrow padding, for three fields in a row. */
   compact?: boolean;
   inputRef?: Ref<TextInputInstance>;
+  /** Called after the field takes focus. */
+  onFocus?: () => void;
   testID?: string;
 }) {
   const theme = useAppTheme();
@@ -86,6 +89,7 @@ export function AffixField({
           accessibilityHint={error ?? undefined}
           onFocus={() => {
             setFocused(true);
+            onFocus?.();
           }}
           onBlur={() => {
             setFocused(false);

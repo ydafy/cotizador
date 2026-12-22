@@ -42,6 +42,20 @@ The command refuses to start when one of those numbers already has an account or
 
 The cleanup deletes the mix design lines, mix designs (the seeded ones too), and materials of each seeded company before its memberships, invitations, auth user, and the company. A flow never enters a material price: a price row is history that nobody deletes, not even `postgres`, so the cleanup could not remove it and the company would stay behind.
 
+## When to run them
+
+Maestro itself costs nothing: it runs on your machine. What counts against the EAS plan is the e2e build, which you need only after a change to the app's code. Decide by what the pull request touches:
+
+| The pull request touches                                                                    | Build and run the flows                                                                   |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| A critical journey: sign-in, the setup wizard, a quote, an approval, sharing, or navigation | Yes, before it merges                                                                     |
+| Only how screens look: colors, illustrations, spacing                                       | No. Check it by eye on a phone, because a flow does not see layout                        |
+| Only the database, scripts, or docs                                                         | No new build. Run the flows with the installed APK if the change can affect a flow's data |
+
+- Batch the builds. When several pull requests change screens, one build after they merge covers them all.
+- Run every flow with the build of a version before it reaches the pilot users.
+- Keep the flows few: one per journey that leaves a user unable to work when it breaks. A screen that only shows data does not need its own flow.
+
 ## Write a flow
 
 - Put one flow per file in `apps/mobile/.maestro/`. `config.yaml` there is the workspace config, not a flow.

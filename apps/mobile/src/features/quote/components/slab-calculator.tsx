@@ -3,6 +3,7 @@ import type { Ref } from 'react';
 import type { TextInputInstance } from 'react-native';
 
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
+import { SlabDiagram } from '@/shared/ui/illustrations/slab-diagram';
 import { Sillar } from '@/shared/ui/sillar';
 
 import { AffixField } from './affix-field';
@@ -15,14 +16,16 @@ export interface SlabFieldView {
   invalid: boolean;
   onChangeText: (text: string) => void;
   inputRef?: Ref<TextInputInstance>;
+  onFocus?: () => void;
 }
 
 /**
  * The slab calculator (the artboard's `.calc`): length, width and thickness,
- * the exact volume, and the 0.5 m³ steps to quote (S4). It shows what it is
- * given and computes nothing.
+ * the exact volume, and the 0.5 m³ steps to quote (S4), under a diagram that
+ * names each measure (T5). It shows what it is given and computes nothing.
  */
 export function SlabCalculator<T extends string>({
+  diagram,
   fields,
   errorLine,
   exactLabel,
@@ -33,6 +36,13 @@ export function SlabCalculator<T extends string>({
   onChooseStep,
   stepHint,
 }: {
+  /** The words in the diagram and what a screen reader hears for it. */
+  diagram: {
+    lengthLabel: string;
+    widthLabel: string;
+    thicknessLabel: string;
+    label: string;
+  };
   fields: readonly SlabFieldView[];
   errorLine: string | null;
   exactLabel: string;
@@ -48,6 +58,7 @@ export function SlabCalculator<T extends string>({
   const theme = useAppTheme();
   return (
     <Sillar chamfer="xl" edge="divider" fill="surface" padding="m" gap="m">
+      <SlabDiagram {...diagram} />
       <Box flexDirection="row" gap="s">
         {fields.map((field) => (
           <AffixField
@@ -59,6 +70,7 @@ export function SlabCalculator<T extends string>({
             onChangeText={field.onChangeText}
             invalid={field.invalid}
             inputRef={field.inputRef}
+            onFocus={field.onFocus}
           />
         ))}
       </Box>
