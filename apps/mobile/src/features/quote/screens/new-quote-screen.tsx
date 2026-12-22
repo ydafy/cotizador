@@ -545,7 +545,9 @@ export function NewQuoteScreen({
         </Box>
       </ScrollView>
 
-      {keyboardVisible ? null : (
+      {/* Before the screen's height is known, the summary would appear over the
+          safe area and then drop to the tab bar. */}
+      {keyboardVisible || screenHeight === 0 ? null : (
         <StickySummary
           guide={guide}
           onGo={jumpToMissing}
