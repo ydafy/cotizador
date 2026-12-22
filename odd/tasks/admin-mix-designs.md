@@ -1,6 +1,6 @@
 # Admin mix design screens (#151)
 
-Status: active
+Status: closed
 
 The owner sees, adds, edits, duplicates and archives mix designs on the web. Issue #151, roadmap #145. Web side of #17.
 
@@ -26,7 +26,7 @@ The owner sees, adds, edits, duplicates and archives mix designs on the web. Iss
 | T1  | S11             | Move the mix design calls to `packages/costs`     | inline | 6dca189           |
 | T2  | S2, S4          | Draw the list, the detail and the editor          | worker | 8483fac           |
 | T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker | 8d47c31           |
-| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker | #239              |
+| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker | f395063           |
 | T5  | S2              | The list grouped by f'c (L4)                      | worker | this pull request |
 
 One pull request per task. T3 and T4 wait for the maintainer's choice on T2.
@@ -38,3 +38,4 @@ One pull request per task. T3 and T4 wait for the maintainer's choice on T2.
 - L3 (2026-12-22): T3 built with the drawings of `09`. The drawing's note on frame 5 says that restoring also asks first, so it does. Until T4 two sentences run ahead of the panel: "Crea una nueva o restaura una archivada" in the list without active mix designs, and "para verlas o cambiarlas" on Inicio.
 - L4 (2026-12-22): After seeing the built list, the maintainer: "no estoy peleado con la tabla en si, si quieres conservamos el 80% de el disneo de la tabla pero le damos un rework para que se vea un porquito mas moderno". Drawn in `design/admin-desktop/12-mezclas-por-resistencia.html`. Of the blocks that grew with their group: "si se ve mejor [the ones of one size] ... me gusataria que quede centrado ojo que no aumente su tamano". Chosen: frames 5 and 6, still a table with the same order, where each f'c shows once in a block of one size, centered in the height of its group; a line separates the groups; the missing price goes under the name and the Avisos column goes away; each row ends in an arrow. "prfecto, ese es". Built after T4.
 - L5 (2026-12-22): T4 built with direction B. An archived mix design also offers Editar and Duplicar, as drawn, and its copy starts active. "Abrir la guardada" opens the detail of the stored version. After a save with no answer, a retry first looks for what the earlier one may have left, so it never makes a second mix design. T4 also carries the follow-ups of #228: a test for an answered archive whose next read fails, and neutral names for the shared CSS blocks.
+- L6 (2026-12-22): T5 built as L4 says, and #151 is complete. Left apart: the setup wizard (#212), two rare cases of the editor (#240), the version check in SQL for the panel and the phone (#157), and the cost per m³ (#15 question 10).
