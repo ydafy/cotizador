@@ -5,6 +5,7 @@ import type { Page, Route } from '@playwright/test';
  * project, which reach no network (playwright.config.ts). It stores a session
  * the way supabase-js does and answers the two membership reads at the
  * placeholder Supabase URL, so the owner gate lets the page into the panel.
+ * The company starts with no materials; fakeMaterials gives it some.
  * Register it after blockExternalTraffic: Playwright tries the newest route
  * first, and any other request still falls through to the block.
  * The sign-in itself, against the local stack, is in e2e/admin-auth.
@@ -32,9 +33,9 @@ const answer = (json: object) => (route: Route) =>
     ? route.fulfill({ status: 204, headers: CORS })
     : route.fulfill({ json, headers: CORS });
 
-export const fakeOwnerSession = async (page: Page) => {
-  // Far from expiry, so supabase-js never asks to refresh it.
-  const expiresAt = Math.floor(Date.now() / 1000) + 24 * 60 * 60;
+export const fakeOwnerSession = async (page: Page, now = new Date()) => {
+  // Far from expiry by the page's clock, so supabase-js never asks to refresh it.
+  const expiresAt = Math.floor(now.getTime() / 1000) + 24 * 60 * 60;
   const accessToken = [
     base64Url({ alg: 'HS256', typ: 'JWT' }),
     base64Url({ sub: USER_ID, role: 'authenticated', exp: expiresAt }),
@@ -76,5 +77,71 @@ export const fakeOwnerSession = async (page: Page) => {
   await page.route(
     `${SUPABASE_URL}/rest/v1/companies?*`,
     answer({ name: COMPANY_NAME }),
+  );
+  await fakeMaterials(page, []);
+};
+
+export interface FakeMaterial {
+  name: string;
+  kind: 'cement' | 'aggregate' | 'water' | 'admixture' | 'fiber' | 'other';
+  prices: {
+    validFrom: string;
+    cents: number;
+    unit: 'kg' | 't' | 'm3' | 'l' | 'bag';
+    bagKg?: string;
+  }[];
+}
+
+const fakeId = (group: string, index: number) =>
+  `00000000-0000-4000-8000-${group}${String(index).padStart(8, '0')}`;
+
+/**
+ * Answers the reads of the materials and their prices, as rows of the Data
+ * API. Call it again to change what the next read gets.
+ */
+export const fakeMaterials = async (
+  page: Page,
+  materials: readonly FakeMaterial[],
+) => {
+  await page.route(
+    `${SUPABASE_URL}/rest/v1/materials?*`,
+    answer(
+      materials.map(({ name, kind }, index) => ({
+        id: fakeId('b000', index),
+        name,
+        kind,
+        quantity_unit: 'kg',
+        density_kg_per_m3: null,
+      })),
+    ),
+  );
+  await page.route(
+    `${SUPABASE_URL}/rest/v1/material_prices?*`,
+    answer(
+      materials
+        .flatMap(({ prices }, material) =>
+          prices.map((price) => ({ ...price, material })),
+        )
+        .map(({ material, validFrom, cents, unit, bagKg }, index) => ({
+          id: fakeId('c000', index),
+          material_id: fakeId('b000', material),
+          price_before_iva_cents: cents,
+          purchase_unit: unit,
+          bag_kg: bagKg ?? null,
+          valid_from: validFrom,
+        })),
+    ),
+  );
+};
+
+/** Makes the reads of the materials fail: with a server error, or with no connection. */
+export const failMaterials = async (
+  page: Page,
+  failure: 'server' | 'offline',
+) => {
+  await page.route(`${SUPABASE_URL}/rest/v1/materials?*`, (route) =>
+    failure === 'offline'
+      ? route.abort('internetdisconnected')
+      : route.fulfill({ status: 500, json: {}, headers: CORS }),
   );
 };

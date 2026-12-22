@@ -1,0 +1,191 @@
+import type { MaterialErrorKey } from '@cotizador/costs/material-error';
+import { materialOverviews } from '@cotizador/costs/material-overview';
+import type { Material, MaterialPrice } from '@cotizador/costs/material-rows';
+import { REVIEW_AFTER_DAYS } from '@cotizador/costs/price-review';
+import { trendSpan } from '@cotizador/costs/price-trend';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { Button } from '@/shared/ui/button';
+import { Notice } from '@/shared/ui/notice';
+import { OptionGroup } from '@/shared/ui/option-group';
+import type { LiveRead } from '@/shared/use-live-read';
+
+import { useMaterialLabels } from '../hooks/use-material-labels';
+import {
+  filterMaterials,
+  materialFilterOptions,
+  shownFilter,
+  type MaterialFilter,
+} from '../logic/material-filter';
+import { MaterialCard } from './material-card';
+import { MaterialsSkeleton } from './materials-skeleton';
+
+export type MaterialsRead = LiveRead<
+  { materials: Material[]; prices: MaterialPrice[] },
+  MaterialErrorKey
+>;
+
+/**
+ * Insumos in each state: loading, the first failure, empty, and the grid with
+ * its filters, also while a refresh fails (design/admin-desktop, 05-a frames
+ * 1d and 1e, and 02 frames 5 and 6).
+ */
+export function MaterialsView({
+  read,
+  filter,
+  onFilter,
+}: {
+  read: MaterialsRead;
+  filter: MaterialFilter;
+  onFilter: (filter: MaterialFilter) => void;
+}) {
+  const { t } = useTranslation();
+  const labels = useMaterialLabels();
+  const { data, error, loading, today, retry } = read;
+
+  if (!data) {
+    return error ? (
+      <MaterialsFrame>
+        <Notice
+          tone="danger"
+          role="alert"
+          title={t('materials.loadFailed')}
+          action={<Button onClick={retry}>{t('materials.retry')}</Button>}
+        >
+          <p className="notice__text">{t(`costs.materials.errors.${error}`)}</p>
+        </Notice>
+      </MaterialsFrame>
+    ) : (
+      <MaterialsFrame
+        busy
+        caption={
+          <output className="materials__caption">
+            {t('materials.loading')}
+          </output>
+        }
+      >
+        <MaterialsSkeleton />
+      </MaterialsFrame>
+    );
+  }
+
+  const { materials, prices } = data.value;
+  const staleNotice = error ? (
+    <Notice
+      tone="danger"
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- `output` cannot hold the paragraphs of a notice
+      role="status"
+      title={t('materials.refreshFailed')}
+      action={
+        <Button onClick={retry} disabled={loading} focusableWhenDisabled>
+          {t('materials.retry')}
+        </Button>
+      }
+    >
+      <p className="notice__text">
+        {`${t(`costs.materials.errors.${error}`)} ${labels.stale(data.loadedAt, today)}`}
+      </p>
+    </Notice>
+  ) : null;
+
+  if (materials.length === 0) {
+    return (
+      <MaterialsFrame>
+        {staleNotice}
+        <section
+          className="sillar materials-empty"
+          aria-labelledby="materials-empty-title"
+        >
+          <h2 id="materials-empty-title" className="materials-empty__title">
+            {t('materials.empty.title')}
+          </h2>
+          <p className="page__text">{t('materials.empty.message')}</p>
+          <p className="materials__caption">{t('materials.empty.caption')}</p>
+        </section>
+      </MaterialsFrame>
+    );
+  }
+
+  const overviews = materialOverviews(materials, prices, today);
+  const options = materialFilterOptions(overviews);
+  const chosen = shownFilter(filter, options);
+  const shown = filterMaterials(overviews, chosen);
+  // Every material, not only the shown ones, so a filter never redraws a line.
+  const span = trendSpan(
+    overviews.flatMap(({ trend }) => (trend ? [trend] : [])),
+    today,
+  );
+  return (
+    <MaterialsFrame
+      caption={
+        <p className="materials__caption">
+          {materials.length === 1
+            ? t('materials.countOne')
+            : t('materials.countMany', { count: materials.length })}
+        </p>
+      }
+    >
+      {staleNotice}
+      <OptionGroup
+        label={t('materials.filters.label')}
+        value={chosen}
+        options={options.map((option) => ({
+          value: option.filter,
+          label: t('materials.filters.option', {
+            name: t(`materials.filters.${option.filter}`),
+            count: option.count,
+          }),
+          ...(option.filter === 'review' ? { icon: 'warn' as const } : {}),
+        }))}
+        onChange={onFilter}
+      />
+      {chosen === 'review' ? (
+        <p className="materials__caption">
+          {t('materials.filters.reviewHint', { days: REVIEW_AFTER_DAYS })}
+        </p>
+      ) : null}
+      {shown.length === 0 ? (
+        <p className="page__text">{t('materials.filters.reviewEmpty')}</p>
+      ) : (
+        <ul
+          className="materials-grid"
+          // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops the role with `list-style: none`
+          role="list"
+          aria-label={t('materials.title')}
+        >
+          {shown.map((overview) => (
+            <MaterialCard
+              key={overview.material.id}
+              overview={overview}
+              span={span}
+              today={today}
+            />
+          ))}
+        </ul>
+      )}
+    </MaterialsFrame>
+  );
+}
+
+/** The heading and the line under it, above each state. T4 adds **Agregar insumo** at its right. */
+function MaterialsFrame({
+  busy = false,
+  caption,
+  children,
+}: {
+  busy?: boolean;
+  caption?: ReactNode;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="materials" aria-busy={busy || undefined}>
+      <div className="materials__head">
+        <h1 className="page__title">{t('materials.title')}</h1>
+        {caption}
+      </div>
+      {children}
+    </div>
+  );
+}

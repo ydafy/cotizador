@@ -16,6 +16,8 @@ import {
 import type { OwnerGate } from '@/features/auth/logic/owner-gate';
 import type { Env } from '@/shared/env';
 import { EnvProvider } from '@/shared/env-context';
+import { createAdminClient } from '@/shared/supabase/create-admin-client';
+import { SupabaseProvider } from '@/shared/supabase/supabase-context';
 
 import { createAppRouter, openAuth, type RouterAuth } from './router';
 import { createGatedAuth } from './session-auth';
@@ -275,9 +277,20 @@ describe('the app shell', () => {
     );
   });
 
-  test('renders Insumos with only its heading', async () => {
+  test('renders Insumos with its heading, loading until the first answer', async () => {
     const html = await renderAt('/insumos');
     expect(html).toContain('<h1 class="page__title">Insumos</h1>');
+    expect(html).toContain('Cargando tus insumos…');
+  });
+
+  test.each([
+    ['/insumos?filtro=agua', { filtro: 'agua' }],
+    ['/insumos?filtro=nada', {}],
+    ['/insumos', {}],
+  ])('%s keeps only a filter the page has', async (path, search) => {
+    const router = browserRouterAt(path);
+    await router.load();
+    expect(router.state.matches.at(-1)?.search).toEqual(search);
   });
 
   test('leaves /entrar without the top bar and the side navigation', async () => {
@@ -297,9 +310,11 @@ async function renderAt(
   await router.load();
   return renderToString(
     <EnvProvider env={TEST_ENV}>
-      <SessionContext.Provider value={{ ...OWNER_SESSION, state }}>
-        <RouterProvider router={router} />
-      </SessionContext.Provider>
+      <SupabaseProvider client={createAdminClient(TEST_ENV)}>
+        <SessionContext.Provider value={{ ...OWNER_SESSION, state }}>
+          <RouterProvider router={router} />
+        </SessionContext.Provider>
+      </SupabaseProvider>
     </EnvProvider>,
   );
 }

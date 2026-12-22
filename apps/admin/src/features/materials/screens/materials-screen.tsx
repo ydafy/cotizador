@@ -1,7 +1,17 @@
-import { useTranslation } from 'react-i18next';
+import { MaterialsView } from '../components/materials-view';
+import { useMaterials } from '../hooks/use-materials';
+import type { MaterialFilter } from '../logic/material-filter';
 
-/** Insumos: only its heading until #150 builds the section. */
-export function MaterialsScreen() {
-  const { t } = useTranslation();
-  return <h1 className="page__title">{t('materials.title')}</h1>;
+/** Insumos: every material of the company as a card (odd/tasks/admin-costs-screens.md, S2). */
+export function MaterialsScreen({
+  companyId,
+  filter,
+  onFilter,
+}: {
+  companyId: string;
+  filter: MaterialFilter;
+  onFilter: (filter: MaterialFilter) => void;
+}) {
+  const read = useMaterials(companyId);
+  return <MaterialsView read={read} filter={filter} onFilter={onFilter} />;
 }

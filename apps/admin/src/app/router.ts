@@ -8,9 +8,10 @@ import {
 } from '@tanstack/react-router';
 
 import { HomeScreen } from '@/features/home/screens/home-screen';
-import { MaterialsScreen } from '@/features/materials/screens/materials-screen';
+import { materialsSearch } from '@/features/materials/logic/material-filter';
 
 import { GatedNotFound } from './gated-not-found';
+import { MaterialsPage } from './materials-page';
 import { OwnerShell } from './shell/owner-shell';
 import { SignInLayout } from './sign-in-layout';
 
@@ -80,7 +81,8 @@ const homeRoute = createRoute({
 const materialsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'insumos',
-  component: MaterialsScreen,
+  validateSearch: materialsSearch,
+  component: MaterialsPage,
 });
 
 const routeTree = rootRoute.addChildren([
