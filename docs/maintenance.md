@@ -6,7 +6,14 @@ Nothing changes until the maintainer decides. The one exception: the agent opens
 
 ## Weekly checks
 
-1. **Dependencies.** List the open Renovate pull requests and the Dependency Dashboard issue. Report each pull request that failed CI or waits for a review. Majors and Expo SDK updates go to the `dependency-review` skill. Then run `bun audit --audit-level=high`. Report each advisory with the package, the path that pulls it in, and whether a fixed version exists. `.github/workflows/dependency-audit.yml` lists the accepted exceptions: report each one whose check date has passed.
+1. **Dependencies and code scanning.** List the open Renovate pull requests and the Dependency Dashboard issue. Report each pull request that failed CI or waits for a review. Majors and Expo SDK updates go to the `dependency-review` skill. Then run `bun audit --audit-level=high`. Report each advisory with the package, the path that pulls it in, and whether a fixed version exists. `.github/workflows/dependency-audit.yml` lists the accepted exceptions: report each one whose check date has passed. Last, read the open code scanning alerts of CodeQL and zizmor, and say for each one whether it is real:
+
+   ```bash
+   gh api "repos/ydafy/cotizador/code-scanning/alerts?state=open&per_page=100" --jq '.[] | "\(.number) \(.tool.name) \(.rule.id) \(.most_recent_instance.location.path):\(.most_recent_instance.location.start_line)"'
+   ```
+
+   A real vulnerability goes to the maintainer in the session, never to an issue ([`findings.md`](findings.md), "Report a vulnerability").
+
 2. **Issue map.** List what fell off the map that agents read. Each command prints nothing when all is well:
 
    ```bash

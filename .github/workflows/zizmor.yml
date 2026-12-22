@@ -1,0 +1,41 @@
+# Security lint of the GitHub Actions workflows with zizmor (issue #221). CodeQL's
+# default setup, a repository setting, scans the TypeScript code and the workflows.
+# The results go to the repository's Security tab, which only people with write
+# access can read, because the logs of a public repository are public. A finding
+# does not fail this job: the weekly routine reads the alerts
+# (docs/maintenance.md). The accepted exceptions are in zizmor.yml, with reasons.
+# Every third-party action is pinned to a commit with its tag in a comment;
+# scripts/ci/workflow-actions.test.ts fails otherwise. The pin also fixes the
+# zizmor version, because the action runs the newest one it knows.
+name: zizmor
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/**
+      - zizmor.yml
+  pull_request:
+    paths:
+      - .github/**
+      - zizmor.yml
+
+permissions: {}
+
+concurrency:
+  group: zizmor-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      security-events: write # Uploads the results to the Security tab.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
