@@ -11,8 +11,11 @@ export type AuthErrorKey =
   | 'timeout'
   | 'unknown';
 
-/** Asking for a code, checking it, loading the membership after sign-in, or signing out. */
-export type AuthStep = 'send' | 'verify' | 'load' | 'signOut';
+/**
+ * Asking for a code, checking it, loading the membership after sign-in,
+ * refreshing the stored session, or signing out.
+ */
+export type AuthStep = 'send' | 'verify' | 'load' | 'refresh' | 'signOut';
 
 const RATE_LIMIT_CODES = new Set([
   'over_sms_send_rate_limit',

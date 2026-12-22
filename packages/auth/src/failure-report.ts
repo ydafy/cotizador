@@ -20,10 +20,11 @@ const errorShape = z.object({
 
 const MAX_MESSAGE = 200;
 
-// Phone numbers in any grouping, JWTs, and long opaque strings (refresh tokens,
+// URLs, phone numbers in any grouping, JWTs, and long opaque strings (refresh tokens,
 // keys) never leave the device.
 const redact = (text: string): string =>
   text
+    .replace(/https?:\/\/\S+/gi, '[url]')
     .replace(/eyJ[\w-]*\.[\w-]*\.[\w-]*/g, '[token]')
     .replace(/[A-Za-z0-9_-]{24,}/g, '[token]')
     .replace(/\+?\d[\d\s().-]{2,}\d/g, '[number]')
@@ -31,7 +32,7 @@ const redact = (text: string): string =>
 
 /**
  * The safe parts of a failure: the step, the error's name, HTTP status and
- * code, and its message with every phone number and token removed.
+ * code, and its message with every URL, phone number and token removed.
  */
 export const describeFailure = (
   step: AuthStep,
@@ -50,5 +51,29 @@ export const describeFailure = (
     ...(status !== undefined ? { status } : {}),
     ...(code ? { code } : {}),
     ...(message ? { message: redact(message) } : {}),
+  };
+};
+
+/**
+ * Whether a failure is new, so checks that repeat one do not flood Sentry.
+ * Null is a success: the same failure after it is new again.
+ */
+export const newFailures = () => {
+  let last: string | null = null;
+  return (failure: string | null): boolean => {
+    const isNew = failure !== null && failure !== last;
+    last = failure;
+    return isNew;
+  };
+};
+
+/** Sends only the first report it gets. */
+export const reportOnce = (send: (report: FailureReport) => void) => {
+  let sent = false;
+  return (report: FailureReport): void => {
+    if (!sent) {
+      sent = true;
+      send(report);
+    }
   };
 };

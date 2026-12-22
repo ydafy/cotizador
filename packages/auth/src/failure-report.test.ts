@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { describeFailure } from './failure-report';
+import { describeFailure, newFailures, reportOnce } from './failure-report';
 
 const PHONE = '+525500000001';
 const TOKEN =
@@ -20,6 +20,18 @@ describe('describeFailure', () => {
       code: 'unexpected_failure',
       message: 'Unexpected failure',
     });
+  });
+
+  test('never holds a URL, which can carry a short token', () => {
+    const error = Object.assign(
+      new Error(
+        'upstream https://ref.supabase.co/auth/v1/token?refresh_token=abc123def456 failed',
+      ),
+      { status: 503 },
+    );
+    expect(describeFailure('refresh', error).message).toBe(
+      'upstream [url] failed',
+    );
   });
 
   test('never holds a phone number or a token', () => {
@@ -53,4 +65,26 @@ describe('describeFailure', () => {
   test('describes a value that is not an error', () => {
     expect(describeFailure('load', 'x')).toEqual({ step: 'load' });
   });
+});
+
+test('newFailures passes a repeated failure once, and again after a success', () => {
+  const isNew = newFailures();
+  const answers = ['down', 'down', 'other', 'other', null, 'other', null];
+  expect(answers.map(isNew)).toEqual([
+    true,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+  ]);
+});
+
+test('reportOnce sends only the first report', () => {
+  const sent: unknown[] = [];
+  const report = reportOnce((value) => sent.push(value));
+  report({ step: 'refresh', status: 502 });
+  report({ step: 'refresh', status: 503 });
+  expect(sent).toEqual([{ step: 'refresh', status: 502 }]);
 });
