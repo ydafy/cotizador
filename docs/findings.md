@@ -38,7 +38,7 @@ Record every connection as a GitHub relationship, not only as text. Both issues 
 
 If two open issues already describe the same problem, tell the maintainer which one to keep.
 
-Run the mutation for each row that fits. They do not need the relationship flags of newer `gh` versions:
+`bun run issue:new` makes these links when it opens an issue, as "Open an issue" says. For an issue that already exists, run the mutation for each row that fits. They do not need the relationship flags of newer `gh` versions:
 
 ```bash
 id() { gh issue view "$1" -R ydafy/cotizador --json id --jq .id; }
@@ -70,12 +70,11 @@ A finding is a bug or gap that is not part of the task. Open a GitHub issue with
 
 1. Search open and closed issues for a duplicate. The `--dry-run` in "Open an issue" lists the closest ones. If one covers it, comment there instead.
 2. Search for the open roadmap that owns it, as "Link an issue to its roadmap" says.
-3. Open the issue with `bun run issue:new finding`, as "Open an issue" says.
+3. Open the issue with `bun run issue:new finding`, as "Open an issue" says. Its options attach the issue to its roadmap and relate it to the connected issues.
 4. Fill "Done when" with the check or behavior that proves the fix.
 5. Pick the priority and the area, as "Pick the priority and area" says.
 6. Decide whether it blocks the launch, as "Go-live" says.
-7. Attach it to its roadmap and relate it to the connected issues, as "Link an issue to its roadmap" and "Relate two issues" say.
-8. Cite the issue number in the feature's `## Log`.
+7. Cite the issue number in the feature's `## Log`.
 
 A bug that a user of the app reports goes in the Bug form the same way, with `bun run issue:new bug`.
 
@@ -130,11 +129,10 @@ An idea is a feature, tool, or process worth doing later. It is not a defect. Re
 
 1. Search open and closed issues for a duplicate. The `--dry-run` in "Open an issue" lists the closest ones. If one covers it, comment there instead.
 2. Search for the open roadmap that owns it, as "Link an issue to its roadmap" says.
-3. Open the issue with `bun run issue:new idea`, as "Open an issue" says.
+3. Open the issue with `bun run issue:new idea`, as "Open an issue" says. Its options attach the issue to its roadmap and relate it to the connected issues.
 4. Fill "When to revisit" with the moment or trigger that makes it worth doing, such as "before go-live" or "second company".
 5. Pick the priority and the area, as "Pick the priority and area" says.
-6. Attach it to its roadmap and relate it to the connected issues, as "Link an issue to its roadmap" and "Relate two issues" say.
-7. Tell the maintainer the issue number and cite it in the feature's `## Log`.
+6. Tell the maintainer the issue number and cite it in the feature's `## Log`.
 
 An idea blocks the launch only when it fixes something that meets the "Go-live" rule. Decide it the same way.
 
@@ -172,14 +170,21 @@ Open Findings, Ideas, Bugs, and agent mistakes with `bun run issue:new`, never w
    }
    ```
 
-3. Check it with `--dry-run`. It prints the title, labels, and body without creating anything, then lists up to five open and closed issues whose titles have the summary's words. If one of them already covers it, comment there instead of opening a new one. GitHub search is fuzzy, so the list only warns. Also search with other words, such as the file or command it names:
+3. Pick the options that link the issue, by the table in "Relate two issues". A finding, idea, or bug needs `--parent` or `--no-parent`:
+
+   - `--parent <N>`: the open roadmap that covers it, as "Link an issue to its roadmap" says.
+   - `--no-parent "<reason>"`: why no roadmap covers it. Tell the maintainer too.
+   - `--blocked-by "<N>: <reason>"`: an open issue that must close first. You can repeat it.
+   - `--relates-to "<N>: <reason>"`: a connected issue. You can repeat it.
+
+4. Check it with `--dry-run`. It creates nothing. It prints the title, labels, and body, up to five open and closed issues that may be duplicates, and the links it would make. Without a parent option, it lists the open roadmaps. If an issue on the list already covers yours, comment there instead of opening a new one. The search also finds issues that use other words, but it can miss one. When GitHub refuses that search, such as after 10 in a minute, the command says that it searched only the title words. Also search for the file or command it names:
 
    ```bash
-   bun run issue:new finding --title "<short summary>" --answers <file> --dry-run
-   gh issue list -R ydafy/cotizador --state all --search "<other words>" --limit 200
+   bun run issue:new finding --title "<short summary>" --answers <file> --parent <N> --relates-to "<M>: <reason>" --dry-run
+   gh issue list -R ydafy/cotizador --state all --search "<file or command>" --limit 200
    ```
 
-4. Run the same command without `--dry-run`. It prints the new issue's URL.
+5. Run the same command without `--dry-run`. It prints the new issue's URL and each link it made, and comments each reason on the issue. If it says that some links are missing, the issue already exists. Do not run the command again. Add only the missing links by hand, as "Relate two issues" says.
 
 The command adds the form's title prefix (`[Finding]` and a space) and labels, and writes one `### <label>` heading per field, in form order. Before it calls `gh`, it refuses:
 
@@ -189,7 +194,9 @@ The command adds the form's title prefix (`[Finding]` and a space) and labels, a
 - A free-text line that starts with `###` and a space, which would read as another section.
 - A free-text answer that opens a code fence without closing it, which would hide the next sections.
 
-A field the form renders as a code block, such as a Finding's Evidence, keeps `###` lines. If `gh` fails, check the issue list before you run the command again, so you do not open the issue twice.
+Before it creates the issue, it also refuses a link to an issue that does not exist or to a pull request, a parent that is closed or has no `roadmap` label, and a `--blocked-by` issue that is closed.
+
+A field the form renders as a code block, such as a Finding's Evidence, keeps `###` lines. If `gh issue create` fails, check the issue list before you run the command again, so you do not open the issue twice.
 
 If the body of a Finding, Idea, or Bug loses its `### Priority` or `### Area` answer, the labeler leaves that label group unchanged. This happens after an edit by hand, or on an issue opened from an older form. When the issue has no label in that group yet, it comments once with the valid options. Fix the body, and the labeler runs again on the edit. When the issue already has a label in that group, the label stands and the labeler does not comment. A `### ` line inside a code block, such as in Evidence, is not a heading.
 
@@ -211,9 +218,9 @@ The roadmaps are the map of the work. An issue outside them gets fixed alone, or
    gh api --paginate repos/ydafy/cotizador/issues/<parent>/sub_issues --jq '.[] | "\(.number) \(.state) \(.title)"'
    ```
 
-3. Attach the issue as a sub-issue of the most specific roadmap that covers it, as "Relate two issues" says. An issue has one parent. For example, an issue about the panel goes under the panel's roadmap, not under the pilot's.
+3. Attach the issue to the most specific roadmap that covers it, with `--parent` when you open it, or as "Relate two issues" says when it already exists. An issue has one parent. For example, an issue about the panel goes under the panel's roadmap, not under the pilot's.
 4. If an item of the roadmap connects with the issue, relate the two.
-5. If no roadmap covers it, comment `No roadmap: <reason>` on the issue and tell the maintainer. Do not open a roadmap without the maintainer's decision.
+5. If no roadmap covers it, open it with `--no-parent "<reason>"`, which comments the reason, and tell the maintainer. On an issue that already exists, comment `No roadmap: <reason>` yourself. Do not open a roadmap without the maintainer's decision.
 
 List the open issues without a parent, which include the top-level roadmaps:
 
