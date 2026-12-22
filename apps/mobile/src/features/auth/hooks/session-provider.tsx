@@ -5,15 +5,22 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 
-import { useSupabase } from '@/shared/supabase/supabase-context';
+import {
+  useReplaceSupabase,
+  useSupabase,
+} from '@/shared/supabase/supabase-context';
 
 import { resolveMember, signOut } from '@cotizador/auth/auth-api';
 import { reportAuthFailure } from '../lib/report-auth-failure';
+import { appReturn } from '../logic/app-return';
+import { AUTO_RETRY_MS, waitsForNetwork } from '../logic/auto-retry';
+import { followSession } from '../logic/follow-session';
 import {
   initialSession,
   sessionReducer,
@@ -33,35 +40,57 @@ const SessionContext = createContext<SessionValue | null>(null);
 
 /**
  * Follows the Auth session and resolves the signed-in user's membership with
- * claim_invitation() on every sign-in and app start, so a removed seller loses
- * access on the next start (S4). Render it inside SupabaseProvider.
+ * claim_invitation() on every sign-in and app start. It checks again, without
+ * leaving the screen, when the user comes back to the app and on a token
+ * refresh, so a removed seller loses access then. A stored session that cannot
+ * reach Auth stays `loading`. Render it inside SupabaseProvider.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const client = useSupabase();
+  const replaceClient = useReplaceSupabase();
   const [model, dispatch] = useReducer(sessionReducer, initialSession);
   const { userId, generation, attempt } = model;
+  // The failure already reported, so checks that repeat it do not flood Sentry.
+  const reportedError = useRef<string | null>(null);
+
+  useEffect(
+    () =>
+      followSession(client.auth, {
+        onSession: (sessionUserId) => {
+          dispatch({ type: 'session', userId: sessionUserId });
+        },
+        onTokenRefreshed: () => {
+          dispatch({ type: 'recheck' });
+        },
+        onUnreachable: replaceClient,
+      }),
+    [client, replaceClient],
+  );
 
   useEffect(() => {
-    // Supabase calls inside this callback can deadlock the client, so it only
-    // records the user; the effect below makes the calls.
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      dispatch({ type: 'session', userId: session?.user.id ?? null });
+    let wasInBackground = AppState.currentState === 'background';
+    const subscription = AppState.addEventListener('change', (state) => {
+      const next = appReturn(wasInBackground, state);
+      wasInBackground = next.wasInBackground;
+      if (next.returned) {
+        dispatch({ type: 'recheck' });
+      }
     });
     return () => {
-      subscription.unsubscribe();
+      subscription.remove();
     };
-  }, [client]);
+  }, []);
 
   useEffect(() => {
     let active = true;
     if (userId) {
       void resolveMember(client).then((result) => {
-        if (result.kind === 'failed') {
+        const error = result.kind === 'failed' ? result.error : null;
+        if (result.kind === 'failed' && error !== reportedError.current) {
           reportAuthFailure(result.report);
         }
+        reportedError.current = error;
         if (active) {
           dispatch({ type: 'resolved', generation, attempt, result });
         }
@@ -71,6 +100,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [client, userId, generation, attempt]);
+
+  // Each failed answer is a new `model`, so the next check is scheduled again.
+  useEffect(() => {
+    if (!waitsForNetwork(sessionState(model))) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      dispatch({ type: 'recheck' });
+    }, AUTO_RETRY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [model]);
 
   // A sign-out that worked leaves for the sign-in screen even when Auth never
   // reported SIGNED_OUT, such as after a partial storage cleanup. One that

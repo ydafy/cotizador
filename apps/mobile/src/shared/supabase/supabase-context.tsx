@@ -1,7 +1,9 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react';
@@ -9,47 +11,63 @@ import { AppState } from 'react-native';
 
 import { useEnv } from '../env-context';
 
-import { createSupabaseClient } from './client';
+import { createSessionStorage, createSupabaseClient } from './client';
+import { refreshInForeground } from './foreground-refresh';
 import type { AppSupabaseClient } from './types';
 
-const SupabaseContext = createContext<AppSupabaseClient | null>(null);
+interface SupabaseValue {
+  client: AppSupabaseClient;
+  replaceClient: () => void;
+}
+
+const SupabaseContext = createContext<SupabaseValue | null>(null);
 
 /**
- * Creates the client once and refreshes the session only while the app is in
- * the foreground, as Supabase's Expo guide shows. Render it inside EnvProvider.
+ * Owns the app's one client: refreshes its session only in the foreground, and
+ * replaces it when the session provider asks. Render it inside EnvProvider.
  */
 export function SupabaseProvider({ children }: { children: ReactNode }) {
   const env = useEnv();
-  const [client] = useState(() => createSupabaseClient(env));
+  const [storage] = useState(createSessionStorage);
+  const [client, setClient] = useState(() =>
+    createSupabaseClient(env, storage),
+  );
 
-  useEffect(() => {
-    const refreshWhile = (active: boolean) => {
-      if (active) {
-        void client.auth.startAutoRefresh();
-      } else {
-        void client.auth.stopAutoRefresh();
-      }
-    };
-    refreshWhile(AppState.currentState === 'active');
-    const subscription = AppState.addEventListener('change', (state) => {
-      refreshWhile(state === 'active');
-    });
-    return () => {
-      subscription.remove();
-    };
-  }, [client]);
+  useEffect(() => refreshInForeground(client.auth, AppState), [client]);
+
+  const replaceClient = useCallback(() => {
+    // Stops its refresh timers and drops its listeners.
+    void client.auth.dispose();
+    setClient(createSupabaseClient(env, storage));
+  }, [client, env, storage]);
+  const value = useMemo(
+    () => ({ client, replaceClient }),
+    [client, replaceClient],
+  );
 
   return (
-    <SupabaseContext.Provider value={client}>
+    <SupabaseContext.Provider value={value}>
       {children}
     </SupabaseContext.Provider>
   );
 }
 
-export function useSupabase(): AppSupabaseClient {
-  const client = useContext(SupabaseContext);
-  if (!client) {
+function useSupabaseValue(): SupabaseValue {
+  const value = useContext(SupabaseContext);
+  if (!value) {
     throw new Error('useSupabase must be used inside SupabaseProvider');
   }
-  return client;
+  return value;
+}
+
+export function useSupabase(): AppSupabaseClient {
+  return useSupabaseValue().client;
+}
+
+/**
+ * Swaps the client for a new one over the same stored session. Only for the
+ * session provider while it waits for the network (follow-session.ts).
+ */
+export function useReplaceSupabase(): () => void {
+  return useSupabaseValue().replaceClient;
 }
