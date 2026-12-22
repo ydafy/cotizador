@@ -99,6 +99,8 @@ export function NewQuoteScreen({
   // How far the top of the floating summary sits from the bottom of the screen.
   const [dockClearance, setDockClearance] = useState(0);
   const dockSpace = keyboardVisible ? 0 : dockClearance;
+  // The screen's height, which ends at the tab bar when there is one.
+  const [frameHeight, setFrameHeight] = useState(0);
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentRef = useRef<HostInstance>(null);
@@ -312,6 +314,7 @@ export function NewQuoteScreen({
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       onLayout={(event) => {
         screenHeight.current = event.nativeEvent.layout.height;
+        setFrameHeight(event.nativeEvent.layout.height);
       }}
     >
       {/* The header is dark blue in both modes, so the status bar text is always light. */}
@@ -517,6 +520,7 @@ export function NewQuoteScreen({
           priceText={t('quote.summary.pricePending')}
           priceHint={t('quote.summary.pricePendingHint')}
           openLabel={t('quote.summary.open')}
+          screenHeight={frameHeight}
           onClearanceChange={setDockClearance}
           onOpen={
             catalogEmpty

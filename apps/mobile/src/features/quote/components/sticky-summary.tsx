@@ -1,14 +1,21 @@
 import { typography } from '@cotizador/design-tokens';
 import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Icon } from '@/shared/ui/icon';
 import { ReadyMark } from '@/shared/ui/illustrations/ready-mark';
 import { Sillar } from '@/shared/ui/sillar';
 
-import { dockBottom, dockClearance } from '../logic/dock-layout';
+import {
+  dockBottom,
+  dockClearance,
+  spaceBelowScreen,
+} from '../logic/dock-layout';
 
 /** Touch targets of ADR 0008. */
 const MIN_TOUCH = 44;
@@ -21,8 +28,9 @@ export type SummaryGuide =
 
 /**
  * The summary floating at the bottom of the quote (the artboard's `.q-sum`),
- * a chamfered inverse dock inset from the edges of the screen (T6), above the
- * safe area or a bar under it. It reports how far its top sits from the
+ * a chamfered inverse dock inset from the edges of the screen (T6), a small
+ * gap above the tab bar when the screen ends at it, or above the safe area
+ * when nothing is under the screen. It reports how far its top sits from the
  * bottom of the screen, so the scroll content can end above it. Its top line names the next missing item and jumps to
  * it, or says the quote is ready. Below, what was chosen and the price, which
  * says "Precio pendiente" until a tariff exists (S3). Tapping it opens the
@@ -37,7 +45,7 @@ export function StickySummary({
   priceHint,
   openLabel,
   onOpen,
-  bottomOffset = 0,
+  screenHeight,
   onClearanceChange,
 }: {
   guide: SummaryGuide;
@@ -49,17 +57,22 @@ export function StickySummary({
   openLabel: string;
   /** Undefined when the summary cannot open, such as with no mix designs. */
   onOpen?: () => void;
-  /** The height of a bar under the dock, such as a tab bar; 0 for none. */
-  bottomOffset?: number;
+  /**
+   * The height of the screen's frame the dock floats in, which ends at the
+   * tab bar when there is one; 0 until it is measured.
+   */
+  screenHeight: number;
   /** The distance from the bottom of the screen to the top of the dock. */
   onClearanceChange?: (clearance: number) => void;
 }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const frame = useSafeAreaFrame();
   const [height, setHeight] = useState(0);
+  // The tab bar already pads the safe area, so the dock adds it only with no bar.
   const bottom = dockBottom({
     safeAreaBottom: insets.bottom,
-    bottomOffset,
+    spaceBelow: spaceBelowScreen({ frameHeight: frame.height, screenHeight }),
     gap: theme.spacing.s,
     minGap: theme.spacing.m,
   });
