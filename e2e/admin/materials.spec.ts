@@ -3,8 +3,10 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { blockExternalTraffic } from './block-external-traffic';
 import {
   failMaterials,
+  fakeMaterialId,
   fakeMaterials,
   fakeOwnerSession,
+  holdMaterials,
   type FakeMaterial,
 } from './fake-owner-session';
 
@@ -374,4 +376,90 @@ test('at local midnight a scheduled price becomes the current one', async ({
   await expect(page.getByText('$38.00', { exact: true })).toBeVisible();
   await page.clock.runFor(31_000);
   await expect(page.getByText('$41.00', { exact: true })).toBeVisible();
+});
+
+const heading = (page: Page) =>
+  page.getByRole('heading', { level: 1, name: 'Insumos' });
+
+test('retrying a failed first load keeps the focus, then moves it to the heading', async ({
+  page,
+  baseURL,
+}) => {
+  const panel = await open(page, baseURL, { width: 1280 });
+  await failMaterials(page, 'server');
+  await panel.goto();
+  const retry = page.getByRole('button', { name: 'Reintentar' });
+  await retry.focus();
+
+  await fakeMaterials(page, MATERIALS);
+  const { held, release } = await holdMaterials(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => held.length).toBe(1);
+  await expect(retry).toBeFocused();
+  await expect(retry).toBeDisabled();
+
+  await release();
+  await expect(grid(page).getByRole('listitem')).toHaveCount(9);
+  await expect(heading(page)).toBeFocused();
+});
+
+test('a refresh retry that works moves the focus to the heading, unless it went elsewhere', async ({
+  page,
+  baseURL,
+}) => {
+  const panel = await open(page, baseURL, { width: 1280 });
+  await fakeMaterials(page, MATERIALS);
+  await panel.goto();
+  await expect(grid(page).getByRole('listitem')).toHaveCount(9);
+  const retry = page.getByRole('button', { name: 'Reintentar' });
+
+  await failMaterials(page, 'server');
+  await showTab(page);
+  await retry.focus();
+  await fakeMaterials(page, MATERIALS);
+  await page.keyboard.press('Enter');
+  await expect(retry).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
+
+  await failMaterials(page, 'server');
+  await showTab(page);
+  await retry.focus();
+  await fakeMaterials(page, MATERIALS);
+  const { held, release } = await holdMaterials(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => held.length).toBe(1);
+  await chip(page, 'Todos · 9').focus();
+  await release();
+  await expect(retry).toHaveCount(0);
+  await expect(chip(page, 'Todos · 9')).toBeFocused();
+});
+
+test('a kind with no materials leaves the address once the list loaded', async ({
+  page,
+  baseURL,
+}) => {
+  const id = fakeMaterialId(0);
+  const panel = await open(page, baseURL, {
+    width: 1280,
+    path: `/insumos?filtro=otros&insumo=${id}`,
+  });
+  await failMaterials(page, 'server');
+  await panel.goto();
+  // Nothing says yet which kinds there are.
+  await expect(
+    page.getByRole('button', { name: 'Reintentar', includeHidden: true }),
+  ).not.toHaveCount(0);
+  await expect(page).toHaveURL(/filtro=otros/);
+
+  await fakeMaterials(page, MATERIALS);
+  const { held, release } = await holdMaterials(page);
+  await page.reload();
+  await expect.poll(() => held.length).toBe(1);
+  await expect(page).toHaveURL(/filtro=otros/);
+  await release();
+  await expect(page).toHaveURL(new RegExp(`/insumos\\?insumo=${id}$`));
+
+  await page.goto('/insumos?filtro=otros');
+  await expect(page).toHaveURL(/\/insumos$/);
+  await expect(chip(page, 'Todos · 9')).toBeChecked();
 });

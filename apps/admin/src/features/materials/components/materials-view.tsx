@@ -3,10 +3,9 @@ import { materialOverviews } from '@cotizador/costs/material-overview';
 import type { Material, MaterialPrice } from '@cotizador/costs/material-rows';
 import { REVIEW_AFTER_DAYS } from '@cotizador/costs/price-review';
 import { trendSpan } from '@cotizador/costs/price-trend';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '@/shared/ui/button';
 import { Notice } from '@/shared/ui/notice';
 import { OptionGroup } from '@/shared/ui/option-group';
 import type { LiveRead } from '@/shared/use-live-read';
@@ -20,6 +19,10 @@ import {
 } from '../logic/material-filter';
 import { MaterialCard } from './material-card';
 import { MaterialsSkeleton } from './materials-skeleton';
+import { RetryButton } from './retry-button';
+
+/** The page's heading, which takes the focus when what held it is gone. */
+export const MATERIALS_TITLE_ID = 'materials-title';
 
 export type MaterialsRead = LiveRead<
   { materials: Material[]; prices: MaterialPrice[] },
@@ -43,6 +46,20 @@ export function MaterialsView({
   const { t } = useTranslation();
   const labels = useMaterialLabels();
   const { data, error, loading, today, retry } = read;
+  const overviews = data
+    ? materialOverviews(data.value.materials, data.value.prices, today)
+    : [];
+  const options = materialFilterOptions(overviews);
+  const chosen = shownFilter(filter, options);
+
+  // The address says what the page shows, once the list says which kinds have
+  // a chip. It asks again only while they differ.
+  const correction = data && chosen !== filter ? chosen : null;
+  useEffect(() => {
+    if (correction) {
+      onFilter(correction);
+    }
+  }, [correction, onFilter]);
 
   if (!data) {
     return error ? (
@@ -51,7 +68,13 @@ export function MaterialsView({
           tone="danger"
           role="alert"
           title={t('materials.loadFailed')}
-          action={<Button onClick={retry}>{t('materials.retry')}</Button>}
+          action={
+            <RetryButton
+              retry={retry}
+              loading={loading}
+              nextFocusId={MATERIALS_TITLE_ID}
+            />
+          }
         >
           <p className="notice__text">{t(`costs.materials.errors.${error}`)}</p>
         </Notice>
@@ -70,7 +93,7 @@ export function MaterialsView({
     );
   }
 
-  const { materials, prices } = data.value;
+  const { materials } = data.value;
   const staleNotice = error ? (
     <Notice
       tone="danger"
@@ -78,9 +101,11 @@ export function MaterialsView({
       role="status"
       title={t('materials.refreshFailed')}
       action={
-        <Button onClick={retry} disabled={loading} focusableWhenDisabled>
-          {t('materials.retry')}
-        </Button>
+        <RetryButton
+          retry={retry}
+          loading={loading}
+          nextFocusId={MATERIALS_TITLE_ID}
+        />
       }
     >
       <p className="notice__text">
@@ -107,9 +132,6 @@ export function MaterialsView({
     );
   }
 
-  const overviews = materialOverviews(materials, prices, today);
-  const options = materialFilterOptions(overviews);
-  const chosen = shownFilter(filter, options);
   const shown = filterMaterials(overviews, chosen);
   // Every material, not only the shown ones, so a filter never redraws a line.
   const span = trendSpan(
@@ -182,7 +204,9 @@ function MaterialsFrame({
   return (
     <div className="materials" aria-busy={busy || undefined}>
       <div className="materials__head">
-        <h1 className="page__title">{t('materials.title')}</h1>
+        <h1 id={MATERIALS_TITLE_ID} className="page__title" tabIndex={-1}>
+          {t('materials.title')}
+        </h1>
         {caption}
       </div>
       {children}

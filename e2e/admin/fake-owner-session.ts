@@ -95,6 +95,9 @@ export interface FakeMaterial {
 const fakeId = (group: string, index: number) =>
   `00000000-0000-4000-8000-${group}${String(index).padStart(8, '0')}`;
 
+/** The id of the material at `index` of the list given to fakeMaterials. */
+export const fakeMaterialId = (index: number) => fakeId('b000', index);
+
 /**
  * Answers the reads of the materials and their prices, as rows of the Data
  * API. Call it again to change what the next read gets.
@@ -107,7 +110,7 @@ export const fakeMaterials = async (
     `${SUPABASE_URL}/rest/v1/materials?*`,
     answer(
       materials.map(({ name, kind }, index) => ({
-        id: fakeId('b000', index),
+        id: fakeMaterialId(index),
         name,
         kind,
         quantity_unit: 'kg',
@@ -124,7 +127,7 @@ export const fakeMaterials = async (
         )
         .map(({ material, validFrom, cents, unit, bagKg }, index) => ({
           id: fakeId('c000', index),
-          material_id: fakeId('b000', material),
+          material_id: fakeMaterialId(material),
           price_before_iva_cents: cents,
           purchase_unit: unit,
           bag_kg: bagKg ?? null,
@@ -144,4 +147,24 @@ export const failMaterials = async (
       ? route.abort('internetdisconnected')
       : route.fulfill({ status: 500, json: {}, headers: CORS }),
   );
+};
+
+/** Holds the reads of the materials until `release`, which answers them and any later one. */
+export const holdMaterials = async (page: Page) => {
+  const held: Route[] = [];
+  let released = false;
+  await page.route(`${SUPABASE_URL}/rest/v1/materials?*`, (route) => {
+    if (released) {
+      return route.fallback();
+    }
+    held.push(route);
+    return undefined;
+  });
+  return {
+    held,
+    release: () => {
+      released = true;
+      return Promise.all(held.map((route) => route.fallback()));
+    },
+  };
 };

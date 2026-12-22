@@ -1,17 +1,22 @@
 import { formatCents } from '@cotizador/costs/amounts';
 import type { MaterialOverview } from '@cotizador/costs/material-overview';
 import { drawsLine } from '@cotizador/costs/price-trend';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { Icon } from '@/shared/ui/icon';
 
 import { useMaterialLabels } from '../hooks/use-material-labels';
+import { searchForMaterial } from '../logic/material-filter';
 import { PriceTrendLine } from './price-trend-line';
+
+/** Where the focus returns when the material's drawer closes. */
+export const materialLinkId = (materialId: string) => `material-${materialId}`;
 
 /**
  * One material of the grid: its kind, its current price before IVA, the trend
- * and how old the price is. It opens nothing until the drawer exists (T3),
- * which turns the name into the link that covers the card.
+ * and how old the price is. Its name is a link that covers the card and opens
+ * the drawer with the history (S3).
  */
 export function MaterialCard({
   overview,
@@ -40,10 +45,26 @@ export function MaterialCard({
   return (
     <li className="sillar material-card">
       <div className="material-card__head">
-        <h2 className="material-card__name">{material.name}</h2>
-        <span className="pill pill--outline">
-          {t(`costs.materials.kinds.${material.kind}`)}
-        </span>
+        <div className="material-card__heading">
+          <h2 className="material-card__name">
+            <Link
+              id={materialLinkId(material.id)}
+              className="material-card__link"
+              to="/insumos"
+              search={(search) => searchForMaterial(search, material.id)}
+              state={{ openedFromList: true }}
+              // The grid stays where it is behind the drawer.
+              resetScroll={false}
+              activeProps={{ 'aria-current': true }}
+            >
+              {material.name}
+            </Link>
+          </h2>
+          <span className="pill pill--outline">
+            {t(`costs.materials.kinds.${material.kind}`)}
+          </span>
+        </div>
+        <Icon name="chev" />
       </div>
       {current && trend ? (
         <>

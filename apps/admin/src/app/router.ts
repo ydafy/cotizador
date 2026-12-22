@@ -110,6 +110,10 @@ export function createAppRouter({
 }
 
 declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The list pushed this entry to open a drawer, so closing it goes back. */
+    openedFromList?: boolean;
+  }
   interface Register {
     router: ReturnType<typeof createAppRouter>;
   }

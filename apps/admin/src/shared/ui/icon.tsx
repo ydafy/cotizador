@@ -56,6 +56,19 @@ const PATHS = {
     </>
   ),
   cal: <path d="M3 5h14v12H3zM3 8.5h14M7 3v4M13 3v4" strokeWidth="1.6" />,
+  x: <path d="M4.5 4.5l11 11M15.5 4.5l-11 11" strokeWidth="2" />,
+  check: <path d="M3 10.5l4.5 4.5L17 5" strokeWidth="2" />,
+  hist: (
+    <>
+      <path d="M4 10a6 6 0 1 0 1.8-4.3" strokeWidth="1.8" />
+      <path d="M3.5 3v4h4" strokeWidth="1.8" />
+    </>
+  ),
+  up: <path d="M10 16V4M5 9l5-5 5 5" strokeWidth="2" />,
+  down: <path d="M10 4v12M5 11l5 5 5-5" strokeWidth="2" />,
+  chev: <path d="M7 4l6 6-6 6" strokeWidth="2" />,
+  chevDown: <path d="M4 7l6 6 6-6" strokeWidth="2" />,
+  chevUp: <path d="M4 13l6-6 6 6" strokeWidth="2" />,
   lock: <path d="M4 9h12v8H4zM7 9V6a3 3 0 0 1 6 0v3" strokeWidth="1.8" />,
 } as const;
 

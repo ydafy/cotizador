@@ -21,6 +21,8 @@ type FilterSlug = (typeof FILTER_SLUGS)[keyof typeof FILTER_SLUGS];
 /** The search params of `/insumos`. */
 export interface MaterialsSearch {
   filtro?: FilterSlug | undefined;
+  /** The id of the material whose drawer is open. It can be one that does not exist. */
+  insumo?: string | undefined;
 }
 
 const FILTER_KEYS = [
@@ -39,16 +41,41 @@ export const materialFilterFromSearch = (search: {
 }): MaterialFilter =>
   FILTER_KEYS.find((key) => FILTER_SLUGS[key] === search.filtro) ?? 'all';
 
-export const searchForFilter = (filter: MaterialFilter): MaterialsSearch => ({
+/** Only the filter's param: spread it over the others of the address. */
+export const searchForFilter = (
+  filter: MaterialFilter,
+): Pick<MaterialsSearch, 'filtro'> => ({
   // An explicit undefined replaces an unknown value of the address: the router
   // merges this over what it read.
   filtro: filter === 'all' ? undefined : FILTER_SLUGS[filter],
 });
 
+/** The address with the drawer of a material open, or with none (null). */
+export const searchForMaterial = <Search extends object>(
+  search: Search,
+  materialId: string | null,
+): Omit<Search, 'insumo'> & Pick<MaterialsSearch, 'insumo'> => ({
+  ...search,
+  insumo: materialId ?? undefined,
+});
+
+// A value that is no id stays as text: the drawer opens and says that the
+// material is not there.
+const materialIdFromSearch = (insumo: unknown): string | null => {
+  if (insumo === undefined || insumo === '') {
+    return null;
+  }
+  return typeof insumo === 'string' ? insumo : JSON.stringify(insumo);
+};
+
 /** Validates the route's search params (src/app/router.ts). */
 export const materialsSearch = (
   search: Record<string, unknown>,
-): MaterialsSearch => searchForFilter(materialFilterFromSearch(search));
+): MaterialsSearch =>
+  searchForMaterial(
+    searchForFilter(materialFilterFromSearch(search)),
+    materialIdFromSearch(search.insumo),
+  );
 
 type Filterable = Pick<MaterialOverview, 'needsReview'> & {
   material: Pick<Material, 'kind'>;

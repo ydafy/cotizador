@@ -45,7 +45,7 @@ describe('liveReadReducer', () => {
     });
   });
 
-  test('a first failure has no data; a retry shows loading again, not the old error', () => {
+  test('a first failure has no data and stays while a retry runs, so its button keeps the focus', () => {
     const failure = after(started(1), failed(1));
     expect(failure).toMatchObject({
       data: null,
@@ -54,7 +54,7 @@ describe('liveReadReducer', () => {
     });
     expect(liveReadReducer(failure, started(2))).toMatchObject({
       data: null,
-      error: null,
+      error: 'network',
       loading: true,
     });
   });

@@ -3,6 +3,11 @@
  * the side navigation and the main area. Sizes come from the layout tokens of
  * @cotizador/design-tokens (odd/tasks/admin-auth.md, S7).
  */
+:root {
+  /* The side navigation at this window size. The side panel starts after it. */
+  --shell-nav-width: var(--layout-nav-width);
+}
+
 .app-shell {
   display: grid;
   grid-template-rows: var(--layout-header-height) minmax(0, 1fr);
@@ -11,7 +16,7 @@
 
 .app-shell__workspace {
   display: grid;
-  grid-template-columns: var(--layout-nav-width) minmax(0, 1fr);
+  grid-template-columns: var(--shell-nav-width) minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -64,8 +69,8 @@
 
 /* Below breakpoint.wide (shell-breakpoint.test.ts ties the width to the token). */
 @media (width < 1280px) {
-  .app-shell__workspace {
-    grid-template-columns: var(--layout-rail-width) minmax(0, 1fr);
+  :root {
+    --shell-nav-width: var(--layout-rail-width);
   }
 
   .side-nav {
