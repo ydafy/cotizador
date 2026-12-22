@@ -31,8 +31,13 @@ jobs:
         with:
           bun-version-file: package.json
       # Reads bun.lock directly; no install needed.
-      # No accepted exceptions. An exception is an --ignore=<GHSA-id> flag on this
-      # line, with a comment above it naming the advisory, why it does not apply
-      # or cannot be fixed yet, and the date to check it again
-      # (.agents/skills/dependency-review).
-      - run: bun audit --audit-level=high
+      # An exception is an --ignore=<GHSA-id> flag on this line, with a comment
+      # above it naming the advisory, why it does not apply or cannot be fixed
+      # yet, and the date to check it again (.agents/skills/dependency-review).
+      #
+      # GHSA-rwwr-mcmf-whxp: plist below 5.0.1 can exhaust memory in parseBinary,
+      # its binary property-list parser. It does not apply: plist 3.1.1, which
+      # Expo pulls in through xcode and simple-plist, has no binary parser. The
+      # fixed major is outside the range simple-plist accepts. Check again on
+      # 2027-01-21, and remove the flag once bun.lock has no plist below 5.0.1.
+      - run: bun audit --audit-level=high --ignore=GHSA-rwwr-mcmf-whxp
