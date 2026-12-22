@@ -28,7 +28,7 @@ import {
   loadMixMaterials,
   saveMixDesign,
   setMixDesignArchived,
-} from '../src/features/mix-designs/lib/mix-designs-api';
+} from '@cotizador/costs/mix-designs-api';
 import { parsePhone } from '../src/shared/phone';
 import { createAppClient } from '../src/shared/supabase/create-app-client';
 import {

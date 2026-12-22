@@ -30,7 +30,7 @@ import { WarningLine } from '@/shared/ui/warning-line';
 import type { SubmitGuard } from '@/shared/submit-guard';
 
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
-import type { MixDesignFailure } from '../lib/mix-designs-api';
+import type { MixDesignFailure } from '@cotizador/costs/mix-designs-api';
 
 /**
  * The mix design form (S5): name, f'c, slump, TMA and the lines, each a

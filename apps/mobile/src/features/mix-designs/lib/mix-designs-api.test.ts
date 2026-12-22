@@ -10,7 +10,7 @@ import {
   loadMixMaterials,
   saveMixDesign,
   setMixDesignArchived,
-} from './mix-designs-api';
+} from '@cotizador/costs/mix-designs-api';
 
 const COMPANY = '0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a';
 const MIX = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
