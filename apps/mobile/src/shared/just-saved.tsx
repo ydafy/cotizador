@@ -25,8 +25,8 @@ const JustSavedContext = createContext<JustSavedValue | null>(null);
 
 /**
  * Holds what a new form just saved, so the list the owner comes back to
- * names it in a notice and marks its row (S9). One per stack, so another
- * tab's list never shows it.
+ * marks its row (S9); a toast names it (S14). One per stack, so another tab's
+ * list never marks it.
  */
 export function JustSavedProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<JustSaved | null>(null);

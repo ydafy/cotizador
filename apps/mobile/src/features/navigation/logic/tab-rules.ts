@@ -34,15 +34,31 @@ export const startScreenFor = (role: CompanyRole): StartScreen =>
 export type ReportedSetupMode = 'checking' | 'setup' | 'ready' | 'failed';
 
 /**
+ * Whether the focused route, as expo-router's `useSegments()` gives it, is in
+ * the first tab, the `(home)` stack, whose home reports the setup mode. Before
+ * the segments name a tab, the tabs are opening on the first one.
+ */
+export const isFirstTab = (segments: readonly string[]): boolean =>
+  segments[1] === undefined || segments[1] === '(home)';
+
+/**
  * Whether the tab bar shows (S4): an owner sees none while setting up the
- * plant, nor before the home knows, so the tabs never flash in. A first read
- * that failed shows it, so the owner still reaches the other tabs. A seller
- * never sees setup mode.
+ * plant. Before the home knows, it hides only on the first tab, whose home is
+ * about to report, so the tabs never flash in; in any other tab, such as after
+ * a cold start there, nothing would report, so it shows. A first read that
+ * failed shows it, so the owner still reaches the other tabs. A seller never
+ * sees setup mode.
  */
 export const showsTabBar = (
   role: CompanyRole,
   mode: ReportedSetupMode,
-): boolean => role !== 'owner' || mode === 'ready' || mode === 'failed';
+  onFirstTab: boolean,
+): boolean => {
+  if (role !== 'owner') {
+    return true;
+  }
+  return mode === 'checking' ? !onFirstTab : mode !== 'setup';
+};
 
 // A form's route under either stack: `materials/new`, `materials/[id]/price`,
 // `mix-designs/new` and `mix-designs/[id]/edit`.

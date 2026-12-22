@@ -13,13 +13,10 @@ import {
 import { MixDesignFormScreen } from '@/features/mix-designs/screens/mix-design-form-screen';
 import { NewMixDesignScreen } from '@/features/mix-designs/screens/new-mix-design-screen';
 import { goAfterSave } from '@/features/navigation/lib/go-after-save';
+import { originParams } from '@/features/navigation/logic/mix-design-origin';
 import { returnAfterSave } from '@/features/navigation/logic/save-return';
 import { useAnnounceSaved } from '@/shared/just-saved';
 
-const onSavedCopy = (id: string) => {
-  // A copy opens on its detail, not on the mix design it was copied from.
-  router.replace({ pathname: '/mix-designs/[id]', params: { id } });
-};
 const onCancel = () => {
   router.back();
 };
@@ -28,8 +25,9 @@ const onAddPrice = (id: string) => {
 };
 
 /**
- * A new mix design; with `from`, a copy of that one (Duplicar); with
- * `flow=setup`, opened from the wizard.
+ * A new mix design; with `from`, a copy of that one (Duplicar), and with
+ * `origin=home`, a copy of one opened from the home; with `flow=setup`, opened
+ * from the wizard.
  */
 export default function NewMixDesign() {
   const session = useMember();
@@ -45,7 +43,13 @@ export default function NewMixDesign() {
       mode="duplicate"
       companyId={session.member.companyId}
       mixDesignId={from}
-      onSaved={onSavedCopy}
+      onSaved={(id) => {
+        // A copy opens on its detail, not on the mix design it was copied from.
+        router.replace({
+          pathname: '/mix-designs/[id]',
+          params: { id, ...originParams(params.origin) },
+        });
+      }}
       onCancel={onCancel}
       onAddPrice={onAddPrice}
     />

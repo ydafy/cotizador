@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMember } from '@/features/auth/hooks/session-provider';
 import { HomeScreen } from '@/features/home/screens/home-screen';
 import { useReportSetupMode } from '@/features/navigation/hooks/setup-mode-context';
+import { originParams } from '@/features/navigation/logic/mix-design-origin';
 import { startScreenFor } from '@/features/navigation/logic/tab-rules';
 import { MemberNewQuote } from '@/features/quote/screens/member-new-quote';
 import { canSetUpPlant } from '@/features/setup/logic/setup-rules';
@@ -20,7 +21,10 @@ const openMaterials = () => {
   router.push('/materials');
 };
 const openMixDesign = (id: string) => {
-  router.push({ pathname: '/mix-designs/[id]', params: { id } });
+  router.push({
+    pathname: '/mix-designs/[id]',
+    params: { id, ...originParams('home') },
+  });
 };
 const openMixDesigns = () => {
   router.push('/mix-designs');

@@ -11,14 +11,18 @@ import {
   parseMixDesignId,
 } from '@/features/mix-designs/logic/mix-design-rules';
 import { MixDesignScreen } from '@/features/mix-designs/screens/mix-design-screen';
+import {
+  mixDesignBackTarget,
+  originParams,
+} from '@/features/navigation/logic/mix-design-origin';
 
 export default function MixDesign() {
   const session = useMember();
   const params = useLocalSearchParams();
-  // In the Catálogo tab the list is the tab's first screen.
-  const backTo = useSegments().includes('(catalog)')
-    ? '/catalog'
-    : '/mix-designs';
+  const backTo = mixDesignBackTarget({
+    origin: params.origin,
+    inCatalog: useSegments().includes('(catalog)'),
+  });
   // A link may carry anything; only a uuid opens a mix design.
   const id = parseMixDesignId(params.id);
   if (!session || !canManageMixDesigns(session.member.role)) {
@@ -38,7 +42,10 @@ export default function MixDesign() {
         router.push({ pathname: '/mix-designs/[id]/edit', params: { id } });
       }}
       onDuplicate={() => {
-        router.push({ pathname: '/mix-designs/new', params: { from: id } });
+        router.push({
+          pathname: '/mix-designs/new',
+          params: { from: id, ...originParams(params.origin) },
+        });
       }}
       onAddPrice={(materialId) => {
         router.push({

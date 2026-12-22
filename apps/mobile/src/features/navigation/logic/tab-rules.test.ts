@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import { isFormRoute, showsTabBar, startScreenFor, tabsFor } from './tab-rules';
+import {
+  isFirstTab,
+  isFormRoute,
+  showsTabBar,
+  startScreenFor,
+  tabsFor,
+} from './tab-rules';
 
 describe('tabsFor (S6, L7: the tabs each role sees)', () => {
   test('an owner sees Inicio, Catálogo, Equipo and Perfil, in that order', () => {
@@ -23,22 +29,55 @@ describe('startScreenFor (S6, L7: the root of the first tab)', () => {
 });
 
 describe('showsTabBar (S4: no tabs while the owner sets up the plant)', () => {
-  test('an owner sees no tab bar while setting up or until the home knows', () => {
-    expect(showsTabBar('owner', 'setup')).toBe(false);
-    expect(showsTabBar('owner', 'checking')).toBe(false);
+  test('an owner sees no tab bar in any tab while setting up', () => {
+    expect(showsTabBar('owner', 'setup', true)).toBe(false);
+    expect(showsTabBar('owner', 'setup', false)).toBe(false);
+  });
+
+  test('until the home knows, an owner sees no tab bar on the first tab, whose home is about to report', () => {
+    expect(showsTabBar('owner', 'checking', true)).toBe(false);
+  });
+
+  test('until the home knows, an owner sees the tab bar in any other tab, so a cold start there is not stuck', () => {
+    expect(showsTabBar('owner', 'checking', false)).toBe(true);
   });
 
   test('an owner sees the tab bar once the plant is set up', () => {
-    expect(showsTabBar('owner', 'ready')).toBe(true);
+    expect(showsTabBar('owner', 'ready', true)).toBe(true);
+    expect(showsTabBar('owner', 'ready', false)).toBe(true);
   });
 
   test('a failed first read shows the tab bar, so the owner is not stuck', () => {
-    expect(showsTabBar('owner', 'failed')).toBe(true);
+    expect(showsTabBar('owner', 'failed', true)).toBe(true);
+    expect(showsTabBar('owner', 'failed', false)).toBe(true);
   });
 
   test('a seller always sees the tab bar: setup mode is never theirs', () => {
-    expect(showsTabBar('seller', 'checking')).toBe(true);
-    expect(showsTabBar('seller', 'setup')).toBe(true);
+    for (const mode of ['checking', 'setup', 'ready', 'failed'] as const) {
+      expect(showsTabBar('seller', mode, true)).toBe(true);
+      expect(showsTabBar('seller', mode, false)).toBe(true);
+    }
+  });
+});
+
+describe('isFirstTab (S4: the tab whose home reports the setup)', () => {
+  test('any screen of the (home) stack is in the first tab', () => {
+    expect(isFirstTab(['(tabs)', '(home)'])).toBe(true);
+    expect(isFirstTab(['(tabs)', '(home)', 'mix-designs', '[id]'])).toBe(true);
+  });
+
+  test('before the tabs name one, they are opening on the first', () => {
+    expect(isFirstTab(['(tabs)'])).toBe(true);
+    expect(isFirstTab([])).toBe(true);
+  });
+
+  test('Catálogo, Equipo and Perfil are not the first tab', () => {
+    expect(isFirstTab(['(tabs)', '(catalog)', 'catalog'])).toBe(false);
+    expect(isFirstTab(['(tabs)', '(catalog)', 'mix-designs', '[id]'])).toBe(
+      false,
+    );
+    expect(isFirstTab(['(tabs)', '(team)', 'team'])).toBe(false);
+    expect(isFirstTab(['(tabs)', '(account)', 'account'])).toBe(false);
   });
 });
 

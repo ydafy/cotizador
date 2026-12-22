@@ -2,12 +2,14 @@ import type {
   BottomTabBarProps,
   BottomTabNavigationOptions,
 } from 'expo-router/js-tabs';
-import { Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
 import { Box, Text, useAppTheme } from '../theme/theme';
 import type { ColorRole } from '../theme/tokens';
+import { useKeyboardOpen } from '../use-keyboard-open';
 
 import { Icon, type IconName } from './icon';
+import { keyboardHidesTabBar } from './tab-bar-keyboard';
 
 /** The 44 px touch target of ADR 0008. */
 const MIN_TOUCH = 44;
@@ -27,7 +29,8 @@ export const tabIcon =
  * The bottom tab bar (design/owner-home, S8): the surface color with a
  * divider on its top edge; a tab is `textMuted`, the current one `accentText`
  * under an `accent` bar. Each tab shows its screen's `title` and
- * `tabBarIcon`. The current screen's `tabBarStyle` `display: 'none'` hides it.
+ * `tabBarIcon`. The current screen's `tabBarStyle` `display: 'none'` hides it,
+ * and so does the open keyboard on Android.
  */
 export function TabBar({
   state,
@@ -37,9 +40,13 @@ export function TabBar({
   insets,
 }: BottomTabBarProps) {
   const theme = useAppTheme();
+  const keyboardOpen = useKeyboardOpen();
   const current = state.routes[state.index];
   const currentOptions = current ? descriptors[current.key]?.options : null;
-  if (StyleSheet.flatten(currentOptions?.tabBarStyle)?.display === 'none') {
+  if (
+    keyboardHidesTabBar(Platform.OS, keyboardOpen) ||
+    StyleSheet.flatten(currentOptions?.tabBarStyle)?.display === 'none'
+  ) {
     return null;
   }
   return (
