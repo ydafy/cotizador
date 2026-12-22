@@ -4,9 +4,11 @@ import { Box, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 
 /**
- * The bar under a form (the artboard's `.actions`): cancel on the left and
- * the main action, twice as wide, on the right. It sits above the home
- * indicator. `busy` disables both while the form saves; `submitDisabled`
+ * The dock under a form (the artboard's `.actions`, S11): cancel on the left
+ * and the main action, twice as wide, on the right, on the screen background
+ * with a divider on its top edge, so the buttons float rather than sit on a
+ * white block. Forms hide the tab bar, so the dock ends the screen above the
+ * home indicator. `busy` disables both while the form saves; `submitDisabled`
  * only the main action, such as a wizard's "Siguiente" before its step is
  * ready.
  */
@@ -36,7 +38,7 @@ export function FormFooter({
     <Box
       flexDirection="row"
       gap="s"
-      backgroundColor="surface"
+      backgroundColor="background"
       borderTopColor="divider"
       paddingHorizontal="l"
       paddingTop="m"

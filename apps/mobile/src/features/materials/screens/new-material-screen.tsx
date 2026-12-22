@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { leavingFirst } from '@/shared/submit-guard';
 import { Box } from '@/shared/theme/theme';
+import { useToast } from '@/shared/toast';
 import { ScreenHeader } from '@/shared/ui/screen-header';
 import { useFormGuard } from '@/shared/use-form-guard';
 
@@ -10,7 +11,10 @@ import { MaterialForm } from '../components/material-form';
 import { useMaterialActions } from '../hooks/use-materials';
 import type { Material } from '../logic/material-rows';
 
-/** Adds a material (S3). Saved without a price; the next screen offers one. */
+/**
+ * Adds a material (S3). Saved without a price; a toast names it (S14) and the
+ * next screen offers its price (S15).
+ */
 export function NewMaterialScreen({
   companyId,
   onSaved,
@@ -23,6 +27,7 @@ export function NewMaterialScreen({
   const { t } = useTranslation();
   const actions = useMaterialActions(companyId);
   const guard = useFormGuard();
+  const toast = useToast();
   return (
     <Box flex={1} backgroundColor="background">
       <StatusBar style="light" />
@@ -32,7 +37,13 @@ export function NewMaterialScreen({
       />
       <MaterialForm
         onSave={actions.addMaterial}
-        onSaved={onSaved}
+        onSaved={(material) => {
+          toast.show({
+            message: t('materials.saved', { name: material.name }),
+            tone: 'success',
+          });
+          onSaved(material);
+        }}
         onCancel={onCancel}
         guard={guard}
       />

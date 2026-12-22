@@ -10,6 +10,7 @@ import { FigureCard } from '@/shared/ui/figure-card';
 import { Notice } from '@/shared/ui/notice';
 import { ScreenHeader } from '@/shared/ui/screen-header';
 
+import { MaterialSkeleton } from '../components/material-skeleton';
 import { PriceHistory } from '../components/price-history';
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import { useMaterial } from '../hooks/use-materials';
@@ -18,7 +19,8 @@ import { loadedMaterial } from '../logic/material-rows';
 /**
  * One material (S3, S4): its kind and mix unit, the current price for the
  * device's date, and the whole history, newest first, with a future price
- * "Programado". There is no edit or delete; a change is a new price.
+ * "Programado". There is no edit or delete; a change is a new price. Its
+ * shape shows until the first answer (S13).
  */
 export function MaterialScreen({
   companyId,
@@ -70,9 +72,7 @@ export function MaterialScreen({
               onAction={refresh}
             />
           ) : null}
-          {!material && !error ? (
-            <Text variant="body">{t('materials.detail.loading')}</Text>
-          ) : null}
+          {!material && !error ? <MaterialSkeleton /> : null}
           {material ? (
             <>
               <Box gap="xs">

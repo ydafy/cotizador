@@ -1,4 +1,5 @@
-import { currentPrice } from '@/shared/dated-prices';
+import { currentPrice, pricedMaterialIds } from '@/shared/dated-prices';
+import { sortedCopy } from '@/shared/sorted-copy';
 
 /** The three steps of "Configura tu planta" (S12), in order. */
 export const SETUP_STEPS = ['materials', 'prices', 'mixDesigns'] as const;
@@ -110,6 +111,101 @@ export const setupProgress = (summary: SetupSummary): SetupProgress => {
     return 'mixDesigns';
   }
   return 'complete';
+};
+
+/**
+ * Whether the home shows only "Configura tu planta" (S5): while the company
+ * has no active mix design. Unlike `setupProgress`, a material without a
+ * current price never brings it back; that becomes a pending item. Inside
+ * setup mode, `setupProgress` still picks the wizard's step.
+ */
+export const inSetupMode = (summary: SetupSummary): boolean =>
+  summary.activeMixDesignCount === 0;
+
+/**
+ * What the home tells the tab bar (S4): `checking` before the first answer,
+ * `setup` or `ready` from `inSetupMode`, and `failed` when the first read
+ * failed. A failed refresh keeps the mode of the last answer.
+ */
+export type SetupMode = 'checking' | 'setup' | 'ready' | 'failed';
+
+export const setupMode = (
+  summary: SetupSummary | null,
+  failed: boolean,
+): SetupMode => {
+  if (summary) {
+    return inSetupMode(summary) ? 'setup' : 'ready';
+  }
+  return failed ? 'failed' : 'checking';
+};
+
+/** A mix design with its name, for a pending item. */
+export interface PendingMixDesign extends SetupMixDesign {
+  name: string;
+}
+
+/** A recipe line: which material a mix design uses. */
+export interface PendingLine {
+  mixDesignId: string;
+  materialId: string;
+}
+
+/** What the home's pending items read: the setup facts plus names and lines. */
+export interface PendingFacts {
+  materials: readonly SetupMaterial[];
+  prices: readonly SetupPrice[];
+  mixDesigns: readonly PendingMixDesign[];
+  lines: readonly PendingLine[];
+}
+
+/** How many need the fix, and the first names by name to show. */
+export interface PendingItem {
+  count: number;
+  names: string[];
+  /** The one that needs the fix when it is the only one, to open it; else null. */
+  id: string | null;
+}
+
+/** "Necesita tu atención" (S5). A count of 0 shows no item. */
+export interface PendingItems {
+  /** Materials with no current price; up to 2 names. */
+  materialsWithoutPrice: PendingItem;
+  /** Active mix designs that use such a material; up to 1 name. */
+  mixDesignsWithoutPrice: PendingItem;
+}
+
+const pendingItem = (
+  entries: readonly { id: string; name: string }[],
+  shown: number,
+): PendingItem => ({
+  count: entries.length,
+  names: sortedCopy(
+    entries.map((entry) => entry.name),
+    (a, b) => a.localeCompare(b, 'es-MX'),
+  ).slice(0, shown),
+  id: entries.length === 1 ? (entries[0]?.id ?? null) : null,
+});
+
+/** The home's pending items as of `today` (the device's local date). */
+export const pendingItems = (
+  facts: PendingFacts,
+  today: string,
+): PendingItems => {
+  const priced = pricedMaterialIds(facts.prices, today);
+  const unpriced = facts.materials.filter((m) => !priced.has(m.id));
+  const unpricedIds = new Set(unpriced.map((m) => m.id));
+  const affected = new Set(
+    facts.lines
+      .filter((line) => unpricedIds.has(line.materialId))
+      .map((line) => line.mixDesignId),
+  );
+  const mixes = facts.mixDesigns.filter(
+    (mix) => mix.archivedAt === null && affected.has(mix.id),
+  );
+  return {
+    materialsWithoutPrice: pendingItem(unpriced, 2),
+    mixDesignsWithoutPrice: pendingItem(mixes, 1),
+  };
 };
 
 /** The step the owner's data is at, as of `today` (the device's local date). */

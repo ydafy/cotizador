@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
+import { useJustSaved } from '@/shared/just-saved';
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Notice } from '@/shared/ui/notice';
+import { ListSkeleton } from '@/shared/ui/skeleton';
 
 import { MaterialList } from '../components/material-list';
 import { useMaterials } from '../hooks/use-materials';
@@ -15,7 +17,9 @@ import { materialListItems } from '../logic/material-rows';
  * screen and step 1 and 2 of "Configura tu planta" show the same list: an
  * empty list says what goes in it; each material shows its current price for
  * the device's date, or "Sin precio". A failed refresh keeps the last list
- * and offers to retry. It reads on focus.
+ * and offers to retry. It reads on focus and shows the list's shape until the
+ * first answer (S13). Back from a new material, its row says "Nuevo" (S9);
+ * the toast that names it is the form's (S14).
  */
 export function MaterialsPanel({
   companyId,
@@ -29,6 +33,7 @@ export function MaterialsPanel({
   const { t } = useTranslation();
   const theme = useAppTheme();
   const { data, error, refreshing, refresh } = useMaterials(companyId);
+  const saved = useJustSaved('material');
   const items = data
     ? materialListItems(data.value.materials, data.value.prices, data.today)
     : null;
@@ -55,7 +60,7 @@ export function MaterialsPanel({
           />
         ) : null}
         {items === null && !error ? (
-          <Text variant="body">{t('materials.loading')}</Text>
+          <ListSkeleton testID="materials-loading" />
         ) : null}
         {items?.length === 0 ? (
           <EmptyState
@@ -79,7 +84,11 @@ export function MaterialsPanel({
               onPress={onAdd}
               testID="materials-add"
             />
-            <MaterialList items={items} onOpen={onOpen} />
+            <MaterialList
+              items={items}
+              newId={saved?.id ?? null}
+              onOpen={onOpen}
+            />
             <Text variant="caption">{t('materials.pullToRefresh')}</Text>
           </>
         ) : null}

@@ -1,9 +1,10 @@
-# An invited seller opens "Nueva cotización", picks a mix design from the real
+# An invited seller lands on the new quote, the root of the Cotizar tab
+# (odd/tasks/owner-home-tabs.md, S6 and L7), picks a mix design from the real
 # catalog (mix_design_catalog, #155), quotes a slab, and adds the distance
 # (odd/tasks/seller-quote.md, S4 and S8). scripts/dev/mobile-e2e.ts seeds the
 # company, the invitation, an active and an archived mix design, and passes
 # QUOTE_PHONE, QUOTE_CODE, QUOTE_COMPANY, QUOTE_MIX_DESIGN and
-# QUOTE_ARCHIVED_MIX_DESIGN. The quote screen has no testIDs, so after the home
+# QUOTE_ARCHIVED_MIX_DESIGN. The quote screen has no testIDs, so after the tab
 # its elements are selected by their es-MX text or accessibility label. Each
 # field is reached through the summary's "Falta" line, which focuses the next
 # missing field; the summary hides while the keyboard is open.
@@ -27,15 +28,24 @@ tags:
     id: code-input
 # Six digits submit the code by themselves.
 - inputText: ${QUOTE_CODE}
+# The seller has no home: the Cotizar tab opens on the new quote.
 - extendedWaitUntil:
     visible:
-      id: home-greeting
+      id: tab-quote
+    timeout: 20000
+
+# The seller signed in to the seeded company: Perfil names it.
+- tapOn:
+    id: tab-account
+- extendedWaitUntil:
+    visible:
+      id: account-profile
     timeout: 20000
 - assertVisible:
-    id: home-company
+    id: account-company
     text: ${QUOTE_COMPANY}
 - tapOn:
-    id: home-new-quote
+    id: tab-quote
 
 # 1. Diseño de mezcla: the catalog loads, and only the active design is listed.
 - extendedWaitUntil:

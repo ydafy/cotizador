@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
+import { useJustSaved } from '@/shared/just-saved';
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Notice } from '@/shared/ui/notice';
+import { ListSkeleton } from '@/shared/ui/skeleton';
 
 import { MixDesignList } from '../components/mix-design-list';
 import { useMixDesigns } from '../hooks/use-mix-designs';
@@ -17,7 +19,9 @@ import { mixDesignListItems } from '../logic/mix-design-rows';
  * active ones, each with its facts and the materials without a price; the
  * archived ones behind "Ver archivadas". An empty list says what goes in it.
  * A failed refresh keeps the last list and offers to retry. No cost per m³
- * (S8). It reads on focus.
+ * (S8). It reads on focus and shows the list's shape until the first answer
+ * (S13). Back from a new mix design, its row says "Nueva" (S9); the toast
+ * that names it is the form's (S14).
  */
 export function MixDesignsPanel({
   companyId,
@@ -31,6 +35,7 @@ export function MixDesignsPanel({
   const { t } = useTranslation();
   const theme = useAppTheme();
   const { data, error, refreshing, refresh } = useMixDesigns(companyId);
+  const saved = useJustSaved('mixDesign');
   const [showArchived, setShowArchived] = useState(false);
   const items = data
     ? mixDesignListItems(
@@ -66,7 +71,7 @@ export function MixDesignsPanel({
           />
         ) : null}
         {items === null && !error ? (
-          <Text variant="body">{t('mixDesigns.loading')}</Text>
+          <ListSkeleton testID="mix-designs-loading" />
         ) : null}
         {none ? (
           <EmptyState
@@ -88,7 +93,11 @@ export function MixDesignsPanel({
             {items.active.length === 0 ? (
               <Text variant="body">{t('mixDesigns.noActive')}</Text>
             ) : (
-              <MixDesignList items={items.active} onOpen={onOpen} />
+              <MixDesignList
+                items={items.active}
+                newId={saved?.id ?? null}
+                onOpen={onOpen}
+              />
             )}
             {items.archived.length > 0 ? (
               <Box gap="s">

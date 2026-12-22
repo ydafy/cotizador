@@ -1,6 +1,7 @@
 /**
  * What the setup reads (S12): the company's materials, the dates of their
- * prices, and its mix designs. It takes the client as an argument and imports
+ * prices, its mix designs, and which material each one uses, for the home's
+ * pending items (S5). It takes the client as an argument and imports
  * nothing from React Native, so Bun tests run it. RLS decides who may read
  * (S2). The current price is picked on the device from the dates
  * (shared/dated-prices), never read from current_material_prices, whose
@@ -15,11 +16,13 @@ import {
   type SetupErrorKey,
   type SetupFailureReport,
 } from '../logic/setup-error';
-import type { SetupFacts } from '../logic/setup-progress';
+import type { PendingFacts } from '../logic/setup-progress';
 import {
+  SETUP_LINE_COLUMNS,
   SETUP_MATERIAL_COLUMNS,
   SETUP_MIX_DESIGN_COLUMNS,
   SETUP_PRICE_COLUMNS,
+  parseSetupLineRows,
   parseSetupMaterialRows,
   parseSetupMixDesignRows,
   parseSetupPriceRows,
@@ -66,15 +69,15 @@ const isFailure = (value: unknown): value is SetupFailure =>
   !Array.isArray(value);
 
 /**
- * The company's materials, price dates and mix designs, for the step and the
- * summary, page by page past the API's row cap.
+ * The company's materials, price dates, mix designs and recipe lines, for the
+ * step, the summary and the pending items, page by page past the API's row cap.
  */
 export const loadSetupFacts = async (
   client: AppSupabaseClient,
   companyId: string,
-): Promise<{ ok: true; facts: SetupFacts } | SetupFailure> => {
+): Promise<{ ok: true; facts: PendingFacts } | SetupFailure> => {
   try {
-    const [materialsResponse, pricesResponse, mixesResponse] =
+    const [materialsResponse, pricesResponse, mixesResponse, linesResponse] =
       await Promise.all([
         readAllPages((from, to) =>
           client
@@ -100,6 +103,14 @@ export const loadSetupFacts = async (
             .order('id')
             .range(from, to),
         ),
+        readAllPages((from, to) =>
+          client
+            .from('mix_design_lines')
+            .select(SETUP_LINE_COLUMNS)
+            .eq('company_id', companyId)
+            .order('id')
+            .range(from, to),
+        ),
       ]);
     const materials = rows(materialsResponse, parseSetupMaterialRows);
     if (isFailure(materials)) {
@@ -113,7 +124,11 @@ export const loadSetupFacts = async (
     if (isFailure(mixDesigns)) {
       return mixDesigns;
     }
-    return { ok: true, facts: { materials, prices, mixDesigns } };
+    const lines = rows(linesResponse, parseSetupLineRows);
+    if (isFailure(lines)) {
+      return lines;
+    }
+    return { ok: true, facts: { materials, prices, mixDesigns, lines } };
   } catch (error) {
     return failure(error);
   }

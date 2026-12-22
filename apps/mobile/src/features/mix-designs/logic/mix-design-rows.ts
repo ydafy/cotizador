@@ -6,7 +6,7 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
-import { currentPrice } from '@/shared/dated-prices';
+import { pricedMaterialIds } from '@/shared/dated-prices';
 import { sortedCopy } from '@/shared/sorted-copy';
 
 /** A mix design header (S5). Its numbers are exact text, as Postgres stores them. */
@@ -137,26 +137,6 @@ export const parseMixPriceRows = parseList(priceRow);
 export const parseMixDesignRow = (data: unknown): MixDesign | null => {
   const parsed = mixDesignRow.safeParse(data);
   return parsed.success ? parsed.data : null;
-};
-
-/** The materials with a price on or before `today` (the device's local date). */
-export const pricedMaterialIds = (
-  prices: readonly MixMaterialPrice[],
-  today: string,
-): Set<string> => {
-  const byMaterial = new Map<string, MixMaterialPrice[]>();
-  for (const price of prices) {
-    const list = byMaterial.get(price.materialId) ?? [];
-    list.push(price);
-    byMaterial.set(price.materialId, list);
-  }
-  const priced = new Set<string>();
-  for (const [materialId, list] of byMaterial) {
-    if (currentPrice(list, today)) {
-      priced.add(materialId);
-    }
-  }
-  return priced;
 };
 
 const KIND_ORDER = new Map<MaterialKind, number>(

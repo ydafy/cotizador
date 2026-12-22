@@ -1,10 +1,13 @@
-# An invited owner signs in, opens "Configura tu planta", adds a material, and
-# moves through the wizard's steps. Step 2 crashed on Hermes, which the unit
+# An invited owner signs in to a home that shows only "Configura tu planta",
+# with no tab bar (odd/tasks/owner-home-tabs.md, S4), checks the company on the
+# profile that the header initials open, starts the wizard, adds a material,
+# skips the price form that follows it (S15), and moves through the wizard's
+# steps. Step 2 crashed on Hermes, which the unit
 # tests do not run (odd/tasks/costs-mix-designs.md, S12, L20 and L21).
 # scripts/dev/mobile-e2e.ts seeds the owner's company and invitation, passes
 # OWNER_PHONE, OWNER_CODE and OWNER_COMPANY, and deletes the material
 # afterwards. The flow enters no price: a price row is history that nobody
-# deletes, so the cleanup could not remove it.
+# deletes, so the cleanup could not remove it, and the flow taps "Ahora no".
 appId: mx.cotizador.app.e2e
 name: An invited owner adds a material and moves through the setup wizard
 tags:
@@ -27,18 +30,39 @@ env:
     id: code-input
 # Six digits submit the code by themselves.
 - inputText: ${OWNER_CODE}
-- extendedWaitUntil:
-    visible:
-      id: home-greeting
-    timeout: 20000
-- assertVisible:
-    id: home-company
-    text: ${OWNER_COMPANY}
-# A new company has no materials, so the card offers to start the setup.
+# A new company has no materials, so the setup card offers to start with them.
 - extendedWaitUntil:
     visible:
       id: home-setup
-      text: Empezar configuración
+      text: Empezar con insumos
+    timeout: 20000
+- assertVisible:
+    id: home-greeting
+- assertVisible:
+    id: home-setup-step-materials
+# Setup mode: only the setup card, with no tab bar and no other entries.
+- assertNotVisible:
+    id: tab-home
+- assertNotVisible:
+    id: tab-account
+- assertNotVisible:
+    id: home-new-quote
+# The header initials open the profile, which names the company and the role.
+- tapOn:
+    id: home-account
+- extendedWaitUntil:
+    visible:
+      id: account-profile
+    timeout: 20000
+- assertVisible:
+    id: account-company
+    text: ${OWNER_COMPANY}
+- assertVisible: Dueño
+# With no tab bar, the header's back button returns to the home.
+- tapOn: Regresar
+- extendedWaitUntil:
+    visible:
+      id: home-setup
     timeout: 20000
 - tapOn:
     id: home-setup
@@ -70,7 +94,15 @@ env:
     id: material-unit-kg
 - tapOn:
     id: material-submit
-# Saving goes back to the wizard's list, which shows the new material.
+# Saving opens the material's price form. "Ahora no" returns to the wizard's
+# list without a price, and the list shows the new material.
+- extendedWaitUntil:
+    visible:
+      id: price-skip
+      text: Ahora no
+    timeout: 20000
+- tapOn:
+    id: price-skip
 - extendedWaitUntil:
     visible:
       id: material-row

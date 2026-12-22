@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { currentPrice } from '@/shared/dated-prices';
 import { leavingFirst } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
+import { useToast } from '@/shared/toast';
 import { Notice } from '@/shared/ui/notice';
 import { ScreenHeader } from '@/shared/ui/screen-header';
 import { useFormGuard } from '@/shared/use-form-guard';
@@ -20,20 +21,27 @@ import { loadedMaterial, type MaterialPrice } from '../logic/material-rows';
  * replaces. The form waits for the material, because it dates the price from
  * the device's local date, and shows only the material it was opened for: a
  * route that changes in place mounts a new form for the new one. A failed
- * refresh shows its notice above the form, which keeps what was typed.
+ * refresh shows its notice above the form, which keeps what was typed. A
+ * toast confirms the saved price (S14). Opened right after its material was
+ * saved (`afterNewMaterial`, S15), its secondary action is "Ahora no", which
+ * leaves the material without a price and names it again in the toast.
  */
 export function NewPriceScreen({
   companyId,
   materialId,
+  afterNewMaterial = false,
   onSaved,
   onCancel,
 }: {
   companyId: string;
   materialId: MaterialId;
+  afterNewMaterial?: boolean;
   onSaved: (price: MaterialPrice) => void;
+  /** Cancel, Back, or "Ahora no". */
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const labels = useMaterialLabels();
   const { data, error, refresh } = useMaterial(companyId, materialId);
   const actions = useMaterialActions(companyId);
@@ -42,6 +50,15 @@ export function NewPriceScreen({
   const material = loaded?.material;
   const current =
     data && loaded ? currentPrice(loaded.prices, data.today) : null;
+  const leave = () => {
+    if (afterNewMaterial && material) {
+      toast.show({
+        message: t('materials.saved', { name: material.name }),
+        tone: 'success',
+      });
+    }
+    onCancel();
+  };
   const notice = error ? (
     <Notice
       title={t(`materials.errors.${error}`)}
@@ -55,7 +72,7 @@ export function NewPriceScreen({
       <StatusBar style="light" />
       <ScreenHeader
         title={t('materials.priceForm.title')}
-        onBack={leavingFirst(guard, onCancel)}
+        onBack={leavingFirst(guard, leave)}
       />
       {data && material ? (
         <>
@@ -79,8 +96,18 @@ export function NewPriceScreen({
                   })
             }
             onSave={actions.addPrice}
-            onSaved={onSaved}
-            onCancel={onCancel}
+            onSaved={(price) => {
+              toast.show({
+                message: t('materials.priceSaved', { name: material.name }),
+                tone: 'success',
+              });
+              onSaved(price);
+            }}
+            onCancel={leave}
+            cancelLabel={
+              afterNewMaterial ? t('materials.priceForm.skip') : undefined
+            }
+            cancelTestID={afterNewMaterial ? 'price-skip' : undefined}
             guard={guard}
           />
         </>

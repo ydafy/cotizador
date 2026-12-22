@@ -10,13 +10,16 @@ import type { MixDesignListItem } from '../logic/mix-design-rows';
 /**
  * Mix designs, each with its f'c, slump and TMA, how many materials it uses
  * per m³, and how many of them have no price yet (S12). No cost per m³ (S8).
- * Tapping a row opens it.
+ * The mix design just saved says "Nueva" (S9). Tapping a row opens it.
  */
 export function MixDesignList({
   items,
+  newId = null,
   onOpen,
 }: {
   items: readonly MixDesignListItem[];
+  /** The mix design just saved, marked on its row. */
+  newId?: string | null;
   onOpen: (mixDesignId: string) => void;
 }) {
   const { t } = useTranslation();
@@ -35,12 +38,14 @@ export function MixDesignList({
             : missingPrices === 1
               ? t('mixDesigns.missingPricesOne')
               : t('mixDesigns.missingPricesMany', { count: missingPrices });
+        const badge = mix.id === newId ? t('mixDesigns.newBadge') : undefined;
         return (
           <ListRow
             key={mix.id}
             title={mix.name}
             caption={summary}
-            accessibilityLabel={[mix.name, summary, count, missing]
+            badge={badge}
+            accessibilityLabel={[mix.name, badge, summary, count, missing]
               .filter(Boolean)
               .join(', ')}
             trailing={

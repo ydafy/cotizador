@@ -9,21 +9,25 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
+import { parseTypedDate } from '@/shared/local-date';
 import type { SubmitGuard } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
 import { ChoiceGroup } from '@/shared/ui/choice-group';
+import { DateField } from '@/shared/ui/date-field';
 import { FormFooter } from '@/shared/ui/form-footer';
 import { Notice } from '@/shared/ui/notice';
-import { TextField } from '@/shared/ui/text-field';
 import { UnitField } from '@/shared/ui/unit-field';
+import { useDateLabel } from '@/shared/use-date-label';
 
 import type { MaterialFailure } from '../lib/materials-api';
 import type { MaterialErrorKey } from '../logic/material-error';
 import type { MaterialPrice } from '../logic/material-rows';
 import {
   emptyPriceForm,
+  pickedValidFrom,
   priceFieldError,
   priceFormSchema,
+  validFromPickerDate,
   type PriceFormValues,
 } from '../logic/price-form';
 
@@ -31,8 +35,10 @@ import {
  * The new price form (S4): the price in pesos, the purchase unit (the kg of a
  * bag only for a bag), and the date it applies from, today by default on the
  * device's calendar. Parsed with the shared contract (newMaterialPriceInput):
- * the price becomes exact cents and the bag kg stays exact text. A price is
- * never edited, so the form says so. A refusal keeps what was typed.
+ * the price becomes exact cents and the bag kg stays exact text. The date
+ * comes from the platform date picker (S12) and stays a local calendar date.
+ * A price is never edited, so the form says so. A refusal keeps what was
+ * typed.
  */
 export function PriceForm({
   materialId,
@@ -41,6 +47,8 @@ export function PriceForm({
   onSave,
   onSaved,
   onCancel,
+  cancelLabel,
+  cancelTestID,
   guard,
 }: {
   materialId: MaterialId;
@@ -53,6 +61,9 @@ export function PriceForm({
   ) => Promise<{ ok: true; price: MaterialPrice } | MaterialFailure>;
   onSaved: (price: MaterialPrice) => void;
   onCancel: () => void;
+  /** The secondary action, "Cancelar" unless the screen says otherwise, such as "Ahora no" (S15). */
+  cancelLabel?: string;
+  cancelTestID?: string;
   /**
    * The screen's guard (useFormGuard): one save at a time, and a save that
    * answers after Back does not move the owner again.
@@ -60,6 +71,7 @@ export function PriceForm({
   guard: SubmitGuard;
 }) {
   const { t } = useTranslation();
+  const dateLabel = useDateLabel();
   const [submitError, setSubmitError] = useState<MaterialErrorKey | null>(null);
   // Built once: the screen mounts a new form for another material (key).
   const [schema] = useState(() => priceFormSchema(materialId));
@@ -174,19 +186,16 @@ export function PriceForm({
             name="validFrom"
             render={({ field, fieldState }) => (
               <Box gap="xs">
-                <TextField
+                <DateField
                   label={t('materials.priceForm.dateLabel')}
-                  value={field.value}
-                  onChangeText={(text) => {
-                    field.onChange(text);
+                  value={validFromPickerDate(field.value, today)}
+                  valueLabel={dateLabel(parseTypedDate(field.value) ?? today)}
+                  onChange={(date) => {
+                    field.onChange(pickedValidFrom(date));
                     edited();
                   }}
-                  onBlur={field.onBlur}
                   error={fieldMessage(fieldState.error?.message)}
-                  keyboardType="numbers-and-punctuation"
-                  returnKeyType="done"
-                  onSubmitEditing={submit}
-                  editable={!busy}
+                  disabled={busy}
                 />
                 <Text variant="caption">
                   {t('materials.priceForm.dateHint')}
@@ -198,7 +207,7 @@ export function PriceForm({
         </Box>
       </ScrollView>
       <FormFooter
-        cancelLabel={t('materials.priceForm.cancel')}
+        cancelLabel={cancelLabel ?? t('materials.priceForm.cancel')}
         submitLabel={
           busy
             ? t('materials.priceForm.saving')
@@ -207,6 +216,7 @@ export function PriceForm({
         onCancel={onCancel}
         onSubmit={submit}
         busy={busy}
+        cancelTestID={cancelTestID}
       />
     </Box>
   );

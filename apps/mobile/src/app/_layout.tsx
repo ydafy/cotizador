@@ -23,15 +23,12 @@ import {
 import { AccessCheckFailedScreen } from '@/features/auth/screens/access-check-failed-screen';
 import { NoAccessScreen } from '@/features/auth/screens/no-access-screen';
 import { SessionLoadingScreen } from '@/features/auth/screens/session-loading-screen';
-import { canManageMaterials } from '@/features/materials/logic/material-rules';
-import { canManageMixDesigns } from '@/features/mix-designs/logic/mix-design-rules';
-import { canSetUpPlant } from '@/features/setup/logic/setup-rules';
-import { canManageTeam } from '@/features/team/logic/team-rules';
 import { envResult } from '@/shared/env';
 import { EnvProvider } from '@/shared/env-context';
 import { SupabaseProvider } from '@/shared/supabase/supabase-context';
 import { fontAssets } from '@/shared/theme/fonts';
 import { darkTheme, lightTheme, useAppTheme } from '@/shared/theme/theme';
+import { ToastProvider } from '@/shared/toast';
 import { ConfigErrorScreen } from '@/shared/ui/config-error-screen';
 
 void SplashScreen.preventAutoHideAsync();
@@ -61,17 +58,20 @@ function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider theme={theme}>
-        {envResult.ok ? (
-          <EnvProvider env={envResult.env}>
-            <SupabaseProvider>
-              <SessionProvider>
-                <VersionGatedStack />
-              </SessionProvider>
-            </SupabaseProvider>
-          </EnvProvider>
-        ) : (
-          <ConfigErrorScreen invalidVariables={envResult.invalidVariables} />
-        )}
+        {/* Over every screen, so a toast stays while the owner moves on (S14). */}
+        <ToastProvider>
+          {envResult.ok ? (
+            <EnvProvider env={envResult.env}>
+              <SupabaseProvider>
+                <SessionProvider>
+                  <VersionGatedStack />
+                </SessionProvider>
+              </SupabaseProvider>
+            </EnvProvider>
+          ) : (
+            <ConfigErrorScreen invalidVariables={envResult.invalidVariables} />
+          )}
+        </ToastProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
@@ -86,9 +86,9 @@ function VersionGatedStack() {
 }
 
 /**
- * Signed out, the user reaches only the sign-in routes; a member reaches home,
- * and an owner also the team, the materials, the mix designs and the setup
- * wizard. The states between them are full screens, not routes.
+ * Signed out, the user reaches only the sign-in routes; a member reaches the
+ * tabs, whose layouts keep the owner's routes from a seller. The states between
+ * them are full screens, not routes.
  */
 function AuthGatedStack() {
   const theme = useAppTheme();
@@ -110,38 +110,7 @@ function AuthGatedStack() {
       }}
     >
       <Stack.Protected guard={state.status === 'member'}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="quote/new" />
-        <Stack.Protected
-          guard={state.status === 'member' && canManageTeam(state.member.role)}
-        >
-          <Stack.Screen name="team" />
-        </Stack.Protected>
-        <Stack.Protected
-          guard={
-            state.status === 'member' && canManageMaterials(state.member.role)
-          }
-        >
-          <Stack.Screen name="materials/index" />
-          <Stack.Screen name="materials/new" />
-          <Stack.Screen name="materials/[id]/index" />
-          <Stack.Screen name="materials/[id]/price" />
-        </Stack.Protected>
-        <Stack.Protected
-          guard={
-            state.status === 'member' && canManageMixDesigns(state.member.role)
-          }
-        >
-          <Stack.Screen name="mix-designs/index" />
-          <Stack.Screen name="mix-designs/new" />
-          <Stack.Screen name="mix-designs/[id]/index" />
-          <Stack.Screen name="mix-designs/[id]/edit" />
-        </Stack.Protected>
-        <Stack.Protected
-          guard={state.status === 'member' && canSetUpPlant(state.member.role)}
-        >
-          <Stack.Screen name="setup" />
-        </Stack.Protected>
+        <Stack.Screen name="(tabs)" />
       </Stack.Protected>
       <Stack.Protected guard={state.status === 'signed-out'}>
         <Stack.Screen name="sign-in" />

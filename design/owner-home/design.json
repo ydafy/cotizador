@@ -1,0 +1,27 @@
+{
+  "title": "Inicio del dueño",
+  "brief": "Inicio del dueño con pestañas abajo. Mientras configura la planta, solo la tarjeta de configuración, con el texto largo en dos tonos. Ya configurada, tres formas de ordenar identidad, acción y pendientes.",
+  "artboards": [
+    {
+      "file": "01-tarjeta-de-perfil.html",
+      "title": "Tarjeta de perfil",
+      "tradeoff": "Se siente personal y ordenada; la identidad ocupa el primer tercio de la pantalla aunque no cambia nunca",
+      "width": 1110,
+      "height": 860
+    },
+    {
+      "file": "02-accion-primero.html",
+      "title": "Acción primero",
+      "tradeoff": "La guía es clarísima: una acción grande y luego pendientes; tiene menos de \"perfil\" y la marca personal queda en Cuenta",
+      "width": 1110,
+      "height": 860
+    },
+    {
+      "file": "03-panel-de-planta.html",
+      "title": "Panel de planta",
+      "tradeoff": "Es la más llamativa y reusa el bloque oscuro de la cotización; el bloque pesa mucho y compite con los pendientes",
+      "width": 1110,
+      "height": 860
+    }
+  ]
+}

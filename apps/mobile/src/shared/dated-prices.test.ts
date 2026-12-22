@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { currentPrice, priceHistory } from './dated-prices';
+import { currentPrice, priceHistory, pricedMaterialIds } from './dated-prices';
 
 // Example prices from the artboard 01-listas-y-detalle, not partner data.
 const price = (validFrom: string, priceCents: number) => ({
@@ -52,6 +52,18 @@ describe('priceHistory', () => {
       priceCents: 345000,
       status: 'current',
     });
+  });
+});
+
+describe('pricedMaterialIds', () => {
+  test('holds the materials with a price on or before today, never a scheduled-only one', () => {
+    const prices = [
+      { materialId: 'cement', validFrom: '2026-12-01' },
+      { materialId: 'sand', validFrom: '2026-12-19' },
+    ];
+    expect([...pricedMaterialIds(prices, '2026-12-18')]).toEqual(['cement']);
+    expect(pricedMaterialIds(prices, '2026-12-19').has('sand')).toBe(true);
+    expect(pricedMaterialIds([], '2026-12-18').size).toBe(0);
   });
 });
 

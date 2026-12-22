@@ -5,6 +5,12 @@
   "screenHeader": {
     "back": "Regresar"
   },
+  "skeleton": {
+    "loading": "Cargando"
+  },
+  "toast": {
+    "dismissHint": "Tócalo para cerrarlo."
+  },
   "dates": {
     "short": "{{day}} {{month}} {{year}}",
     "months": {
@@ -27,14 +33,33 @@
     "staging": "Pruebas",
     "production": "Producción"
   },
+  "tabs": {
+    "home": "Inicio",
+    "quote": "Cotizar",
+    "catalog": "Catálogo",
+    "team": "Equipo",
+    "account": "Perfil"
+  },
   "home": {
     "greeting": "Hola, {{name}}",
+    "roleAtCompany": "{{role}} · {{company}}",
+    "openAccount": "Tu perfil",
+    "setupLater": "Cuando termines, aquí verás tus cotizaciones, tu catálogo y tu equipo.",
+    "newQuoteKicker": "Cotizar",
     "newQuote": "Nueva cotización",
-    "team": "Equipo",
-    "materials": "Insumos",
-    "materialsHint": "Materiales que compras y sus precios con fecha",
-    "mixDesigns": "Mezclas",
-    "mixDesignsHint": "Recetas por m³: f'c, revenimiento y TMA",
+    "newQuoteCaption": "Mezcla, volumen y servicios en una pantalla"
+  },
+  "catalog": {
+    "title": "Catálogo",
+    "sectionLabel": "Qué ver del catálogo",
+    "sections": {
+      "mixDesigns": "Mezclas",
+      "materials": "Insumos"
+    }
+  },
+  "account": {
+    "title": "Perfil",
+    "profileLabel": "{{name}}, {{company}}, {{role}}",
     "signOut": "Cerrar sesión"
   },
   "quote": {
@@ -154,9 +179,7 @@
   "team": {
     "title": "Equipo",
     "pullToRefresh": "Desliza hacia abajo para actualizar la lista.",
-    "loading": "Cargando tu equipo…",
     "retry": "Reintentar",
-    "back": "Volver al inicio",
     "invite": {
       "title": "Invitar a un vendedor",
       "nameLabel": "Nombre",
@@ -224,8 +247,10 @@
   "materials": {
     "title": "Insumos",
     "add": "Agregar insumo",
-    "loading": "Cargando tus insumos…",
     "retry": "Reintentar",
+    "saved": "Guardaste el insumo {{name}}",
+    "priceSaved": "Guardaste el precio de {{name}}",
+    "newBadge": "Nuevo",
     "countOne": "1 insumo",
     "countMany": "{{count}} insumos",
     "pullToRefresh": "Desliza hacia abajo para actualizar la lista.",
@@ -326,9 +351,10 @@
       "bagKgLabel": "Kg por bulto",
       "bagKgUnit": "kg",
       "dateLabel": "Aplica desde",
-      "dateHint": "Escribe día/mes/año, como 18/12/2026. Si es una fecha futura, el precio queda programado.",
+      "dateHint": "Si es una fecha futura, el precio queda programado.",
       "noEditHint": "No podrás editar este precio; si te equivocas, agrega otro.",
       "cancel": "Cancelar",
+      "skip": "Ahora no",
       "submit": "Guardar precio",
       "saving": "Guardando…",
       "saveFailed": "No se guardó el precio",
@@ -343,7 +369,7 @@
         "bagKgFormat": "Escribe solo números, con punto para los decimales, como 42.5.",
         "bagKgTooManyDecimals": "Usa hasta 3 decimales.",
         "bagKgNotPositive": "Los kg del bulto deben ser más que cero.",
-        "dateInvalid": "Revisa la fecha: escribe día/mes/año, como 18/12/2026.",
+        "dateInvalid": "Revisa la fecha.",
         "unknownField": "Revisa este dato."
       }
     },
@@ -360,10 +386,11 @@
   "mixDesigns": {
     "title": "Mezclas",
     "add": "Nueva mezcla",
-    "loading": "Cargando tus mezclas…",
     "retry": "Reintentar",
     "loadFailed": "No pudimos cargar tus mezclas",
     "pullToRefresh": "Desliza hacia abajo para actualizar la lista.",
+    "saved": "Guardaste la mezcla {{name}}",
+    "newBadge": "Nueva",
     "activeOne": "1 activa",
     "activeMany": "{{count}} activas",
     "noActive": "No tienes mezclas activas. Crea una nueva o restaura una archivada.",
@@ -436,12 +463,15 @@
       "slumpLabel": "Rev.",
       "maxAggregateSizeLabel": "TMA",
       "headerHint": "f'c en kg/cm², revenimiento en cm y tamaño máximo de agregado (TMA) en mm.",
-      "linesTitle": "Renglones (cantidad por m³)",
+      "dataTitle": "Datos",
+      "linesTitle": "Insumos",
+      "linesHint": "La cantidad de cada insumo por m³, en su unidad.",
+      "lineCaption": "Insumo {{number}}",
       "linesEmpty": "Aún no tiene renglones. Agrega cada insumo con su cantidad por m³.",
       "unknownMaterial": "Insumo",
       "removeLine": "Quitar {{name}}",
       "quantityLabel": "{{name}} por m³",
-      "addLine": "Agregar renglón",
+      "addLine": "Agregar insumo",
       "pickTitle": "Elige un insumo",
       "pickNoMaterials": "Aún no tienes insumos. Agrégalos en Insumos y vuelve aquí.",
       "pickAllUsed": "Ya usaste todos tus insumos en esta mezcla.",
@@ -538,15 +568,42 @@
       "noPriceYet": "Aún no tienes precios vigentes."
     },
     "card": {
-      "missing": {
-        "materials": "Antes de cotizar, captura lo que usa tu planta: tus insumos, sus precios y tus mezclas por m³. Puedes salir cuando quieras y seguir después.",
-        "pricesOne": "Te falta el precio de 1 insumo.",
-        "pricesMany": "Te faltan los precios de {{count}} insumos.",
-        "mixDesigns": "Te falta tu primera mezcla."
+      "leadIn": "Antes de cotizar,",
+      "leadRest": "captura tus insumos, sus precios y tus mezclas. Lo haces una vez; después solo actualizas precios.",
+      "detail": {
+        "materialsNone": "Ninguno todavía",
+        "materialsSavedOne": "1 capturado",
+        "materialsSavedMany": "{{count}} capturados",
+        "pricesWaiting": "Primero tus insumos",
+        "pricesDone": "Todos con precio",
+        "pricesMissingOne": "Falta 1 insumo",
+        "pricesMissingMany": "Faltan {{count}} insumos",
+        "mixDesignsNone": "Ninguna todavía",
+        "mixDesignsSavedOne": "1 activa",
+        "mixDesignsSavedMany": "{{count}} activas"
       },
-      "start": "Empezar configuración",
-      "resume": "Continuar configuración",
-      "ownerOnly": "Solo tú, como dueño, ves tus costos. Tus vendedores no."
+      "mark": {
+        "done": "lista",
+        "current": "en curso",
+        "pending": "pendiente"
+      },
+      "stepLabel": "Paso {{step}}, {{name}}, {{mark}}: {{detail}}",
+      "continue": {
+        "materials": "Empezar con insumos",
+        "prices": "Seguir con precios",
+        "mixDesigns": "Seguir con mezclas"
+      }
+    },
+    "attention": {
+      "title": "Necesita tu atención",
+      "materialsOne": "1 insumo sin precio",
+      "materialsMany": "{{count}} insumos sin precio",
+      "mixDesignsOne": "1 mezcla usa un insumo sin precio",
+      "mixDesignsMany": "{{count}} mezclas usan un insumo sin precio",
+      "namesTwo": "{{first}} y {{second}}",
+      "namesMore": "{{names}} y {{count}} más",
+      "rowLabel": "{{title}}: {{caption}}",
+      "openHint": "Abre lo que hay que corregir"
     }
   },
   "roles": {

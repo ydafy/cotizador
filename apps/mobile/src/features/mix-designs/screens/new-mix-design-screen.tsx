@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { leavingFirst } from '@/shared/submit-guard';
 import { Box } from '@/shared/theme/theme';
+import { useToast } from '@/shared/toast';
 import { ScreenHeader } from '@/shared/ui/screen-header';
 import { useFormGuard } from '@/shared/use-form-guard';
 
@@ -10,11 +11,12 @@ import { MixDesignForm } from '../components/mix-design-form';
 import { ReadState } from '../components/read-state';
 import { useMixDesignActions, useMixMaterials } from '../hooks/use-mix-designs';
 import { EMPTY_MIX_DESIGN_FORM } from '../logic/mix-design-form';
-import { pricedMaterialIds } from '../logic/mix-design-rows';
+import { pricedMaterialIds } from '@/shared/dated-prices';
 
 /**
  * A new mix design (S5), with nothing typed. The form waits for the
- * company's materials, which its lines pick from. A failed refresh shows its
+ * company's materials, which its lines pick from. A toast names it once
+ * saved (S14). A failed refresh shows its
  * notice above the form, which keeps what was typed.
  */
 export function NewMixDesignScreen({
@@ -24,7 +26,7 @@ export function NewMixDesignScreen({
   onAddPrice,
 }: {
   companyId: string;
-  onSaved: (mixDesignId: string) => void;
+  onSaved: (mixDesignId: string, name: string) => void;
   onCancel: () => void;
   onAddPrice: (materialId: string) => void;
 }) {
@@ -32,6 +34,7 @@ export function NewMixDesignScreen({
   const { data, error, refresh } = useMixMaterials(companyId);
   const actions = useMixDesignActions(companyId);
   const guard = useFormGuard();
+  const toast = useToast();
   const priced = data
     ? pricedMaterialIds(data.value.prices, data.today)
     : new Set<string>();
@@ -58,7 +61,13 @@ export function NewMixDesignScreen({
           materials={data.value.materials}
           hasPrice={(materialId) => priced.has(materialId)}
           onSave={(input) => actions.save(null, input)}
-          onSaved={onSaved}
+          onSaved={(mixDesignId, name) => {
+            toast.show({
+              message: t('mixDesigns.saved', { name }),
+              tone: 'success',
+            });
+            onSaved(mixDesignId, name);
+          }}
           onCancel={onCancel}
           onAddPrice={onAddPrice}
           onUnitMismatch={refresh}
