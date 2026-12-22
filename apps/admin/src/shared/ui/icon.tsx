@@ -23,6 +23,16 @@ const PATHS = {
       <path d="M3 6.5 10 10l7-3.5M10 10v7" strokeWidth="1.8" />
     </>
   ),
+  mix: (
+    <>
+      <path
+        d="M8 3v5L3.5 16.5h13L12 8V3"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M6.5 3h7M6 12.5h8" strokeWidth="1.8" />
+    </>
+  ),
   back: <path d="M13 4l-6 6 6 6" strokeWidth="2" />,
   err: (
     <>

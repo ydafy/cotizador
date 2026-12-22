@@ -118,6 +118,11 @@
   height: var(--admin-icon-size-m);
 }
 
+/* A link that looks like a button. */
+a.button {
+  text-decoration: none;
+}
+
 /* A text action that looks like a link. */
 .link-button {
   display: inline-flex;
@@ -558,4 +563,9 @@
 
 .skeleton-line--field {
   height: var(--admin-target-min-size);
+}
+
+.skeleton-line--figure {
+  width: 30%;
+  height: var(--admin-skeleton-figure-height);
 }

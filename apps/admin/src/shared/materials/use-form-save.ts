@@ -1,7 +1,7 @@
 import { createSubmitGuard } from '@cotizador/auth/submit-guard';
 import { useEffect, useRef, useState } from 'react';
 
-import type { SaveError, SaveResult } from '../lib/save-materials';
+import type { SaveError, SaveResult } from './save-materials';
 
 /** What the panel must know about the form it shows. */
 export interface FormState {

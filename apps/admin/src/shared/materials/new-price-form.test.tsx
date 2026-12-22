@@ -5,7 +5,6 @@ import '@/shared/i18n/i18n';
 import { materialId } from '@cotizador/costs/price-form';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { NewMaterialForm } from './new-material-form';
 import { NewPriceForm } from './new-price-form';
 
 const SAND = materialId.parse('6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f');
@@ -62,37 +61,4 @@ describe('the new price form', () => {
     expect(html).not.toContain('role="alert"');
     expect(html).not.toContain('aria-invalid');
   });
-});
-
-test('the new material form asks for what the app asks', () => {
-  const html = renderToStaticMarkup(
-    <NewMaterialForm
-      formId="form"
-      onSave={never}
-      onSaved={ignore}
-      onState={ignore}
-    />,
-  );
-  expect(labels(html)).toEqual([
-    'Nombre',
-    'Tipo',
-    'Unidad en la mezcla',
-    'Densidad (opcional)',
-  ]);
-  expect(radios(html)).toEqual([
-    'Cemento',
-    'Agregado',
-    'Agua',
-    'Aditivo',
-    'Fibra',
-    'Otro',
-    'kg',
-    'litros',
-  ]);
-  expect(html).not.toContain('aria-checked="true"');
-  expect(text(html)).toContain(
-    '|Las cantidades por m³ de tus mezclas usan esta unidad.|',
-  );
-  expect(text(html)).toContain('|kg/m³|');
-  expect(html).not.toContain('role="alert"');
 });

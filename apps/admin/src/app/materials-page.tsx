@@ -1,10 +1,5 @@
-import {
-  getRouteApi,
-  useLocation,
-  useRouter,
-  type HistoryLocation,
-} from '@tanstack/react-router';
-import { useCallback, useRef } from 'react';
+import { getRouteApi, useLocation, useRouter } from '@tanstack/react-router';
+import { useCallback } from 'react';
 
 import { useMember } from '@/features/auth/hooks/session-provider';
 import {
@@ -17,6 +12,8 @@ import {
   type MaterialFilter,
 } from '@/features/materials/logic/material-filter';
 import { MaterialsScreen } from '@/features/materials/screens/materials-screen';
+
+import { useCloseOnce } from './use-close-once';
 
 const route = getRouteApi('/_app/insumos');
 
@@ -46,14 +43,7 @@ export function MaterialsPage() {
     [navigate],
   );
 
-  // Going back takes a moment, and a second Escape in it would leave the page.
-  const closedAt = useRef<HistoryLocation>(null);
-  const closeOnce = (close: () => void) => {
-    if (closedAt.current !== history.location) {
-      closedAt.current = history.location;
-      close();
-    }
-  };
+  const closeOnce = useCloseOnce();
   // The panel asked about unsaved changes before it calls any of these, so
   // they pass the blocker that asks for the rest (use-leave-form.ts).
   const closePanel = () => {

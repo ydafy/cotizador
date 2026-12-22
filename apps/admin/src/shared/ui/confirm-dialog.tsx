@@ -16,6 +16,7 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  focusAfterConfirm,
 }: {
   open: boolean;
   title: string;
@@ -24,6 +25,8 @@ export function ConfirmDialog({
   cancelLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** The element that takes the focus when it goes on and the page stays. */
+  focusAfterConfirm?: () => HTMLElement | null;
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const confirmed = useRef(false);
@@ -48,8 +51,11 @@ export function ConfirmDialog({
           <AlertDialog.Popup
             className="sillar dialog"
             initialFocus={cancel}
-            // What had the focus is leaving with the confirmation.
-            finalFocus={() => !confirmed.current}
+            // Without focusAfterConfirm, what had the focus is leaving with the
+            // confirmation.
+            finalFocus={() =>
+              confirmed.current ? (focusAfterConfirm?.() ?? false) : true
+            }
           >
             <AlertDialog.Title className="dialog__title">
               {title}

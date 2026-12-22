@@ -8,16 +8,20 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '@/shared/ui/button';
-import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
+import {
+  NewPriceForm,
+  PRICE_FIRST_FIELD_ID,
+} from '@/shared/materials/new-price-form';
+import type { SaveResult } from '@/shared/materials/save-materials';
+import { CLEAN_FORM, type FormState } from '@/shared/materials/use-form-save';
+import { useMaterialLabels } from '@/shared/materials/use-material-labels';
+import { FormFoot } from '@/shared/ui/form-foot';
+import { LeaveQuestion } from '@/shared/ui/leave-question';
 import { Notice } from '@/shared/ui/notice';
 import { SidePanel } from '@/shared/ui/side-panel';
+import { useLeaveForm } from '@/shared/use-leave-form';
 
-import { CLEAN_FORM, type FormState } from '../hooks/use-form-save';
-import { useLeaveForm } from '../hooks/use-leave-form';
-import { useMaterialLabels } from '@/shared/materials/use-material-labels';
-import type { SaveResult } from '../lib/save-materials';
-import type { MaterialsPanel } from '../logic/material-filter';
+import { sameForm, type MaterialsPanel } from '../logic/material-filter';
 import { materialLinkId } from './material-card';
 import {
   ADD_PRICE_ID,
@@ -30,7 +34,6 @@ import {
   type MaterialsRead,
 } from './materials-view';
 import { MATERIAL_FIRST_FIELD_ID, NewMaterialForm } from './new-material-form';
-import { NewPriceForm, PRICE_FIRST_FIELD_ID } from './new-price-form';
 import { ReadFailureNotice } from './read-failure-notice';
 
 const TITLE_ID = 'material-drawer-title';
@@ -88,7 +91,7 @@ export function MaterialDrawer({
   const material = read.data?.value.materials.find(({ id }) => id === shownId);
 
   const [formState, setFormState] = useState<FormState>(CLEAN_FORM);
-  const { mayLeave, asking, answer } = useLeaveForm(formState);
+  const { mayLeave, asking, answer } = useLeaveForm(formState, sameForm);
   // With no such material there is no drawer to go back to.
   const close =
     shown?.kind === 'price' && (material || !read.data) ? onCloseForm : onClose;
@@ -262,41 +265,18 @@ export function MaterialDrawer({
       }
       footer={
         form ? (
-          <>
-            <Button
-              onClick={requestClose}
-              disabled={formState.busy}
-              focusableWhenDisabled
-            >
-              {form.cancel}
-            </Button>
-            <Button
-              type="submit"
-              form={FORM_ID}
-              variant="primary"
-              disabled={formState.busy}
-              focusableWhenDisabled
-            >
-              {formState.busy ? t('materials.form.saving') : form.submit}
-            </Button>
-          </>
+          <FormFoot
+            formId={FORM_ID}
+            busy={formState.busy}
+            submitLabel={form.submit}
+            cancelLabel={form.cancel}
+            onCancel={requestClose}
+          />
         ) : undefined
       }
     >
       {content.body}
-      <ConfirmDialog
-        open={asking}
-        title={t('materials.leave.title')}
-        message={t('materials.leave.message')}
-        confirmLabel={t('materials.leave.discard')}
-        cancelLabel={t('materials.leave.keep')}
-        onConfirm={() => {
-          answer(true);
-        }}
-        onCancel={() => {
-          answer(false);
-        }}
-      />
+      <LeaveQuestion asking={asking} answer={answer} />
     </SidePanel>
   );
 }

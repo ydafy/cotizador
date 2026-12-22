@@ -2,12 +2,12 @@ import { loadMaterials } from '@cotizador/costs/materials-api';
 import { useCallback } from 'react';
 
 import { reportMaterialsFailure } from '@/shared/materials/report-materials-failure';
+import { reportMixDesignsFailure } from '@/shared/mix-designs/report-mix-designs-failure';
 import { useSupabase } from '@/shared/supabase/supabase-context';
 import { useLiveRead } from '@/shared/use-live-read';
 
 import type { HomeReads } from '../components/home-view';
 import { loadActiveMixDesigns } from '../lib/load-active-mix-designs';
-import { reportMixDesignsFailure } from '../lib/report-mix-designs-failure';
 
 /**
  * What Inicio shows, read when it opens and again when the tab is shown

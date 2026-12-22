@@ -17,12 +17,12 @@ import { useTranslation } from 'react-i18next';
 import { ChoiceField } from '@/shared/ui/choice-field';
 import { DateField } from '@/shared/ui/date-field';
 import { Icon } from '@/shared/ui/icon';
+import { SaveFailureNotice } from '@/shared/ui/save-failure-notice';
 import { TextField } from '@/shared/ui/text-field';
 import { useDateLabel } from '@/shared/use-date-label';
 
-import { useFormSave, type FormState } from '../hooks/use-form-save';
-import type { SaveResult } from '../lib/save-materials';
-import { SaveFailureNotice } from './save-failure-notice';
+import type { SaveResult } from './save-materials';
+import { useFormSave, type FormState } from './use-form-save';
 
 export const PRICE_FIRST_FIELD_ID = 'new-price-price';
 
