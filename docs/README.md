@@ -8,7 +8,7 @@ Which question each doc answers. Start at the root [`AGENTS.md`](../AGENTS.md) f
 
 - [`go-live.md`](go-live.md): What does production need before the pilot company uses the app?
 - [`maintenance.md`](maintenance.md): What does the weekly routine check, and how is it reported?
-- [`findings.md`](findings.md): How do I record a bug, gap, idea, or vulnerability outside the current task?
+- [`findings.md`](findings.md): How do I record a bug, gap, idea, or vulnerability outside the current task, or a question for the partners?
 - [`worktrees.md`](worktrees.md): How do I create or remove a parallel worktree?
 - [`mobile-e2e.md`](mobile-e2e.md): How do I set up and run the Maestro end-to-end tests of the mobile app?
 - [`reviews.md`](reviews.md): When does a pull request need a CodeRabbit review, and how do I request one?
