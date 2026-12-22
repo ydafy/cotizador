@@ -47,6 +47,7 @@ const read = (...prices: MaterialPrice[]): MaterialsRead => ({
   },
   error: null,
   loading: false,
+  failures: 0,
   today: '2026-12-20',
   retry: () => undefined,
 });
@@ -57,6 +58,7 @@ const render = (state: MaterialsRead, materialId = 'cement') =>
       read={state}
       materialId={materialId}
       focusOnRetry="title"
+      onAddPrice={() => undefined}
     />,
   );
 const text = (html: string) =>
@@ -87,8 +89,10 @@ describe('the history of a material', () => {
     ]);
     expect(html).not.toContain('%');
     expect(html).not.toContain('$777.00');
-    // Short: no years and nothing to expand. Agregar precio comes with T4.
-    expect(html).not.toMatch(/<h4\b|<button\b/);
+    // Short: no years and nothing to expand, so Agregar precio is the only button.
+    expect(html).not.toMatch(/<h4\b/);
+    expect(html.match(/<button\b/g)).toHaveLength(1);
+    expect(text(html)).toContain('|Agregar precio|Historial|');
   });
 
   test('a unit change has no amount, also between bags of other kg (S5)', () => {
@@ -126,7 +130,9 @@ describe('the history of a material', () => {
   test('with no price it says so', () => {
     const html = render(read());
     expect(text(html)).toContain('|Sin precio|');
-    expect(text(html)).toContain('|Historial|Aún no tiene precios.|');
+    expect(text(html)).toContain(
+      '|Agregar precio|Historial|Aún no tiene precios.|',
+    );
     expect(html).not.toMatch(/<li\b/);
   });
 

@@ -8,6 +8,14 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
+// The contract's values and types that the form's fields need, for an app that
+// does not depend on the contracts.
+export {
+  MATERIAL_KINDS,
+  QUANTITY_UNITS,
+  type NewMaterialInput,
+} from '@cotizador/contracts/materials';
+
 /** The messages of the form's fields: the keys under materials.formErrors in es-MX.json. */
 export const MATERIAL_FIELD_ERRORS = [
   'nameRequired',

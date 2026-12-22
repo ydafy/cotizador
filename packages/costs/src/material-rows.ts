@@ -8,7 +8,7 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
-import { currentPrice } from './dated-prices';
+import { currentPrice, pricesByMaterial } from './dated-prices';
 
 /** A material of the owner's company (S3). */
 export interface Material {
@@ -114,19 +114,6 @@ export const parsePriceRows = (data: unknown): MaterialPrice[] | null => {
 export const parsePriceRow = (data: unknown): MaterialPrice | null => {
   const parsed = priceRow.safeParse(data);
   return parsed.success ? parsed.data : null;
-};
-
-/** The prices of each material, in the given order, by material id. */
-export const pricesByMaterial = (
-  prices: readonly MaterialPrice[],
-): Map<string, MaterialPrice[]> => {
-  const byMaterial = new Map<string, MaterialPrice[]>();
-  for (const price of prices) {
-    const list = byMaterial.get(price.materialId) ?? [];
-    list.push(price);
-    byMaterial.set(price.materialId, list);
-  }
-  return byMaterial;
 };
 
 /** A row of the materials list: the material and its current price, if any. */

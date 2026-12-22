@@ -10,6 +10,15 @@ import { z } from 'zod';
 import { parsePesosToCents, type PesosError } from './amounts';
 import { parseTypedDate, typedDate } from './local-date';
 
+// The contract's values and types that the form's fields need, for an app that
+// does not depend on the contracts.
+export {
+  materialId,
+  PURCHASE_UNITS,
+  type MaterialId,
+  type NewMaterialPriceInput,
+} from '@cotizador/contracts/materials';
+
 /** The messages of the form's fields: the keys under materials.priceFormErrors in es-MX.json. */
 export const PRICE_FIELD_ERRORS = [
   'priceRequired',

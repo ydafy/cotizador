@@ -39,7 +39,7 @@ export function useLiveRead<Value extends { ok: true }, ReadError, Report>(
   read: () => Promise<Value | Failure<ReadError, Report>>,
   onFailure: (report: Report | undefined) => void,
 ): LiveRead<Value, ReadError> {
-  const [{ data, error, loading }, dispatch] = useReducer<
+  const [{ data, error, loading, failures }, dispatch] = useReducer<
     LiveReadState<Value, ReadError>,
     [LiveReadEvent<Value, ReadError>]
   >(liveReadReducer, initialLiveRead);
@@ -94,5 +94,5 @@ export function useLiveRead<Value extends { ok: true }, ReadError, Report>(
     };
   }, []);
 
-  return { data, error, loading, today, retry: reload };
+  return { data, error, loading, failures, today, retry: reload };
 }

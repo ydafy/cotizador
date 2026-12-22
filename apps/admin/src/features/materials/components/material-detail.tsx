@@ -6,43 +6,36 @@ import {
 import { priceTimeline } from '@cotizador/costs/price-timeline';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from '@/shared/ui/button';
 import { Icon } from '@/shared/ui/icon';
 import { Notice } from '@/shared/ui/notice';
 
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import type { MaterialsRead } from './materials-view';
 import { PriceHistory } from './price-history';
-import { RetryButton } from './retry-button';
+import { ReadFailureNotice } from './read-failure-notice';
+
+/** **Agregar precio**, which takes the focus when its form closes. */
+export const ADD_PRICE_ID = 'add-price';
 
 /** What the drawer shows under its head, in each state of the page's read. */
 export function MaterialDetail({
   read,
   materialId,
   focusOnRetry,
+  onAddPrice,
 }: {
   read: MaterialsRead;
   materialId: string;
   /** The id of the element that takes the focus when **Reintentar** works. */
   focusOnRetry: string;
+  onAddPrice: () => void;
 }) {
   const { t } = useTranslation();
-  const { data, error, loading, today, retry } = read;
+  const { data, error, today } = read;
   if (!data) {
     return error ? (
-      <Notice
-        tone="danger"
-        role="alert"
-        title={t('materials.loadFailed')}
-        action={
-          <RetryButton
-            retry={retry}
-            loading={loading}
-            nextFocusId={focusOnRetry}
-          />
-        }
-      >
-        <p className="notice__text">{t(`costs.materials.errors.${error}`)}</p>
-      </Notice>
+      <ReadFailureNotice read={read} nextFocusId={focusOnRetry} role="alert" />
     ) : (
       <MaterialDetailSkeleton />
     );
@@ -57,20 +50,36 @@ export function MaterialDetail({
     today,
   );
   if (!overview) {
-    return (
-      <Notice
-        tone="info"
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- `output` cannot hold the paragraphs of a notice
-        role="status"
-        title={t('costs.materials.errors.notFound')}
-      />
-    );
+    return <MaterialNotFound />;
   }
   return (
     <>
       <CurrentPrice overview={overview} today={today} />
+      <div>
+        <Button
+          id={ADD_PRICE_ID}
+          variant="primary"
+          icon={<Icon name="plus" />}
+          onClick={onAddPrice}
+        >
+          {t('materials.detail.addPrice')}
+        </Button>
+      </div>
       <PriceHistory timeline={priceTimeline(prices, today)} today={today} />
     </>
+  );
+}
+
+/** The id of the address has no material: a wrong link. */
+export function MaterialNotFound() {
+  const { t } = useTranslation();
+  return (
+    <Notice
+      tone="info"
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- `output` cannot hold the paragraphs of a notice
+      role="status"
+      title={t('costs.materials.errors.notFound')}
+    />
   );
 }
 

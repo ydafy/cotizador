@@ -9,6 +9,11 @@ export interface LiveReadState<Value, ReadError> {
   data: { value: Value; loadedAt: Date } | null;
   error: ReadError | null;
   loading: boolean;
+  /**
+   * How many reads have failed. A retry that fails again leaves the same
+   * error, and this tells the notice that it is news to announce.
+   */
+  failures: number;
 }
 
 export type LiveReadEvent<Value, ReadError> =
@@ -22,6 +27,7 @@ export const initialLiveRead: LiveReadState<never, never> = {
   data: null,
   error: null,
   loading: true,
+  failures: 0,
 };
 
 export const liveReadReducer = <Value, ReadError>(
@@ -47,5 +53,10 @@ export const liveReadReducer = <Value, ReadError>(
         error: null,
         loading: false,
       }
-    : { ...state, error: event.error, loading: false };
+    : {
+        ...state,
+        error: event.error,
+        loading: false,
+        failures: state.failures + 1,
+      };
 };

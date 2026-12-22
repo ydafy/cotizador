@@ -103,6 +103,12 @@ export function useMaterialLabels() {
         ? t('materials.detail.startsInOne')
         : t('materials.detail.startsInMany', { count });
     },
+    /** "$3,450.00 por tonelada sin IVA". */
+    priceWithUnit: (price: MaterialPrice) =>
+      t('costs.materials.priceWithUnit', {
+        price: formatCents(price.priceBeforeIvaCents),
+        per: perUnit(price),
+      }),
     perUnit: (price: MaterialPrice) =>
       t('materials.card.perUnit', { per: perUnit(price) }),
     /** "Precio de hace 19 días", with "· revísalo" when it needs review. */

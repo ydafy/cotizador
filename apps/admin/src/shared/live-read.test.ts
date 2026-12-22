@@ -78,6 +78,22 @@ describe('liveReadReducer', () => {
     });
   });
 
+  test('each failure counts, so a second one with the same error is announced again', () => {
+    const first = after(started(1), failed(1));
+    expect(first).toMatchObject({ error: 'network', failures: 1 });
+    // Starting a retry announces nothing.
+    const retrying = liveReadReducer(first, started(2));
+    expect(retrying).toMatchObject({ error: 'network', failures: 1 });
+    expect(liveReadReducer(retrying, failed(2))).toMatchObject({
+      error: 'network',
+      failures: 2,
+    });
+    expect(liveReadReducer(retrying, answered(2, ['a'], EARLY))).toMatchObject({
+      error: null,
+      failures: 1,
+    });
+  });
+
   test('a good refresh replaces the data and clears the error', () => {
     expect(
       after(

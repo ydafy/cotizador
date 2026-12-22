@@ -1,6 +1,8 @@
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 
+import type { Ref } from 'react';
+
 import { Icon, type IconName } from './icon';
 
 export interface Option<Value extends string> {
@@ -16,23 +18,49 @@ export interface Option<Value extends string> {
  */
 export function OptionGroup<Value extends string>({
   label,
+  labelledBy,
+  describedBy,
+  invalid = false,
+  readOnly = false,
+  ref,
   value,
   options,
   onChange,
 }: {
-  /** The group's accessible name. */
-  label: string;
-  value: Value;
+  /** '' while nothing is chosen. */
+  value: Value | '';
   options: readonly Option<Value>[];
   onChange: (value: Value) => void;
-}) {
+  describedBy?: string | undefined;
+  invalid?: boolean;
+  readOnly?: boolean;
+  ref?: Ref<HTMLDivElement>;
+} & (
+  | {
+      /** The group's accessible name, when no text on the page has it. */
+      label: string;
+      labelledBy?: never;
+    }
+  | {
+      label?: never;
+      /** The id of the text that names the group. */
+      labelledBy: string;
+    }
+)) {
   return (
-    <RadioGroup<Value>
+    <RadioGroup<Value | ''>
+      ref={ref}
       className="options"
       aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
+      readOnly={readOnly}
       value={value}
       onValueChange={(next) => {
-        onChange(next);
+        if (next !== '') {
+          onChange(next);
+        }
       }}
     >
       {options.map((option) => (

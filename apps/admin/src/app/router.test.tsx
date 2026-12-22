@@ -289,6 +289,10 @@ describe('the app shell', () => {
     ['/insumos', {}],
     ['/insumos?filtro=agua&insumo=12', { filtro: 'agua', insumo: '12' }],
     ['/insumos?filtro=nada&insumo=', {}],
+    ['/insumos?insumo=12&nuevo=precio', { insumo: '12', nuevo: 'precio' }],
+    ['/insumos?insumo=12&nuevo=insumo', { nuevo: 'insumo' }],
+    ['/insumos?nuevo=precio', {}],
+    ['/insumos?insumo=12&nuevo=otro', { insumo: '12' }],
   ])('%s keeps only the params the page has', async (path, search) => {
     const router = browserRouterAt(path);
     await router.load();

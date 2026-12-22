@@ -1,19 +1,25 @@
 import type { ComponentProps, ReactNode } from 'react';
 
-import { Icon } from './icon';
+import { Icon, type IconName } from './icon';
 
 export interface NoticeProps extends Omit<
   ComponentProps<'div'>,
   'className' | 'title'
 > {
-  /** `danger` for a failure, `info` for neutral news. */
-  tone: 'danger' | 'info';
+  /** `danger` for a failure, `success` for something done, `info` for neutral news. */
+  tone: 'danger' | 'success' | 'info';
   title: ReactNode;
   /** The explanation and, if any, the action that fixes it. */
   children?: ReactNode;
   /** The action at the end of a wide notice, beside the text. */
   action?: ReactNode;
 }
+
+const ICONS = {
+  danger: 'err',
+  success: 'check',
+  info: 'info',
+} as const satisfies Record<NoticeProps['tone'], IconName>;
 
 /**
  * A chamfered notice block. Base UI has no part for it. Pass `role="status"`
@@ -28,7 +34,7 @@ export function Notice({
 }: NoticeProps) {
   return (
     <div {...props} className={`sillar notice notice--${tone}`}>
-      <Icon name={tone === 'danger' ? 'err' : 'info'} />
+      <Icon name={ICONS[tone]} />
       <div className="notice__content">
         <p className="notice__title">{title}</p>
         {children}

@@ -22,12 +22,15 @@
   },
   "materials": {
     "title": "Insumos",
+    "add": "Agregar insumo",
     "countOne": "1 insumo",
     "countMany": "{{count}} insumos",
     "loading": "Cargando tus insumos…",
     "loadFailed": "No pudimos cargar tus insumos",
     "refreshFailed": "No pudimos actualizar la lista",
     "retry": "Reintentar",
+    "saved": "Guardaste el insumo {{name}}",
+    "priceSaved": "Guardaste el precio de {{name}}",
     "stale": {
       "today": "Ves lo que cargaste {{time}}.",
       "earlier": "Ves lo que cargaste el {{date}} {{time}}.",
@@ -83,6 +86,7 @@
       "currentPrice": "Precio vigente sin IVA",
       "since": "{{per}} · desde el {{date}}",
       "noCurrentPrice": "Este insumo aún no tiene un precio vigente. Agrégalo para usarlo en tus mezclas.",
+      "addPrice": "Agregar precio",
       "history": "Historial",
       "historyEmpty": "Aún no tiene precios.",
       "historyPrice": "{{price}} / {{unit}}",
@@ -98,6 +102,55 @@
       "showOlderOne": "Mostrar 1 precio anterior",
       "showOlderMany": "Mostrar {{count}} precios anteriores",
       "showLess": "Mostrar menos"
+    },
+    "form": {
+      "title": "Nuevo insumo",
+      "nameLabel": "Nombre",
+      "kindLabel": "Tipo",
+      "unitLabel": "Unidad en la mezcla",
+      "unitHint": "Las cantidades por m³ de tus mezclas usan esta unidad.",
+      "densityLabel": "Densidad (opcional)",
+      "densityUnit": "kg/m³",
+      "densityHint": "Sirve si compras por m³ y mezclas en kg.",
+      "cancel": "Cancelar",
+      "submit": "Guardar insumo",
+      "saving": "Guardando…",
+      "saveFailed": "No se guardó el insumo",
+      "unconfirmed": {
+        "title": "No sabemos si se guardó el insumo",
+        "message": "Se perdió la conexión y el insumo pudo haberse guardado. Revisa tu lista antes de intentar de nuevo."
+      }
+    },
+    "priceForm": {
+      "title": "Nuevo precio",
+      "currentPrice": "{{name}} · hoy {{price}}",
+      "noCurrentPrice": "{{name}} · sin precio vigente",
+      "priceLabel": "Precio sin IVA",
+      "currencySymbol": "$",
+      "currency": "MXN",
+      "unitLabel": "Unidad de compra",
+      "bagKgLabel": "Kg por bulto",
+      "bagKgUnit": "kg",
+      "dateLabel": "Aplica desde",
+      "dateHint": "Si es una fecha futura, el precio queda programado.",
+      "noEditHint": "No podrás editar este precio; si te equivocas, agrega otro.",
+      "cancel": "Cancelar",
+      "skip": "Ahora no",
+      "submit": "Guardar precio",
+      "saving": "Guardando…",
+      "saveFailed": "No se guardó el precio",
+      "keptHint": "Lo que capturaste sigue aquí.",
+      "dateWords": "Desde el {{date}}",
+      "unconfirmed": {
+        "title": "No sabemos si se guardó el precio",
+        "message": "Se perdió la conexión y el precio pudo haberse guardado. Revisa el historial antes de intentar de nuevo."
+      }
+    },
+    "leave": {
+      "title": "¿Descartar lo que capturaste?",
+      "message": "Todavía no lo guardas. Si sales, se pierde.",
+      "discard": "Descartar",
+      "keep": "Seguir editando"
     }
   },
   "notFound": {

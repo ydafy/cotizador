@@ -129,8 +129,8 @@ test('a click anywhere on a card opens its history', async ({
   await expect(steps(page).nth(1)).toContainText('+$170.00 sobre el anterior');
   await expect(steps(page).nth(3)).toContainText('Primer precio');
   await expect(drawer(page).getByText('%')).toHaveCount(0);
-  // Nothing to collapse, and Agregar precio comes with its form (T4).
-  await expect(drawer(page).getByRole('button')).toHaveCount(1);
+  // Nothing to collapse: only Cerrar and Agregar precio.
+  await expect(drawer(page).getByRole('button')).toHaveCount(2);
   await page.screenshot({ path: testInfo.outputPath('drawer-short.png') });
 });
 
