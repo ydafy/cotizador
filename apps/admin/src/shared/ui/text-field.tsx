@@ -8,6 +8,8 @@ export interface TextFieldProps extends Omit<
   'className' | 'prefix'
 > {
   label: ReactNode;
+  /** The label is only for a screen reader: the page already says it, such as a table row. */
+  hiddenLabel?: boolean;
   /** Help below the field, read as its description. */
   hint?: ReactNode;
   /** Marks the field invalid and is announced as an alert. */
@@ -26,6 +28,7 @@ export interface TextFieldProps extends Omit<
 export function TextField({
   id,
   label,
+  hiddenLabel = false,
   hint,
   error,
   prefix,
@@ -46,7 +49,9 @@ export function TextField({
       .join(' ') || undefined;
   return (
     <Field.Root className="field" invalid={invalid}>
-      <Field.Label className="field__label">{label}</Field.Label>
+      <Field.Label className={hiddenLabel ? 'visually-hidden' : 'field__label'}>
+        {label}
+      </Field.Label>
       <div
         className={invalid ? 'field__box field__box--invalid' : 'field__box'}
       >

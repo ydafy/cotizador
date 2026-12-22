@@ -22,8 +22,8 @@ export function PlantFigures({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="home-group" aria-labelledby="home-plant">
-      <h2 id="home-plant" className="home-group__title">
+    <section className="page-group" aria-labelledby="home-plant">
+      <h2 id="home-plant" className="page-group__title">
         {t('home.plant.title')}
       </h2>
       {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops the role with `list-style: none` */}
@@ -52,14 +52,14 @@ function MaterialFigures({
     <>
       <Figure
         label={
-          <Link className="home-link" to="/insumos">
+          <Link className="cover-link" to="/insumos">
             {t('materials.title')}
           </Link>
         }
         value={overviews.length}
         opens
       >
-        <p className="home__caption">
+        <p className="page-caption">
           {kindCounts(overviews)
             .map(({ kind, count }) =>
               t('home.plant.kind', {
@@ -74,7 +74,7 @@ function MaterialFigures({
         <Figure
           label={
             others.length === 0 ? (
-              <MaterialLink material={onlyOne} className="home-link">
+              <MaterialLink material={onlyOne} className="cover-link">
                 {noPrice}
               </MaterialLink>
             ) : (
@@ -119,7 +119,7 @@ function MaterialFigures({
           value={toReview}
           opens
         >
-          <p className="home__caption">
+          <p className="page-caption">
             {t('materials.filters.reviewHint', { days: REVIEW_AFTER_DAYS })}
           </p>
         </Figure>
@@ -138,7 +138,7 @@ function MaterialFigures({
 /** Opens Insumos with "Para revisar" chosen. */
 function ReviewLink({ children }: { children: string }) {
   return (
-    <Link className="home-link" to="/insumos" search={{ filtro: 'revisar' }}>
+    <Link className="cover-link" to="/insumos" search={{ filtro: 'revisar' }}>
       {children}
     </Link>
   );
@@ -153,7 +153,7 @@ export function MixDesignsFigure({ count }: { count: number | null }) {
   return (
     <Figure
       label={
-        <Link className="home-link" to="/mezclas">
+        <Link className="cover-link" to="/mezclas">
           {t('home.plant.mixDesigns')}
         </Link>
       }
@@ -161,11 +161,11 @@ export function MixDesignsFigure({ count }: { count: number | null }) {
       opens
     >
       {count === null ? (
-        <output className="home__caption">
+        <output className="page-caption">
           {t('home.plant.mixDesignsLoading')}
         </output>
       ) : (
-        <p className="home__caption">{t('home.plant.mixDesignsCaption')}</p>
+        <p className="page-caption">{t('home.plant.mixDesignsCaption')}</p>
       )}
     </Figure>
   );

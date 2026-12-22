@@ -15,9 +15,7 @@ import {
   addMaterialPrice,
   loadMaterial,
   loadMaterials,
-  type MaterialFailure,
 } from '@cotizador/costs/materials-api';
-import type { MixDesignErrorKey } from '@cotizador/costs/mix-design-error';
 import type { NewMaterialPriceInput } from '@cotizador/costs/price-form';
 import {
   unansweredMaterialSave,
@@ -28,8 +26,8 @@ import {
 /** `unconfirmed`: neither the insert nor the read after it had an answer. */
 export type SaveError = MaterialErrorKey | 'unconfirmed';
 
-export type SaveResult<Row> =
-  { ok: true; row: Row } | { ok: false; error: SaveError };
+export type SaveResult<Row, ErrorKey = SaveError> =
+  { ok: true; row: Row } | { ok: false; error: ErrorKey };
 
 export interface SaveContext {
   client: AppSupabaseClient;
@@ -38,23 +36,28 @@ export interface SaveContext {
 }
 
 /** Whether a save that ended like this can still be on the server, or reach it. */
-export const mayHaveSaved = (error: SaveError | MixDesignErrorKey): boolean =>
+export const mayHaveSaved = (error: string): boolean =>
   error === 'network' || error === 'timeout' || error === 'unconfirmed';
 
-const settle = async <Row>(
-  { error }: MaterialFailure,
+/**
+ * How a save that failed with `error` ended. When it can be on the server the
+ * rows are read back first. Any save of the panel that can be refused as a
+ * duplicate goes through here.
+ */
+export const settleSave = async <Row, ErrorKey extends string>(
+  error: ErrorKey,
   {
     duplicate,
     mayBeOwn,
     readBack,
   }: {
     /** The refusal of a row whose place is taken. */
-    duplicate: MaterialErrorKey;
+    duplicate: ErrorKey;
     /** An earlier attempt had no answer, so the row in its place can be that one. */
     mayBeOwn: boolean;
     readBack: () => Promise<UnansweredSave<Row>>;
   },
-): Promise<SaveResult<Row>> => {
+): Promise<SaveResult<Row, ErrorKey | 'unconfirmed'>> => {
   if (!mayHaveSaved(error) && !(error === duplicate && mayBeOwn)) {
     return { ok: false, error };
   }
@@ -86,7 +89,7 @@ export const savePrice = async (
     return { ok: true, row: inserted.price };
   }
   report(inserted.report);
-  return settle(inserted, {
+  return settleSave(inserted.error, {
     duplicate: 'duplicateDate',
     mayBeOwn,
     readBack: async () => {
@@ -110,7 +113,7 @@ export const saveMaterial = async (
     return { ok: true, row: inserted.material };
   }
   report(inserted.report);
-  return settle(inserted, {
+  return settleSave(inserted.error, {
     duplicate: 'duplicateName',
     mayBeOwn,
     readBack: async () => {

@@ -19,7 +19,7 @@ import { FormFoot } from '@/shared/ui/form-foot';
 import { LeaveQuestion } from '@/shared/ui/leave-question';
 import { Notice } from '@/shared/ui/notice';
 import { SidePanel } from '@/shared/ui/side-panel';
-import { useLeaveForm } from '@/shared/use-leave-form';
+import { useLeaveForm, type FormAddress } from '@/shared/use-leave-form';
 
 import { sameForm, type MaterialsPanel } from '../logic/material-filter';
 import { materialLinkId } from './material-card';
@@ -38,6 +38,9 @@ import { ReadFailureNotice } from './read-failure-notice';
 
 const TITLE_ID = 'material-drawer-title';
 const FORM_ID = 'material-drawer-form';
+
+const sameFormAddress = (current: FormAddress, next: FormAddress) =>
+  sameForm(current.search, next.search);
 
 const samePanel = (a: MaterialsPanel, b: MaterialsPanel | null): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -91,7 +94,7 @@ export function MaterialDrawer({
   const material = read.data?.value.materials.find(({ id }) => id === shownId);
 
   const [formState, setFormState] = useState<FormState>(CLEAN_FORM);
-  const { mayLeave, asking, answer } = useLeaveForm(formState, sameForm);
+  const { mayLeave, asking, answer } = useLeaveForm(formState, sameFormAddress);
   // With no such material there is no drawer to go back to.
   const close =
     shown?.kind === 'price' && (material || !read.data) ? onCloseForm : onClose;

@@ -23,9 +23,9 @@ export function MaterialRow({
     <li className="home-row">
       <div className="home-row__cell">
         <h3 className="material-card__name">
-          <MaterialLink material={material} className="home-link" />
+          <MaterialLink material={material} className="cover-link" />
         </h3>
-        <p className="home__caption">
+        <p className="page-caption">
           {t(`costs.materials.kinds.${material.kind}`)}
         </p>
       </div>

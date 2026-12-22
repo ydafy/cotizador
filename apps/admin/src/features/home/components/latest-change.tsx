@@ -26,8 +26,8 @@ export function LatestChange({
   const { t } = useTranslation();
   const labels = useMaterialLabels();
   return (
-    <section className="home-group" aria-labelledby="home-latest">
-      <h2 id="home-latest" className="home-group__title">
+    <section className="page-group" aria-labelledby="home-latest">
+      <h2 id="home-latest" className="page-group__title">
         {t('home.latest.title')}
       </h2>
       <div className="sillar material-card">

@@ -76,7 +76,7 @@ export function HomeView({
         )
       : frame(
           <HomeSkeleton />,
-          <output className="home__caption">{t('home.loading')}</output>,
+          <output className="page-caption">{t('home.loading')}</output>,
         );
   }
 
