@@ -18,8 +18,10 @@ export function AccessCheckFailedScreen() {
   const waiting = waitsForNetwork({ kind: 'failed', error: reason });
   return (
     <MessageScreen
-      title={t(waiting ? 'auth.waiting.title' : 'auth.checkFailed.title')}
-      message={t(waiting ? 'auth.waiting.message' : `auth.errors.${reason}`)}
+      title={t(waiting ? 'waitingForNetwork.title' : 'auth.checkFailed.title')}
+      message={t(
+        waiting ? 'waitingForNetwork.message' : `auth.errors.${reason}`,
+      )}
     >
       <Box gap="s">
         <Button label={t('auth.checkFailed.retry')} onPress={retry} />

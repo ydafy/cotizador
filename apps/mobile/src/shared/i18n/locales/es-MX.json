@@ -526,11 +526,11 @@
       "title": "No se cerró tu sesión",
       "message": "Tu sesión sigue abierta en este dispositivo. Intenta de nuevo."
     },
-    "loading": "Cargando",
-    "waiting": {
-      "title": "No pudimos conectarnos",
-      "message": "Revisa tu internet. Seguimos intentando: en cuanto haya conexión, entras sin pedir otro código."
-    }
+    "loading": "Cargando"
+  },
+  "waitingForNetwork": {
+    "title": "No pudimos conectarnos",
+    "message": "Revisa tu internet. Seguimos intentando: en cuanto haya conexión, entras sin pedir otro código."
   },
   "notFound": {
     "title": "No encontramos esta pantalla",

@@ -17,8 +17,8 @@ export function SessionLoadingScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const [waiting, setWaiting] = useState(false);
-  const title = t('auth.waiting.title');
-  const message = t('auth.waiting.message');
+  const title = t('waitingForNetwork.title');
+  const message = t('waitingForNetwork.message');
 
   useEffect(() => {
     const timer = setTimeout(() => {
