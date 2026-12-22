@@ -7,7 +7,7 @@
 .home {
   display: flex;
   flex-direction: column;
-  gap: var(--space-l);
+  gap: var(--space-xxl);
   max-width: var(--layout-content-max-width);
 }
 
@@ -35,7 +35,7 @@
 .home-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-s);
+  gap: var(--space-m);
   min-width: 0;
 }
 
@@ -45,9 +45,9 @@
 
 .home-group__title {
   margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--typography-label);
-  letter-spacing: var(--typography-label-letter-spacing);
+  color: var(--color-text-primary);
+  font: var(--typography-title);
+  letter-spacing: var(--typography-title-letter-spacing);
 }
 
 .home-group__title .home__caption {
