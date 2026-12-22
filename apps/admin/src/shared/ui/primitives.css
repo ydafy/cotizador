@@ -532,3 +532,30 @@
   width: var(--admin-icon-size-m);
   height: var(--admin-icon-size-m);
 }
+
+/* A still block in the place of a text while the page loads. */
+.skeleton-line {
+  height: var(--admin-skeleton-line-height);
+  background: var(--color-divider);
+}
+
+.skeleton-line--long {
+  width: 70%;
+}
+
+.skeleton-line--medium {
+  width: 50%;
+}
+
+.skeleton-line--short {
+  width: 30%;
+}
+
+.skeleton-line--trend {
+  width: var(--admin-trend-width);
+  height: var(--admin-trend-height);
+}
+
+.skeleton-line--field {
+  height: var(--admin-target-min-size);
+}

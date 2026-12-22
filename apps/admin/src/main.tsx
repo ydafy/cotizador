@@ -12,11 +12,15 @@ import '@/shared/theme/global.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/shared/ui/primitives.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
+import '@/shared/materials/material-card.css';
+// oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/app/shell/shell.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/features/auth/auth.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/features/materials/materials.css';
+// oxlint-disable-next-line import/no-unassigned-import -- side-effect module
+import '@/features/home/home.css';
 
 import { reactErrorHandler } from '@sentry/react';
 import { StrictMode } from 'react';

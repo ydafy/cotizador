@@ -1,7 +1,7 @@
 import type { PriceTrend } from '@cotizador/costs/price-trend';
 
-import { useMaterialLabels } from '../hooks/use-material-labels';
-import { TREND_BOX, trendGeometry } from '../logic/trend-geometry';
+import { useMaterialLabels } from './use-material-labels';
+import { TREND_BOX, trendGeometry } from './trend-geometry';
 
 const diamond = (x: number, y: number, half: number) =>
   `M${x} ${y - half} l${half} ${half} -${half} ${half} -${half} -${half}Z`;

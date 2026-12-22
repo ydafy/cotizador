@@ -10,7 +10,7 @@ import { Button } from '@/shared/ui/button';
 import { Icon } from '@/shared/ui/icon';
 import { Notice } from '@/shared/ui/notice';
 
-import { useMaterialLabels } from '../hooks/use-material-labels';
+import { useMaterialLabels } from '@/shared/materials/use-material-labels';
 import type { MaterialsRead } from './materials-view';
 import { PriceHistory } from './price-history';
 import { ReadFailureNotice } from './read-failure-notice';

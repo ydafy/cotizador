@@ -39,6 +39,9 @@
   --admin-skeleton-line-height: 12px;
   /* The history in the drawer (05-a, 2): the marker of each step. */
   --admin-timeline-marker-size: 32px;
+  /* Inicio (07-inicio.html): the widest notice and start card, and a loading figure. */
+  --admin-home-block-width: 720px;
+  --admin-skeleton-figure-height: 28px;
 }
 
 *,

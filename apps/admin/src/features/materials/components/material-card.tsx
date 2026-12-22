@@ -6,9 +6,9 @@ import { useTranslation } from 'react-i18next';
 
 import { Icon } from '@/shared/ui/icon';
 
-import { useMaterialLabels } from '../hooks/use-material-labels';
+import { useMaterialLabels } from '@/shared/materials/use-material-labels';
 import { searchForMaterial } from '../logic/material-filter';
-import { PriceTrendLine } from './price-trend-line';
+import { PriceTrendLine } from '@/shared/materials/price-trend-line';
 
 /** Where the focus returns when the material's drawer closes. */
 export const materialLinkId = (materialId: string) => `material-${materialId}`;
@@ -52,7 +52,7 @@ export function MaterialCard({
               className="material-card__link"
               to="/insumos"
               search={(search) => searchForMaterial(search, material.id)}
-              state={{ openedFromList: true }}
+              state={{ openedFromPage: true }}
               // The grid stays where it is behind the drawer.
               resetScroll={false}
               activeProps={{ 'aria-current': true }}

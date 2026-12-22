@@ -5,7 +5,8 @@ import type { Page, Route } from '@playwright/test';
  * project, which reach no network (playwright.config.ts). It stores a session
  * the way supabase-js does and answers the two membership reads at the
  * placeholder Supabase URL, so the owner gate lets the page into the panel.
- * The company starts with no materials; fakeMaterials gives it some.
+ * The company starts with no materials and no mix designs; fakeMaterials and
+ * fakeMixDesigns give it some.
  * Register it after blockExternalTraffic: Playwright tries the newest route
  * first, and any other request still falls through to the block.
  * The sign-in itself, against the local stack, is in e2e/admin-auth.
@@ -79,6 +80,7 @@ export const fakeOwnerSession = async (page: Page, now = new Date()) => {
     answer({ name: COMPANY_NAME }),
   );
   await fakeMaterials(page, []);
+  await fakeMixDesigns(page, 0);
 };
 
 export interface FakeMaterial {
@@ -170,4 +172,35 @@ export const holdMaterials = async (page: Page) => {
       return Promise.all(held.map((route) => route.fallback()));
     },
   };
+};
+
+const MIX_DESIGNS_URL = `${SUPABASE_URL}/rest/v1/mix_designs?*`;
+
+/** Answers the read of the mix designs in use with `count` invented ones. */
+export const fakeMixDesigns = async (page: Page, count: number) => {
+  await page.route(
+    MIX_DESIGNS_URL,
+    answer(
+      Array.from({ length: count }, (_, index) => ({
+        id: fakeId('f000', index),
+        name: `Mezcla ${index + 1}`,
+        strength_kg_cm2: '250',
+        slump_cm: '14',
+        max_aggregate_size_mm: '20',
+        archived_at: null,
+      })),
+    ),
+  );
+};
+
+/** Makes the read of the mix designs fail: with a server error, or with no connection. */
+export const failMixDesigns = async (
+  page: Page,
+  failure: 'server' | 'offline',
+) => {
+  await page.route(MIX_DESIGNS_URL, (route) =>
+    failure === 'offline'
+      ? route.abort('internetdisconnected')
+      : route.fulfill({ status: 500, json: {}, headers: CORS }),
+  );
 };

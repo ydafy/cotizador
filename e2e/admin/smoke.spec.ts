@@ -4,7 +4,7 @@ import { ADMIN_MISSING_ENV_URL } from '../../playwright.config';
 import { blockExternalTraffic } from './block-external-traffic';
 import { fakeOwnerSession, OWNER_NAME } from './fake-owner-session';
 
-test('shows the brand header, the environment badge, and the placeholder', async ({
+test('shows the brand header, the environment badge, and Inicio', async ({
   page,
   baseURL,
 }) => {
@@ -20,10 +20,10 @@ test('shows the brand header, the environment badge, and the placeholder', async
   await expect(header.getByText('Local', { exact: true })).toBeVisible();
   await expect(header.getByText(OWNER_NAME, { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Inicio' }),
+    page.getByRole('heading', { level: 1, name: 'Hola, Laura' }),
   ).toBeVisible();
   await expect(
-    page.getByText('Estamos preparando el panel.', { exact: false }),
+    page.getByRole('heading', { level: 2, name: 'Empieza por tus insumos' }),
   ).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   // Without a DSN, Sentry stays off: the page calls only the faked Supabase reads.

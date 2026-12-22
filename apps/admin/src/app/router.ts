@@ -7,10 +7,10 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 
-import { HomeScreen } from '@/features/home/screens/home-screen';
 import { materialsSearch } from '@/features/materials/logic/material-filter';
 
 import { GatedNotFound } from './gated-not-found';
+import { HomePage } from './home-page';
 import { MaterialsPage } from './materials-page';
 import { OwnerShell } from './shell/owner-shell';
 import { SignInLayout } from './sign-in-layout';
@@ -75,7 +75,7 @@ const appRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
-  component: HomeScreen,
+  component: HomePage,
 });
 
 const materialsRoute = createRoute({
@@ -111,8 +111,8 @@ export function createAppRouter({
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    /** The list pushed this entry to open a drawer, so closing it goes back. */
-    openedFromList?: boolean | undefined;
+    /** Insumos or Inicio pushed this entry to open the panel, so closing it goes back. */
+    openedFromPage?: boolean | undefined;
     /** The drawer pushed this entry to open its new price form, so closing it goes back. */
     openedFromDrawer?: boolean;
     /** The new price form of the material that was just saved. */

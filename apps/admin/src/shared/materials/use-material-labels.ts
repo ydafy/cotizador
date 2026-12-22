@@ -1,17 +1,17 @@
 import { formatCents, formatDecimalText } from '@cotizador/costs/amounts';
-import { localIsoDate, wholeDaysBetween } from '@cotizador/costs/local-date';
+import { wholeDaysBetween } from '@cotizador/costs/local-date';
 import type { MaterialPrice } from '@cotizador/costs/material-rows';
 import { priceChange, type PriceChange } from '@cotizador/costs/price-change';
 import { priceAge } from '@cotizador/costs/price-review';
 import type { PriceTrend } from '@cotizador/costs/price-trend';
 import { useTranslation } from 'react-i18next';
 
-import { useDateLabel } from '@/shared/use-date-label';
+import { useDateLabel } from '../use-date-label';
 
 const bagKg = (price: MaterialPrice) =>
   price.bagKg === null ? '' : formatDecimalText(price.bagKg);
 
-/** The es-MX words of a material's card, its history and the list's notices. */
+/** The es-MX words of a material's card, its history and its row on Inicio. */
 export function useMaterialLabels() {
   const { t } = useTranslation();
   const { date, month } = useDateLabel();
@@ -132,18 +132,5 @@ export function useMaterialLabels() {
             scheduled: scheduled(trend.scheduled),
           })
         : movement(trend),
-    /** "Ves lo que cargaste a las 9:32.", with the day when it was not today. */
-    stale: (loadedAt: Date, today: string) => {
-      const hour = loadedAt.getHours();
-      const clock = `${hour}:${String(loadedAt.getMinutes()).padStart(2, '0')}`;
-      const time =
-        hour === 1
-          ? t('materials.stale.atOne', { time: clock })
-          : t('materials.stale.at', { time: clock });
-      const day = localIsoDate(loadedAt);
-      return day === today
-        ? t('materials.stale.today', { time })
-        : t('materials.stale.earlier', { date: date(day), time });
-    },
   };
 }

@@ -1,17 +1,12 @@
 import { useTranslation } from 'react-i18next';
 
-import { Notice } from '@/shared/ui/notice';
+import { ReadFailureNotice as SharedReadFailureNotice } from '@/shared/ui/read-failure-notice';
 
-import { useMaterialLabels } from '../hooks/use-material-labels';
 import type { MaterialsRead } from './materials-view';
-import { RetryButton } from './retry-button';
 
-/**
- * A failed read with its **Reintentar**: the first one, or a refresh that
- * keeps the rows and says from when they are. Nothing without a failure.
- */
+/** The failed read of the materials. Nothing without a failure. */
 export function ReadFailureNotice({
-  read: { data, error, failures, loading, today, retry },
+  read,
   nextFocusId,
   role,
 }: {
@@ -22,29 +17,18 @@ export function ReadFailureNotice({
   role?: 'alert' | 'status';
 }) {
   const { t } = useTranslation();
-  const labels = useMaterialLabels();
-  if (!error) {
+  if (!read.error) {
     return null;
   }
-  const reason = t(`costs.materials.errors.${error}`);
   return (
-    <Notice
-      tone="danger"
-      role={role}
-      title={data ? t('materials.refreshFailed') : t('materials.loadFailed')}
-      action={
-        <RetryButton
-          retry={retry}
-          loading={loading}
-          nextFocusId={nextFocusId}
-        />
+    <SharedReadFailureNotice
+      read={read}
+      title={
+        read.data ? t('materials.refreshFailed') : t('materials.loadFailed')
       }
-    >
-      {/* A new element for each failure, so the same words are announced
-          again, and the button beside them keeps the focus. */}
-      <p key={failures} className="notice__text">
-        {data ? `${reason} ${labels.stale(data.loadedAt, today)}` : reason}
-      </p>
-    </Notice>
+      reason={t(`costs.materials.errors.${read.error}`)}
+      nextFocusId={nextFocusId}
+      role={role}
+    />
   );
 }
