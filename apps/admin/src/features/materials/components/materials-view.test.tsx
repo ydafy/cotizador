@@ -51,6 +51,7 @@ const loaded = (
   data: { value: { materials, prices }, loadedAt },
   error: null,
   loading: false,
+  failures: 0,
   today: TODAY,
   retry: () => undefined,
 });
@@ -63,10 +64,20 @@ const router = createRouter({
   }),
 });
 
-const render = (read: MaterialsRead, filter: MaterialFilter = 'all') =>
+const render = (
+  read: MaterialsRead,
+  filter: MaterialFilter = 'all',
+  panelOpen = false,
+) =>
   renderToStaticMarkup(
     <RouterContextProvider router={router}>
-      <MaterialsView read={read} filter={filter} onFilter={() => undefined} />
+      <MaterialsView
+        read={read}
+        filter={filter}
+        onFilter={() => undefined}
+        onAddMaterial={() => undefined}
+        panelOpen={panelOpen}
+      />
     </RouterContextProvider>,
   );
 
@@ -274,7 +285,30 @@ describe('the states', () => {
       '|Tu lista empieza vacía para que quede igual a tu planta.|',
     );
     expect(html).not.toContain('role="radiogroup"');
-    expect(html).not.toMatch(/<a\b|<button\b/);
+    // The card has the only action.
+    expect(html).not.toMatch(/<a\b/);
+    expect(html.match(/<button\b/g)).toHaveLength(1);
+    expect(text(html)).toMatch(/igual a tu planta\.\|Agregar insumo\|/);
+  });
+
+  test('every other state adds a material from the head', () => {
+    for (const read of [
+      loaded([material('Arena')]),
+      { ...loaded([]), data: null, loading: true },
+      { ...loaded([]), data: null, error: 'network' as const },
+    ]) {
+      expect(render(read)).toMatch(
+        /<h1.*<button[^>]*button--primary[^>]*>.*?Agregar insumo<\/button>/,
+      );
+    }
+  });
+
+  test('with a panel open the failed refresh is told there, not here too', () => {
+    const read = { ...loaded([material('Arena')]), error: 'network' as const };
+    expect(render(read)).toContain('No pudimos actualizar la lista');
+    expect(render(read, 'all', true)).not.toContain(
+      'No pudimos actualizar la lista',
+    );
   });
 
   test('a first failure says why, with Reintentar', () => {

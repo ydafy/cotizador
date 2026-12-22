@@ -6,11 +6,11 @@ import { trendSpan } from '@cotizador/costs/price-trend';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Notice } from '@/shared/ui/notice';
+import { Button } from '@/shared/ui/button';
+import { Icon } from '@/shared/ui/icon';
 import { OptionGroup } from '@/shared/ui/option-group';
 import type { LiveRead } from '@/shared/use-live-read';
 
-import { useMaterialLabels } from '../hooks/use-material-labels';
 import {
   filterMaterials,
   materialFilterOptions,
@@ -19,10 +19,12 @@ import {
 } from '../logic/material-filter';
 import { MaterialCard } from './material-card';
 import { MaterialsSkeleton } from './materials-skeleton';
-import { RetryButton } from './retry-button';
+import { ReadFailureNotice } from './read-failure-notice';
 
 /** The page's heading, which takes the focus when what held it is gone. */
 export const MATERIALS_TITLE_ID = 'materials-title';
+/** **Agregar insumo**, in the head or in the empty list. */
+export const ADD_MATERIAL_ID = 'add-material';
 
 export type MaterialsRead = LiveRead<
   { materials: Material[]; prices: MaterialPrice[] },
@@ -38,14 +40,18 @@ export function MaterialsView({
   read,
   filter,
   onFilter,
+  onAddMaterial,
+  panelOpen,
 }: {
   read: MaterialsRead;
   filter: MaterialFilter;
   onFilter: (filter: MaterialFilter) => void;
+  onAddMaterial: () => void;
+  /** The side panel is open over the page, and tells a failed refresh itself. */
+  panelOpen: boolean;
 }) {
   const { t } = useTranslation();
-  const labels = useMaterialLabels();
-  const { data, error, loading, today, retry } = read;
+  const { data, error, today } = read;
   const overviews = data
     ? materialOverviews(data.value.materials, data.value.prices, today)
     : [];
@@ -61,27 +67,30 @@ export function MaterialsView({
     }
   }, [correction, onFilter]);
 
+  const addButton = (
+    <Button
+      id={ADD_MATERIAL_ID}
+      variant="primary"
+      icon={<Icon name="plus" />}
+      onClick={onAddMaterial}
+    >
+      {t('materials.add')}
+    </Button>
+  );
+
   if (!data) {
     return error ? (
-      <MaterialsFrame>
-        <Notice
-          tone="danger"
+      <MaterialsFrame action={addButton}>
+        <ReadFailureNotice
+          read={read}
+          nextFocusId={MATERIALS_TITLE_ID}
           role="alert"
-          title={t('materials.loadFailed')}
-          action={
-            <RetryButton
-              retry={retry}
-              loading={loading}
-              nextFocusId={MATERIALS_TITLE_ID}
-            />
-          }
-        >
-          <p className="notice__text">{t(`costs.materials.errors.${error}`)}</p>
-        </Notice>
+        />
       </MaterialsFrame>
     ) : (
       <MaterialsFrame
         busy
+        action={addButton}
         caption={
           <output className="materials__caption">
             {t('materials.loading')}
@@ -94,25 +103,14 @@ export function MaterialsView({
   }
 
   const { materials } = data.value;
-  const staleNotice = error ? (
-    <Notice
-      tone="danger"
+  const staleNotice = panelOpen ? null : (
+    <ReadFailureNotice
+      read={read}
+      nextFocusId={MATERIALS_TITLE_ID}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- `output` cannot hold the paragraphs of a notice
       role="status"
-      title={t('materials.refreshFailed')}
-      action={
-        <RetryButton
-          retry={retry}
-          loading={loading}
-          nextFocusId={MATERIALS_TITLE_ID}
-        />
-      }
-    >
-      <p className="notice__text">
-        {`${t(`costs.materials.errors.${error}`)} ${labels.stale(data.loadedAt, today)}`}
-      </p>
-    </Notice>
-  ) : null;
+    />
+  );
 
   if (materials.length === 0) {
     return (
@@ -127,6 +125,7 @@ export function MaterialsView({
           </h2>
           <p className="page__text">{t('materials.empty.message')}</p>
           <p className="materials__caption">{t('materials.empty.caption')}</p>
+          <div>{addButton}</div>
         </section>
       </MaterialsFrame>
     );
@@ -140,6 +139,7 @@ export function MaterialsView({
   );
   return (
     <MaterialsFrame
+      action={addButton}
       caption={
         <p className="materials__caption">
           {materials.length === 1
@@ -190,24 +190,29 @@ export function MaterialsView({
   );
 }
 
-/** The heading and the line under it, above each state. T4 adds **Agregar insumo** at its right. */
+/** The heading, the line under it and the page's action at its right, above each state. */
 function MaterialsFrame({
   busy = false,
   caption,
+  action,
   children,
 }: {
   busy?: boolean;
   caption?: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <div className="materials" aria-busy={busy || undefined}>
       <div className="materials__head">
-        <h1 id={MATERIALS_TITLE_ID} className="page__title" tabIndex={-1}>
-          {t('materials.title')}
-        </h1>
-        {caption}
+        <div className="materials__heading">
+          <h1 id={MATERIALS_TITLE_ID} className="page__title" tabIndex={-1}>
+            {t('materials.title')}
+          </h1>
+          {caption}
+        </div>
+        {action}
       </div>
       {children}
     </div>

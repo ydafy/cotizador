@@ -112,7 +112,11 @@ export function createAppRouter({
 declare module '@tanstack/react-router' {
   interface HistoryState {
     /** The list pushed this entry to open a drawer, so closing it goes back. */
-    openedFromList?: boolean;
+    openedFromList?: boolean | undefined;
+    /** The drawer pushed this entry to open its new price form, so closing it goes back. */
+    openedFromDrawer?: boolean;
+    /** The new price form of the material that was just saved. */
+    afterNewMaterial?: boolean;
   }
   interface Register {
     router: ReturnType<typeof createAppRouter>;

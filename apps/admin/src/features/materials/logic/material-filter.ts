@@ -23,6 +23,8 @@ export interface MaterialsSearch {
   filtro?: FilterSlug | undefined;
   /** The id of the material whose drawer is open. It can be one that does not exist. */
   insumo?: string | undefined;
+  /** The open form: a new price of `insumo`, or a new material. */
+  nuevo?: 'precio' | 'insumo' | undefined;
 }
 
 const FILTER_KEYS = [
@@ -50,13 +52,30 @@ export const searchForFilter = (
   filtro: filter === 'all' ? undefined : FILTER_SLUGS[filter],
 });
 
-/** The address with the drawer of a material open, or with none (null). */
+type SearchWith<Search, Key extends keyof MaterialsSearch> = Omit<Search, Key> &
+  Pick<MaterialsSearch, Key>;
+
+/** The address with the drawer of a material open, or with none (null), and no form. */
 export const searchForMaterial = <Search extends object>(
   search: Search,
   materialId: string | null,
-): Omit<Search, 'insumo'> & Pick<MaterialsSearch, 'insumo'> => ({
+): SearchWith<Search, 'insumo' | 'nuevo'> => ({
   ...search,
   insumo: materialId ?? undefined,
+  nuevo: undefined,
+});
+
+/** The address with the new price form of the open material. */
+export const searchForNewPrice = <Search extends object>(
+  search: Search,
+): SearchWith<Search, 'nuevo'> => ({ ...search, nuevo: 'precio' });
+
+/** The address with the new material form, which opens over the list. */
+export const searchForNewMaterial = <Search extends object>(
+  search: Search,
+): SearchWith<Search, 'insumo' | 'nuevo'> => ({
+  ...searchForMaterial(search, null),
+  nuevo: 'insumo',
 });
 
 // A value that is no id stays as text: the drawer opens and says that the
@@ -71,11 +90,51 @@ const materialIdFromSearch = (insumo: unknown): string | null => {
 /** Validates the route's search params (src/app/router.ts). */
 export const materialsSearch = (
   search: Record<string, unknown>,
-): MaterialsSearch =>
-  searchForMaterial(
-    searchForFilter(materialFilterFromSearch(search)),
-    materialIdFromSearch(search.insumo),
-  );
+): MaterialsSearch => {
+  const filter = searchForFilter(materialFilterFromSearch(search));
+  if (search.nuevo === 'insumo') {
+    return searchForNewMaterial(filter);
+  }
+  const materialId = materialIdFromSearch(search.insumo);
+  const withMaterial = searchForMaterial(filter, materialId);
+  return search.nuevo === 'precio' && materialId !== null
+    ? searchForNewPrice(withMaterial)
+    : withMaterial;
+};
+
+/** What the side panel shows. */
+export type MaterialsPanel =
+  | { kind: 'detail'; materialId: string }
+  | {
+      kind: 'price';
+      materialId: string;
+      /** Right after its material was saved: the form offers "Ahora no". */
+      afterNewMaterial: boolean;
+    }
+  | { kind: 'material' };
+
+/** The panel of a validated address, or null while none is open. */
+export const panelFromSearch = (
+  { insumo, nuevo }: MaterialsSearch,
+  afterNewMaterial: boolean,
+): MaterialsPanel | null => {
+  if (nuevo === 'insumo') {
+    return { kind: 'material' };
+  }
+  if (insumo === undefined) {
+    return null;
+  }
+  return nuevo === 'precio'
+    ? { kind: 'price', materialId: insumo, afterNewMaterial }
+    : { kind: 'detail', materialId: insumo };
+};
+
+/** Whether two addresses, as they come, show the same form: only a filter may change. */
+export const sameForm = (a: object, b: object): boolean => {
+  const from = materialsSearch({ ...a });
+  const to = materialsSearch({ ...b });
+  return from.nuevo === to.nuevo && from.insumo === to.insumo;
+};
 
 type Filterable = Pick<MaterialOverview, 'needsReview'> & {
   material: Pick<Material, 'kind'>;

@@ -14,7 +14,7 @@ export const SUPABASE_URL = 'https://supabase-e2e.invalid';
 export const OWNER_NAME = 'Laura Méndez';
 const COMPANY_NAME = 'Concretos del Bajío';
 const USER_ID = '00000000-0000-4000-8000-0000000000a1';
-const COMPANY_ID = '00000000-0000-4000-8000-0000000000a2';
+export const COMPANY_ID = '00000000-0000-4000-8000-0000000000a2';
 // supabase-js names the key after the first label of the project's host.
 const STORAGE_KEY = 'sb-supabase-e2e-auth-token';
 
@@ -22,7 +22,7 @@ const base64Url = (value: object) =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
 
 // The panel calls Supabase from another origin, so the answers carry CORS headers.
-const CORS = {
+export const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
@@ -98,42 +98,45 @@ const fakeId = (group: string, index: number) =>
 /** The id of the material at `index` of the list given to fakeMaterials. */
 export const fakeMaterialId = (index: number) => fakeId('b000', index);
 
+/** The materials and their prices as rows of the Data API. */
+export const fakeRows = (materials: readonly FakeMaterial[]) => ({
+  materials: materials.map(({ name, kind }, index) => ({
+    id: fakeMaterialId(index),
+    name,
+    kind: kind as string,
+    quantity_unit: 'kg',
+    density_kg_per_m3: null as string | null,
+  })),
+  prices: materials
+    .flatMap(({ prices }, material) =>
+      prices.map((price) => ({ ...price, material })),
+    )
+    .map(({ material, validFrom, cents, unit, bagKg }, index) => ({
+      id: fakeId('c000', index),
+      material_id: fakeMaterialId(material),
+      price_before_iva_cents: cents,
+      purchase_unit: unit as string,
+      bag_kg: bagKg ?? null,
+      valid_from: validFrom,
+    })),
+});
+
 /**
- * Answers the reads of the materials and their prices, as rows of the Data
- * API. Call it again to change what the next read gets.
+ * Answers the reads of the materials and their prices. Call it again to
+ * change what the next read gets.
  */
 export const fakeMaterials = async (
   page: Page,
   materials: readonly FakeMaterial[],
 ) => {
+  const rows = fakeRows(materials);
   await page.route(
     `${SUPABASE_URL}/rest/v1/materials?*`,
-    answer(
-      materials.map(({ name, kind }, index) => ({
-        id: fakeMaterialId(index),
-        name,
-        kind,
-        quantity_unit: 'kg',
-        density_kg_per_m3: null,
-      })),
-    ),
+    answer(rows.materials),
   );
   await page.route(
     `${SUPABASE_URL}/rest/v1/material_prices?*`,
-    answer(
-      materials
-        .flatMap(({ prices }, material) =>
-          prices.map((price) => ({ ...price, material })),
-        )
-        .map(({ material, validFrom, cents, unit, bagKg }, index) => ({
-          id: fakeId('c000', index),
-          material_id: fakeMaterialId(material),
-          price_before_iva_cents: cents,
-          purchase_unit: unit,
-          bag_kg: bagKg ?? null,
-          valid_from: validFrom,
-        })),
-    ),
+    answer(rows.prices),
   );
 };
 
