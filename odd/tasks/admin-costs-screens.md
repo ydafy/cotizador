@@ -21,15 +21,15 @@ The owner sees materials and their price history on the web, and adds materials 
 
 ## Tasks
 
-| ID  | Specs               | What                                                       | Route  | Commit  |
-| --- | ------------------- | ---------------------------------------------------------- | ------ | ------- |
-| T1  | S11                 | Move the materials calls and paging to `packages/costs`    | inline | 47b9acf |
-| T2  | S2, S4, S5, S6, S10 | Rules (review, change, trend), the Insumos grid and states | worker |         |
-| T3  | S3, S5              | The drawer with the history                                | worker |         |
-| T4  | S7, S8              | New price and new material forms                           | worker |         |
-| T5  | S9                  | Inicio                                                     | worker |         |
+| ID  | Specs               | What                                                       | Route  | Commit                    |
+| --- | ------------------- | ---------------------------------------------------------- | ------ | ------------------------- |
+| T1  | S11                 | Move the materials calls and paging to `packages/costs`    | inline | 47b9acf                   |
+| T2  | S2, S4, S5, S6, S10 | Rules (review, change, trend), the Insumos grid and states | worker | ec64f0a, f247875, fd3749c |
+| T3  | S3, S5              | The drawer with the history                                | worker |                           |
+| T4  | S7, S8              | New price and new material forms                           | worker |                           |
+| T5  | S9                  | Inicio                                                     | worker |                           |
 
-One pull request for T1, one for T2 and T3, one for T4 and one for T5.
+One pull request per task.
 
 ## Log
 
