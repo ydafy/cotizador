@@ -61,7 +61,10 @@ test('an owner signs in with the code, lands on Inicio with their name, and sign
 
   await expect(page).toHaveURL(/\/$/);
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Inicio' }),
+    page.getByRole('heading', {
+      level: 1,
+      name: `Hola, ${OWNER.name.split(' ')[0]}`,
+    }),
   ).toBeVisible();
   const header = page.getByRole('banner');
   await expect(header.getByText(OWNER.name, { exact: true })).toBeVisible();

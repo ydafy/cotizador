@@ -262,7 +262,7 @@ describe('the app shell', () => {
     expect(html).toContain('<header class="app-header"');
     expect(html).toContain('Cotizador · Panel');
     expect(html).toContain('<nav class="side-nav" aria-label="Secciones"');
-    expect(html).toContain('<h1 class="page__title">Inicio</h1>');
+    expect(html).toMatch(/<h1[^>]*>Hola, Laura<\/h1>/);
   });
 
   test("shows the owner's name and Cerrar sesión at the right of the top bar", async () => {

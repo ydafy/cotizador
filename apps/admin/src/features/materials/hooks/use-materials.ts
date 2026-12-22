@@ -8,7 +8,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSupabase } from '@/shared/supabase/supabase-context';
 import { useLiveRead } from '@/shared/use-live-read';
 
-import { reportMaterialsFailure } from '../lib/report-materials-failure';
+import { reportMaterialsFailure } from '@/shared/materials/report-materials-failure';
 import {
   mayHaveSaved,
   saveMaterial,

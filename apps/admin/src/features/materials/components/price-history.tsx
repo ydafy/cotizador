@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
 import { Icon, type IconName } from '@/shared/ui/icon';
 
-import { useMaterialLabels } from '../hooks/use-material-labels';
+import { useMaterialLabels } from '@/shared/materials/use-material-labels';
 
 const STATUS_ICONS = {
   scheduled: 'cal',

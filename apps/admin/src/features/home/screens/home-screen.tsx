@@ -1,12 +1,16 @@
-import { useTranslation } from 'react-i18next';
+import { HomeView } from '../components/home-view';
+import { useHome } from '../hooks/use-home';
 
-/** Placeholder home inside the app shell. No product feature yet. */
-export function HomeScreen() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <h1 className="page__title">{t('home.title')}</h1>
-      <p className="page__text">{t('home.placeholder')}</p>
-    </>
-  );
+/**
+ * Inicio: what needs the owner's attention, the plant's figures and its
+ * price changes (odd/tasks/admin-costs-screens.md, S9).
+ */
+export function HomeScreen({
+  companyId,
+  displayName,
+}: {
+  companyId: string;
+  displayName: string;
+}) {
+  return <HomeView displayName={displayName} reads={useHome(companyId)} />;
 }

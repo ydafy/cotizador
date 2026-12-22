@@ -58,7 +58,7 @@ export function MaterialsPage() {
   // they pass the blocker that asks for the rest (use-leave-form.ts).
   const closePanel = () => {
     closeOnce(() => {
-      if (history.location.state.openedFromList) {
+      if (history.location.state.openedFromPage) {
         history.back({ ignoreBlocker: true });
         return;
       }
@@ -73,7 +73,7 @@ export function MaterialsPage() {
   };
   const closeNewPrice = () => {
     closeOnce(() => {
-      const { openedFromDrawer, openedFromList } = history.location.state;
+      const { openedFromDrawer, openedFromPage } = history.location.state;
       if (openedFromDrawer) {
         history.back({ ignoreBlocker: true });
         return;
@@ -83,7 +83,7 @@ export function MaterialsPage() {
       void navigate({
         search: (previous) =>
           searchForMaterial(previous, previous.insumo ?? null),
-        state: { openedFromList },
+        state: { openedFromPage },
         replace: true,
         resetScroll: false,
         ignoreBlocker: true,
@@ -107,7 +107,7 @@ export function MaterialsPage() {
       onAddMaterial={() => {
         void navigate({
           search: searchForNewMaterial,
-          state: { openedFromList: true },
+          state: { openedFromPage: true },
           resetScroll: false,
         });
       }}
@@ -123,7 +123,7 @@ export function MaterialsPage() {
           search: (previous) =>
             searchForNewPrice(searchForMaterial(previous, id)),
           state: {
-            openedFromList: history.location.state.openedFromList,
+            openedFromPage: history.location.state.openedFromPage,
             afterNewMaterial: true,
           },
           replace: true,

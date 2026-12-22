@@ -1,6 +1,6 @@
 # Admin costs screens (#150)
 
-Status: active
+Status: closed
 
 The owner sees materials and their price history on the web, and adds materials and prices. Issue #150, roadmap #145. Web side of #17.
 
@@ -27,7 +27,7 @@ The owner sees materials and their price history on the web, and adds materials 
 | T2  | S2, S4, S5, S6, S10 | Rules (review, change, trend), the Insumos grid and states | worker | ec64f0a, f247875, fd3749c |
 | T3  | S3, S5              | The drawer with the history                                | worker | bf8c50e, f9e0e4c          |
 | T4  | S7, S8              | New price and new material forms                           | worker | 938302b, 6ad8414, d7a0098 |
-| T5  | S9                  | Inicio                                                     | worker |                           |
+| T5  | S9                  | Inicio                                                     | worker | e5bc928                   |
 
 One pull request per task.
 
@@ -39,3 +39,4 @@ One pull request per task.
 - L4 (2026-12-22): Where the parent's instructions and the approved artboard differed, the artboard won: the age turns to months at one whole calendar month, every card's line shares one time axis, and the next scheduled price is drawn dashed when it compares with the current one. The filter lives in the address as `?filtro=`.
 - L5 (2026-12-22): The open material lives in the address as `?insumo=`. A long history never splits a year: whole years stay open until at least 3 previous prices show, and one button opens the rest. T3 also carries two fixes from the review of #197: focus after "Reintentar", and a filter with no materials leaves the address.
 - L6 (2026-12-22): The open form lives in the address as `?nuevo=`. The date is the browser's own date field with the chosen date in Spanish next to it, in `shared/ui/date-field.tsx`; ADR 0008 names React Aria, and the maintainer has the question. After a save with no answer, a later duplicate refusal for the same material and day also reads the prices, because it can be the owner's own first attempt. T4 also carries two fixes from the review of #200: the failed refresh notice shows inside the open panel, and a second identical failure is announced again.
+- L7 (2026-12-22): Inicio lists at most 5 materials in "Necesita tu atención", the ones without a price first and then the oldest price. It shows active mix designs as a count, read without their lines, so the mobile sentence about mix designs that use a material without a price is not in the panel. A material opened from Inicio opens in Insumos, and closing it returns to Inicio.

@@ -14,8 +14,46 @@
     "materials": "Insumos"
   },
   "home": {
-    "title": "Inicio",
-    "placeholder": "Estamos preparando el panel. Pronto vas a poder administrar tu planta desde aquí."
+    "greeting": "Hola, {{name}}",
+    "loading": "Cargando los datos de tu planta…",
+    "loadFailed": {
+      "all": "No pudimos cargar los datos de tu planta",
+      "materials": "No pudimos cargar tus insumos",
+      "mixDesigns": "No pudimos cargar tus mezclas"
+    },
+    "refreshFailed": {
+      "all": "No pudimos actualizar los datos de tu planta",
+      "materials": "No pudimos actualizar tus insumos",
+      "mixDesigns": "No pudimos actualizar tus mezclas"
+    },
+    "start": {
+      "title": "Empieza por tus insumos",
+      "message": "Agrega cada material que compras: cemento, arena, grava, agua y aditivos. Después le pones su precio.",
+      "private": "Solo tú, como dueño, ves tus costos. Tus vendedores no."
+    },
+    "attention": {
+      "title": "Necesita tu atención",
+      "seeAll": "Ver los {{count}} por revisar"
+    },
+    "plant": {
+      "title": "Tu planta",
+      "kind": "{{name}} {{count}}",
+      "allPriced": "Todos tus insumos tienen precio vigente.",
+      "namesTwo": "{{first}} y {{second}}",
+      "namesMore": "{{names}} y {{count}} más",
+      "mixDesigns": "Mezclas activas",
+      "mixDesignsLoading": "Cargando tus mezclas…",
+      "mixDesignsInApp": "Por ahora tus mezclas se capturan y se editan en la app."
+    },
+    "latest": {
+      "title": "Último cambio de precio"
+    },
+    "scheduled": {
+      "title": "Próximos precios programados",
+      "countOne": "1 precio",
+      "countMany": "{{count}} precios",
+      "since": "desde el {{date}}"
+    }
   },
   "dates": {
     "month": "{{month}} {{year}}"

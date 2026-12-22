@@ -15,7 +15,7 @@ import { SidePanel } from '@/shared/ui/side-panel';
 
 import { CLEAN_FORM, type FormState } from '../hooks/use-form-save';
 import { useLeaveForm } from '../hooks/use-leave-form';
-import { useMaterialLabels } from '../hooks/use-material-labels';
+import { useMaterialLabels } from '@/shared/materials/use-material-labels';
 import type { SaveResult } from '../lib/save-materials';
 import type { MaterialsPanel } from '../logic/material-filter';
 import { materialLinkId } from './material-card';
