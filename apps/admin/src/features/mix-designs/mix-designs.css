@@ -1,6 +1,6 @@
 /*
- * Mezclas: the list and the detail
- * (design/admin-desktop/09-mezclas-lista-y-detalle.html), and the editor
+ * Mezclas: the list (design/admin-desktop/12-mezclas-por-resistencia.html),
+ * the detail (09-mezclas-lista-y-detalle.html), and the editor
  * (11-b-editor-con-insumos-al-lado.html). Values come from the
  * variables of @cotizador/design-tokens/tokens.css; the --admin-* ones in
  * src/shared/theme/global.css have no token yet. The cards, the headings and
@@ -96,7 +96,7 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* The table of the list and the one of a recipe. */
+/* The table of the list and the ones of a recipe. */
 .mix-table {
   width: 100%;
   border-collapse: collapse;
@@ -158,18 +158,6 @@
   padding-left: var(--space-xl);
 }
 
-.mix-table--links tbody tr {
-  position: relative;
-}
-
-.mix-table--links tbody tr:hover > * {
-  background: var(--color-surface-muted);
-}
-
-.mix-table--links tbody tr:has(.cover-link:focus-visible) {
-  outline: var(--border-width-focus) solid var(--color-focus);
-}
-
 .mix-table__warning {
   display: inline-flex;
   align-items: center;
@@ -184,6 +172,135 @@
 .mix-table__warning .icon {
   width: var(--admin-icon-size-s);
   height: var(--admin-icon-size-s);
+}
+
+/*
+ * The list (12-mezclas-por-resistencia.html, frames 5 and 6): each f'c once,
+ * beside the rows of its group, and a line only between the groups.
+ */
+.mix-strength-panel {
+  --sillar-chamfer: var(--chamfer-xl);
+  --sillar-edge: var(--color-divider);
+  padding: var(--space-m) var(--space-l) var(--space-l);
+}
+
+.mix-table--strength {
+  table-layout: fixed;
+}
+
+.mix-table--strength thead th {
+  padding-block: var(--space-xs) var(--space-s);
+  border-bottom: 0;
+  color: var(--color-text-muted);
+}
+
+.mix-table--strength thead th:nth-child(1) {
+  width: var(--admin-mix-strength-width);
+}
+
+.mix-table--strength thead th:nth-child(3) {
+  width: var(--admin-mix-slump-width);
+}
+
+.mix-table--strength thead th:nth-child(4) {
+  width: var(--admin-mix-size-width);
+}
+
+.mix-table--strength thead th:nth-child(5) {
+  width: calc(var(--admin-mix-count-width) + var(--admin-mix-arrow-width));
+}
+
+.mix-table--strength tbody + tbody {
+  border-top: var(--border-width-default) solid var(--color-divider);
+}
+
+.mix-table--strength tbody tr {
+  position: relative;
+}
+
+.mix-table--strength tbody th,
+.mix-table--strength tbody td {
+  height: var(--admin-mix-list-row-height);
+  border-bottom: 0;
+}
+
+.mix-table--strength tbody .mix-table__strength {
+  padding: 0 var(--space-m) 0 0;
+}
+
+/* One size, in the middle of its group, however many rows it has. */
+.mix-strength {
+  --sillar-chamfer: var(--chamfer-l);
+  --sillar-edge: transparent;
+  --sillar-fill: var(--color-surface-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: var(--admin-mix-strength-height);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* A number too long for the block says that it is cut. */
+.mix-strength__value {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--typography-total);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mix-strength__unit,
+.mix-table__unit {
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+.mix-strength__unit {
+  line-height: var(--typography-title-line-height);
+}
+
+/* The link covers its row and not the block, which belongs to the group. */
+.mix-table--strength .cover-link::after {
+  left: var(--admin-mix-strength-width);
+}
+
+.mix-table--strength .cover-link:focus-visible::after {
+  outline: var(--border-width-focus) solid var(--color-focus);
+}
+
+.mix-table--strength tr:has(.cover-link:hover) > :not(.mix-table__strength) {
+  background: var(--color-surface-muted);
+}
+
+.mix-table--strength .mix-table__warning {
+  display: flex;
+  margin-top: var(--admin-gap-xxs);
+}
+
+/* The arrow at the end of a row, in the space that its head leaves free. */
+.mix-table--strength thead .mix-table__last,
+.mix-table--strength tbody .mix-table__last {
+  position: relative;
+  padding-right: calc(var(--admin-mix-arrow-width) + var(--space-m));
+}
+
+.mix-table__last .icon {
+  position: absolute;
+  top: calc(50% - var(--admin-icon-size-l) / 2);
+  left: calc(100% - var(--admin-mix-arrow-width) + var(--space-m));
+  color: var(--color-border);
+}
+
+.mix-table--strength
+  tr:has(.cover-link:hover, .cover-link:focus-visible)
+  .mix-table__last
+  .icon {
+  color: var(--color-accent-text);
+}
+
+.mix-table--strength .mix-table__number .skeleton-line {
+  margin-left: auto;
 }
 
 /* The columns of a recipe keep their place whatever it holds. */

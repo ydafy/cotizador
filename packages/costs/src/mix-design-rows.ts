@@ -232,6 +232,33 @@ export const mixDesignListItems = (
   };
 };
 
+/** The mix designs of one f'c, for the block that shows it once. */
+export interface MixDesignStrengthGroup {
+  strengthKgCm2: string;
+  items: MixDesignListItem[];
+}
+
+/**
+ * The rows in their order, those of the same f'c together. It joins only
+ * neighbors, so it takes the order of `mixDesignsByStrength`. Two f'c are the
+ * same by value and as exact text: "250" and "250.0" are one group.
+ */
+export const mixDesignStrengthGroups = (
+  items: readonly MixDesignListItem[],
+): MixDesignStrengthGroup[] => {
+  const groups: MixDesignStrengthGroup[] = [];
+  for (const item of items) {
+    const { strengthKgCm2 } = item.mix;
+    const last = groups.at(-1);
+    if (last && compareDecimalText(last.strengthKgCm2, strengthKgCm2) === 0) {
+      last.items.push(item);
+    } else {
+      groups.push({ strengthKgCm2, items: [item] });
+    }
+  }
+  return groups;
+};
+
 /** The materials a recipe can still add (one line per material, S5), by name. */
 export const availableMaterials = (
   materials: readonly MixMaterial[],

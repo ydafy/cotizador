@@ -42,6 +42,15 @@
   /* Inicio (07-inicio.html): the widest notice and start card, and a loading figure. */
   --admin-home-block-width: 720px;
   --admin-skeleton-figure-height: 28px;
+  /* The mix designs by f'c (12-mezclas-por-resistencia.html): the row, the block of one size, */
+  --admin-mix-list-row-height: 56px;
+  --admin-mix-strength-height: 48px;
+  /* and the columns, where the name takes the rest. */
+  --admin-mix-strength-width: 136px;
+  --admin-mix-slump-width: 136px;
+  --admin-mix-size-width: 112px;
+  --admin-mix-count-width: 104px;
+  --admin-mix-arrow-width: 52px;
   /* The editor of a mix design (11-b-editor-con-insumos-al-lado.html): the materials beside the recipe, */
   --admin-mix-pick-width: 320px;
   --admin-mix-pick-width-narrow: 272px;

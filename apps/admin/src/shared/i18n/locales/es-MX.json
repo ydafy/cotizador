@@ -228,7 +228,6 @@
       "captionActive": "Mezclas activas",
       "captionArchived": "Mezclas archivadas",
       "name": "Mezcla",
-      "withUnit": "{{name}} ({{unit}})",
       "materials": "Insumos",
       "notices": "Avisos",
       "missingPricesOne": "1 insumo sin precio",

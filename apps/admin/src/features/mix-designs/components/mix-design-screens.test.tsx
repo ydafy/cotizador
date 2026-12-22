@@ -145,17 +145,20 @@ const detail = (
     />,
   );
 
-const text = (html: string) =>
-  html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+/** The words between the tags, with `gap` in the place of each tag. */
+const textIn = (html: string, gap = '') =>
+  html
+    .split('<')
+    .map((part) => part.slice(part.indexOf('>') + 1))
+    .join(gap);
+const text = (html: string) => textIn(html, '|').replace(/\|+/g, '|');
 const unescaped = (html: string) => html.replaceAll('&#x27;', "'");
 /** The cells of each row of the table, the head first. */
 const rows = (html: string) =>
   [...html.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/g)].map(([, row = '']) =>
     [...row.matchAll(/<(?:th|td)\b[^>]*>(.*?)<\/(?:th|td)>/g)].map(
       ([, cell = '']) =>
-        unescaped(cell.replace(/<[^>]+>/g, ' '))
-          .replace(/\s+/g, ' ')
-          .trim(),
+        unescaped(textIn(cell, ' ')).replace(/\s+/g, ' ').trim(),
     ),
   );
 const radios = (html: string) =>
@@ -166,15 +169,8 @@ const radios = (html: string) =>
   ].map(([, checked, label]) => [label, checked === 'true']);
 const buttons = (html: string) =>
   [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/g)].map(([, inner = '']) =>
-    inner.replace(/<[^>]+>/g, ''),
+    textIn(inner),
   );
-
-/** The words between the tags. */
-const textIn = (html: string) =>
-  html
-    .split('<')
-    .map((part) => part.slice(part.indexOf('>') + 1))
-    .join('');
 
 /** The links that look like buttons, with where they go. */
 const actions = (html: string) =>
@@ -189,26 +185,66 @@ const newLinks = (html: string) =>
     .filter(([name]) => name === 'Nueva mezcla')
     .map(([, href]) => href);
 
+const HEAD = ["f'c", 'Mezcla', 'Revenimiento', 'TMA', 'Insumos'];
+
 describe('the list', () => {
-  test("is a table by f'c and then slump, with what each one misses", () => {
+  test("is a table by f'c and then slump, with what each one misses under its name", () => {
     const html = list(read());
     expect(rows(html)).toEqual([
-      [
-        'Mezcla',
-        "f'c (kg/cm²)",
-        'Revenimiento (cm)',
-        'TMA (mm)',
-        'Insumos',
-        'Avisos',
-      ],
-      ['Firme', '90', '10', '19', '1', ''],
-      ['Losa', '250', '14', '19', '4', '2 insumos sin precio'],
-      ['Trabe', '300', '16', '19', '2', '1 insumo sin precio'],
+      HEAD,
+      ['90 kg/cm²', 'Firme', '10 cm', '19 mm', '1'],
+      ['250 kg/cm²', 'Losa 2 insumos sin precio', '14 cm', '19 mm', '4'],
+      ['300 kg/cm²', 'Trabe 1 insumo sin precio', '16 cm', '19 mm', '2'],
     ]);
     expect(html).toMatch(/<caption[^>]*>Mezclas activas<\/caption>/);
     expect(unescaped(text(html))).toContain(
       "|3 activas, de menor a mayor f'c|",
     );
+  });
+
+  test("each f'c shows once, as the header of the rows of its group", () => {
+    const html = list(
+      read([
+        mix('Trabe', '300', '16'),
+        mix('Losa', '250', '14'),
+        mix('Zapata', '250', '10'),
+        mix('Firme', '250', '12'),
+      ]),
+    );
+    expect(rows(html).map(([first]) => first)).toEqual([
+      "f'c",
+      '250 kg/cm²',
+      'Firme',
+      'Losa 2 insumos sin precio',
+      '300 kg/cm²',
+    ]);
+    expect(
+      [...html.matchAll(/<tbody\b[^>]*>(.*?)<\/tbody>/g)].map(
+        ([, body = '']) => [
+          body.match(/<tr\b/g)?.length,
+          /<th[^>]*scope="rowgroup"[^>]*>/.exec(body)?.[0].match(/\d+/)?.[0],
+        ],
+      ),
+    ).toEqual([
+      [3, '3'],
+      [1, '1'],
+    ]);
+  });
+
+  test("the link of each row is described by its f'c, also below the first of the group", () => {
+    const html = list(
+      read([mix('Losa', '1250', '14'), mix('Zapata', '1250', '10')]),
+    );
+    const textOf = (id: string) => {
+      const [, tag, inner = ''] =
+        new RegExp(`<(\\w+)[^>]* id="${id}"[^>]*>(.*?)</\\1>`).exec(html) ?? [];
+      return tag && unescaped(textIn(inner));
+    };
+    expect(
+      [...html.matchAll(/<a[^>]*aria-describedby="([^"]*)"[^>]*>/g)].map(
+        ([, ids = '']) => ids.split(' ').map(textOf).join(' '),
+      ),
+    ).toEqual(["f'c 1,250 kg/cm²", "f'c 1,250 kg/cm²"]);
   });
 
   test('each row is one link to its mix design, named by it', () => {
@@ -239,7 +275,7 @@ describe('the list', () => {
       ['Archivadas · 1', true],
     ]);
     expect(rows(html).slice(1)).toEqual([
-      ['Losa vieja', '250', '12', '19', '1', ''],
+      ['250 kg/cm²', 'Losa vieja', '12 cm', '19 mm', '1'],
     ]);
     expect(html).toMatch(/<caption[^>]*>Mezclas archivadas<\/caption>/);
     expect(text(html)).toContain('|1 archivada|');
@@ -290,6 +326,12 @@ describe('the list', () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toMatch(/<output[^>]*>Cargando tus mezclas…<\/output>/);
     expect(html).toMatch(/aria-hidden="true"[^>]*>.*skeleton-line/);
+    // The heads and the groups of the table, with nothing in them yet.
+    const [head, ...body] = rows(html);
+    expect(head).toEqual(HEAD);
+    expect(body.length).toBeGreaterThan(1);
+    expect(body.flat().join('')).toBe('');
+    expect(html).toContain('scope="rowgroup"');
     expect(html).not.toMatch(/role="radio"|<caption/);
   });
 

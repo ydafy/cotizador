@@ -148,6 +148,12 @@ export const row = (page: Page, name: string) =>
   page
     .getByRole('row')
     .filter({ has: page.getByRole('rowheader', { name, exact: true }) });
+/** A row of the list, by its link: its header also says what has no price. */
+export const listRow = (page: Page, name: string) =>
+  page.getByRole('row').filter({ has: rowLink(page, name) });
+/** The block of an f'c, once per group. */
+export const strengthBlock = (page: Page, strength: string) =>
+  page.getByRole('rowheader', { name: `${strength} kg/cm²`, exact: true });
 export const chip = (page: Page, name: string) =>
   page.getByRole('radio', { name, exact: true });
 export const button = (page: Page, name: string) =>
