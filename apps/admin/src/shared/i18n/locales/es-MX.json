@@ -17,8 +17,64 @@
     "title": "Inicio",
     "placeholder": "Estamos preparando el panel. Pronto vas a poder administrar tu planta desde aquí."
   },
+  "dates": {
+    "month": "{{month}} {{year}}"
+  },
   "materials": {
-    "title": "Insumos"
+    "title": "Insumos",
+    "countOne": "1 insumo",
+    "countMany": "{{count}} insumos",
+    "loading": "Cargando tus insumos…",
+    "loadFailed": "No pudimos cargar tus insumos",
+    "refreshFailed": "No pudimos actualizar la lista",
+    "retry": "Reintentar",
+    "stale": {
+      "today": "Ves lo que cargaste {{time}}.",
+      "earlier": "Ves lo que cargaste el {{date}} {{time}}.",
+      "atOne": "a la {{time}}",
+      "at": "a las {{time}}"
+    },
+    "empty": {
+      "title": "Aún no tienes insumos",
+      "message": "Agrega cada material que compras: cemento, arena, grava, agua y aditivos. Después le pones su precio.",
+      "caption": "Tu lista empieza vacía para que quede igual a tu planta."
+    },
+    "filters": {
+      "label": "Filtrar insumos",
+      "option": "{{name}} · {{count}}",
+      "all": "Todos",
+      "review": "Para revisar",
+      "cement": "Cemento",
+      "aggregate": "Agregados",
+      "water": "Agua",
+      "admixture": "Aditivos",
+      "fiber": "Fibras",
+      "other": "Otros",
+      "reviewHint": "Precios de hace más de {{days}} días y sin precio.",
+      "reviewEmpty": "No tienes insumos por revisar."
+    },
+    "card": {
+      "perUnit": "{{per}} sin IVA",
+      "noHistory": "Sin historial. Agrega su primer precio.",
+      "scheduled": "Programado: {{price}} desde el {{date}}",
+      "scheduledWithUnit": "Programado: {{price}} {{per}} desde el {{date}}",
+      "review": "{{age}} · revísalo",
+      "age": {
+        "today": "Precio de hoy",
+        "dayOne": "Precio de hace 1 día",
+        "dayMany": "Precio de hace {{count}} días",
+        "monthOne": "Precio de hace 1 mes",
+        "monthMany": "Precio de hace {{count}} meses"
+      }
+    },
+    "trend": {
+      "rose": "Subió de {{from}} a {{to}} desde {{month}}",
+      "fell": "Bajó de {{from}} a {{to}} desde {{month}}",
+      "same": "Está en {{to}}, igual que en {{month}}",
+      "withScheduled": "{{trend}}. {{scheduled}}",
+      "single": "Un solo precio",
+      "unitChanged": "Cambió la unidad de compra"
+    }
   },
   "notFound": {
     "title": "No encontramos esta página",

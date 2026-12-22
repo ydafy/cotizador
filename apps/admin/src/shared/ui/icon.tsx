@@ -43,6 +43,19 @@ const PATHS = {
     </>
   ),
   out: <path d="M8 3H3v14h5M12 6l4 4-4 4M16 10H7" strokeWidth="1.8" />,
+  warn: (
+    <>
+      <path d="M10 2.5 18.5 17.5H1.5Z" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M10 8v4.5M10 14.5v1.6" strokeWidth="2" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="10" cy="10" r="7" strokeWidth="1.8" />
+      <path d="M10 6v4.5l3 2" strokeWidth="1.8" />
+    </>
+  ),
+  cal: <path d="M3 5h14v12H3zM3 8.5h14M7 3v4M13 3v4" strokeWidth="1.6" />,
   lock: <path d="M4 9h12v8H4zM7 9V6a3 3 0 0 1 6 0v3" strokeWidth="1.8" />,
 } as const;
 
