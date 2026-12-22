@@ -526,7 +526,16 @@
       "title": "No se cerró tu sesión",
       "message": "Tu sesión sigue abierta en este dispositivo. Intenta de nuevo."
     },
-    "loading": "Cargando"
+    "loading": "Cargando",
+    "waiting": {
+      "title": "No pudimos conectarnos",
+      "message": "Revisa tu internet. Seguimos intentando: en cuanto haya conexión, entras sin pedir otro código."
+    }
+  },
+  "notFound": {
+    "title": "No encontramos esta pantalla",
+    "message": "El enlace que abriste no existe o ya cambió.",
+    "home": "Ir al inicio"
   },
   "configError": {
     "title": "Falta configurar la app",
