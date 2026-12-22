@@ -1,6 +1,6 @@
 import { typography } from '@cotizador/design-tokens';
 import { StatusBar } from 'expo-status-bar';
-import { useReducer, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -40,8 +40,11 @@ import { SwitchRow } from '../components/switch-row';
 import { useKeyboardVisible } from '../hooks/use-keyboard-visible';
 import { useMixDesignCatalog } from '../hooks/use-mix-design-catalog';
 import type { MixDesignCatalog } from '../lib/mix-design-catalog';
-import { dockOverlap } from '../logic/dock-layout';
-import { scrollToReveal } from '../logic/keyboard-scroll';
+import {
+  reachableOffset,
+  revealFromDockOffset,
+  revealOffset,
+} from '../logic/keyboard-scroll';
 import { filterMixDesigns } from '../logic/mix-design';
 import {
   EMPTY_QUOTE_FORM,
@@ -100,14 +103,15 @@ export function NewQuoteScreen({
   const [dockClearance, setDockClearance] = useState(0);
   const dockSpace = keyboardVisible ? 0 : dockClearance;
   // The screen's height, which ends at the tab bar when there is one.
-  const [frameHeight, setFrameHeight] = useState(0);
+  const [screenHeight, setScreenHeight] = useState(0);
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentRef = useRef<HostInstance>(null);
   const scrollY = useRef(0);
+  // The content's height without the space it leaves for the floating summary.
+  const contentHeight = useRef(0);
   const viewportHeight = useRef(0);
   const viewportBottom = useRef(0);
-  const screenHeight = useRef(0);
   const sectionY = useRef<Partial<Record<QuoteSectionKey, number>>>({});
   const mixButtonRef = useRef<HostInstance>(null);
   const directRef = useRef<TextInputInstance>(null);
@@ -143,7 +147,10 @@ export function NewQuoteScreen({
    * the keyboard is open, that part ends at the keyboard (T3); otherwise it
    * ends at the floating summary (T6).
    */
-  const revealFocusedField = () => {
+  const revealFocusedField = (
+    offsetFor = revealOffset,
+    dock = { dockSpace, screenHeight },
+  ) => {
     const input = TextInput.State.currentlyFocusedInput();
     const content = contentRef.current;
     if (!input || !content) {
@@ -152,16 +159,14 @@ export function NewQuoteScreen({
     input.measureLayout(
       content,
       (_left, top, _width, height) => {
-        const covered = dockOverlap({
-          viewportBottom: viewportBottom.current,
-          screenHeight: screenHeight.current,
-          clearance: dockSpace,
-        });
-        const y = scrollToReveal(
+        const y = offsetFor(
           { top, bottom: top + height },
           {
             scrollY: scrollY.current,
-            height: viewportHeight.current - covered,
+            contentHeight: contentHeight.current,
+            viewportHeight: viewportHeight.current,
+            viewportBottom: viewportBottom.current,
+            ...dock,
           },
           theme.spacing.l,
         );
@@ -175,13 +180,28 @@ export function NewQuoteScreen({
     );
   };
 
+  // The summary can come back, or grow, over the focused field after the scroll
+  // view got its size, and the screen's height arrives after both.
+  const revealFromDock = useEffectEvent(
+    (dock: { dockSpace: number; screenHeight: number }) => {
+      revealFocusedField(revealFromDockOffset, dock);
+    },
+  );
+  useEffect(() => {
+    revealFromDock({ dockSpace, screenHeight });
+  }, [dockSpace, screenHeight]);
+
   const jumpToMissing = () => {
     const [next] = progress.missing;
     if (next === undefined) {
       return;
     }
     setTarget(next);
-    const y = Math.max(0, (sectionY.current[next] ?? 0) - theme.spacing.s);
+    const y = reachableOffset((sectionY.current[next] ?? 0) - theme.spacing.s, {
+      contentHeight: contentHeight.current,
+      dockSpace,
+      viewportHeight: viewportHeight.current,
+    });
     // The field's focus below reveals it from where the jump lands.
     scrollY.current = y;
     scrollRef.current?.scrollTo({ y, animated: true });
@@ -313,8 +333,7 @@ export function NewQuoteScreen({
       behavior="padding"
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       onLayout={(event) => {
-        screenHeight.current = event.nativeEvent.layout.height;
-        setFrameHeight(event.nativeEvent.layout.height);
+        setScreenHeight(event.nativeEvent.layout.height);
       }}
     >
       {/* The header is dark blue in both modes, so the status bar text is always light. */}
@@ -324,6 +343,8 @@ export function NewQuoteScreen({
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
+        // The last field and "Volver" scroll fully above the floating summary.
+        contentContainerStyle={{ paddingBottom: dockSpace }}
         onScroll={(event) => {
           scrollY.current = event.nativeEvent.contentOffset.y;
         }}
@@ -339,8 +360,9 @@ export function NewQuoteScreen({
           ref={contentRef}
           padding="l"
           gap="xl"
-          // The last field and "Volver" scroll fully above the floating summary.
-          style={{ paddingBottom: dockSpace + theme.spacing.l }}
+          onLayout={(event) => {
+            contentHeight.current = event.nativeEvent.layout.height;
+          }}
         >
           <Text
             variant="display"
@@ -395,7 +417,9 @@ export function NewQuoteScreen({
                     : null
                 }
                 inputRef={directRef}
-                onFocus={revealFocusedField}
+                onFocus={() => {
+                  revealFocusedField();
+                }}
               />
             ) : (
               <SlabCalculator
@@ -416,7 +440,9 @@ export function NewQuoteScreen({
                     dispatch({ type: 'setSlabField', field, text });
                   },
                   inputRef: slabRefs[field],
-                  onFocus: revealFocusedField,
+                  onFocus: () => {
+                    revealFocusedField();
+                  },
                 }))}
                 errorLine={
                   volume.status === 'missing'
@@ -495,7 +521,9 @@ export function NewQuoteScreen({
                       : null
                   }
                   inputRef={distanceRef}
-                  onFocus={revealFocusedField}
+                  onFocus={() => {
+                    revealFocusedField();
+                  }}
                 />
               </Box>
             </Box>
@@ -520,7 +548,7 @@ export function NewQuoteScreen({
           priceText={t('quote.summary.pricePending')}
           priceHint={t('quote.summary.pricePendingHint')}
           openLabel={t('quote.summary.open')}
-          screenHeight={frameHeight}
+          screenHeight={screenHeight}
           onClearanceChange={setDockClearance}
           onOpen={
             catalogEmpty
