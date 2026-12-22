@@ -110,3 +110,87 @@ describe('sessionReducer and sessionState', () => {
     expect(sessionState(late)).toEqual({ status: 'checking' });
   });
 });
+
+const asMember = (): SessionModel =>
+  resolvedNow(run(signedIn('user-1')), { kind: 'member', member });
+const recheck = (model: SessionModel) =>
+  sessionReducer(model, { type: 'recheck' });
+
+describe('recheck', () => {
+  test('starts a new attempt and keeps what is on screen', () => {
+    const before = asMember();
+    const model = recheck(before);
+    expect(model.attempt).toBe(before.attempt + 1);
+    expect(model.generation).toBe(before.generation);
+    expect(sessionState(model)).toEqual({ status: 'member', member });
+  });
+
+  test('does nothing without a user or before the first answer', () => {
+    const waiting = run(signedIn('user-1'));
+    const retried = sessionReducer(asMember(), { type: 'retry' });
+    for (const model of [
+      initialSession,
+      run(signedIn(null)),
+      waiting,
+      retried,
+    ]) {
+      expect(recheck(model)).toBe(model);
+    }
+  });
+
+  test('a removed member loses access, and a changed role applies', () => {
+    const model = recheck(asMember());
+    expect(sessionState(resolvedNow(model, { kind: 'no-membership' }))).toEqual(
+      { status: 'no-membership' },
+    );
+    const seller = { ...member, role: 'seller' as const };
+    expect(
+      sessionState(resolvedNow(model, { kind: 'member', member: seller })),
+    ).toEqual({ status: 'member', member: seller });
+  });
+
+  test('equal values and a failed check change nothing on screen', () => {
+    const model = recheck(asMember());
+    // The same model, so React renders nothing.
+    expect(resolvedNow(model, { kind: 'member', member: { ...member } })).toBe(
+      model,
+    );
+    expect(resolvedNow(model, { kind: 'failed', error: 'network' })).toBe(
+      model,
+    );
+  });
+
+  test('a member found from the failed or no-access screen gets in', () => {
+    for (const shown of [
+      { kind: 'failed', error: 'network' },
+      { kind: 'no-membership' },
+    ] satisfies MemberResult[]) {
+      const model = recheck(resolvedNow(run(signedIn('user-1')), shown));
+      expect(
+        sessionState(resolvedNow(model, { kind: 'member', member })),
+      ).toEqual({ status: 'member', member });
+    }
+  });
+
+  test('a failed check does not replace the no-access screen', () => {
+    const model = recheck(
+      resolvedNow(run(signedIn('user-1')), { kind: 'no-membership' }),
+    );
+    expect(
+      sessionState(resolvedNow(model, { kind: 'failed', error: 'network' })),
+    ).toEqual({ status: 'no-membership' });
+  });
+
+  test('a late answer from before the re-check is ignored', () => {
+    const before = asMember();
+    const model = recheck(before);
+    expect(
+      sessionReducer(model, {
+        type: 'resolved',
+        generation: before.generation,
+        attempt: before.attempt,
+        result: { kind: 'no-membership' },
+      }),
+    ).toBe(model);
+  });
+});
