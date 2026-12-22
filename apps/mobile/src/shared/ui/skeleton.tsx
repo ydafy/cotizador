@@ -14,6 +14,7 @@ const HEIGHTS = {
   body: 14,
   title: 18,
   figure: 26,
+  field: 44,
   button: 48,
 } as const;
 
@@ -130,6 +131,48 @@ export function SkeletonCard({
   );
 }
 
+/** A labeled field of a form (TextField, UnitField, DateField). */
+export function SkeletonField({
+  labelWidth,
+  on = 'background',
+}: {
+  labelWidth: DimensionValue;
+  on?: 'background' | 'surface';
+}) {
+  return (
+    <Box gap="s">
+      <SkeletonBlock on={on} height="caption" width={labelWidth} />
+      <SkeletonBlock on={on} height="field" />
+    </Box>
+  );
+}
+
+/**
+ * A screen with a dock while it loads: the shape of its fields above the
+ * `dock`, which stays in its place. Fields that do not fit are cut at the
+ * dock.
+ */
+export function FormSkeleton({
+  children,
+  dock,
+  testID,
+}: {
+  children: ReactNode;
+  dock: ReactNode;
+  testID?: string;
+}) {
+  return (
+    <Box flex={1}>
+      <Box flex={1} padding="l" overflow="hidden">
+        <Skeleton testID={testID}>
+          <Box gap="l">{children}</Box>
+        </Skeleton>
+      </Box>
+      {dock}
+    </Box>
+  );
+}
+
 /** The artboard's `.item` min-height, as ListRow. */
 const ROW_MIN_HEIGHT = 64;
 
@@ -148,15 +191,24 @@ export function SkeletonRows({ count = 3 }: { count?: number }) {
 }
 
 /**
- * A list screen while it loads, as the materials and mix designs lists: the
- * count line, the add button, and a few rows.
+ * A list with its count line, its add button, and a few rows, as the
+ * materials and mix designs lists.
  */
-export function ListSkeleton({ testID }: { testID?: string }) {
+export function ListShape() {
   return (
-    <Skeleton testID={testID}>
+    <Box gap="m">
       <SkeletonBlock height="caption" width="25%" />
       <SkeletonBlock height="button" chamfer="m" />
       <SkeletonRows />
+    </Box>
+  );
+}
+
+/** A list screen while it loads. */
+export function ListSkeleton({ testID }: { testID?: string }) {
+  return (
+    <Skeleton testID={testID}>
+      <ListShape />
     </Skeleton>
   );
 }

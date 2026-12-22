@@ -19,7 +19,7 @@ import { StatusLabel } from '@/shared/ui/status-label';
 
 import { MixDesignSkeleton } from '../components/mix-design-skeleton';
 import { MixLines } from '../components/mix-lines';
-import { ReadState } from '../components/read-state';
+import { ReadFailure } from '../components/read-failure';
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
 import { useMixDesign, useMixDesignActions } from '../hooks/use-mix-designs';
 
@@ -170,13 +170,10 @@ export function MixDesignScreen({
                 onPress={onEdit}
               />
             </>
+          ) : error ? (
+            <ReadFailure error={error} onRetry={refresh} />
           ) : (
-            <ReadState
-              error={error}
-              loadingLabel={t('mixDesigns.detail.loading')}
-              skeleton=<MixDesignSkeleton />
-              onRetry={refresh}
-            />
+            <MixDesignSkeleton />
           )}
         </Box>
       </ScrollView>
