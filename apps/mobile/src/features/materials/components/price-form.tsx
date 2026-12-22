@@ -27,7 +27,7 @@ import { Notice } from '@/shared/ui/notice';
 import { UnitField } from '@/shared/ui/unit-field';
 import { useDateLabel } from '@/shared/use-date-label';
 
-import type { MaterialFailure } from '../lib/materials-api';
+import type { MaterialFailure } from '@cotizador/costs/materials-api';
 import { pickedValidFrom, validFromPickerDate } from '../logic/price-date';
 
 /**

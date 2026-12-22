@@ -1,23 +1,25 @@
 /**
- * The owner's materials calls (S2 to S4). They take the client as an argument
- * and import nothing from React Native, so Bun tests run the same functions.
- * RLS decides who may do
- * each one; the app sends only the columns the grants allow. The current
- * price is picked on the device from the price rows
- * (@cotizador/costs/dated-prices), never read from current_material_prices,
- * whose current_date is UTC (L6).
+ * The owner's materials calls, for both apps. They take the client as an
+ * argument, so each app builds its own. RLS decides who may do each one; the
+ * app sends only the columns the grants allow. The current price is picked on
+ * the device from the price rows (dated-prices.ts), never read from
+ * current_material_prices, whose current_date is UTC
+ * (odd/tasks/costs-mix-designs.md, L6).
  */
+import type { AppSupabaseClient } from '@cotizador/auth/types';
 import type {
   NewMaterialInput,
   NewMaterialPriceInput,
 } from '@cotizador/contracts/materials';
+import type { Database } from '@cotizador/db-types';
+
 import {
   describeMaterialFailure,
   materialErrorKey,
   type MaterialErrorKey,
   type MaterialFailureReport,
   type MaterialStep,
-} from '@cotizador/costs/material-error';
+} from './material-error';
 import {
   MATERIAL_COLUMNS,
   PRICE_COLUMNS,
@@ -27,11 +29,8 @@ import {
   parsePriceRows,
   type Material,
   type MaterialPrice,
-} from '@cotizador/costs/material-rows';
-import type { Database } from '@cotizador/db-types';
-
-import { readAllPages } from '@/shared/supabase/read-all-pages';
-import type { AppSupabaseClient } from '@/shared/supabase/types';
+} from './material-rows';
+import { readAllPages } from './read-all-pages';
 
 export type MaterialFailure = {
   ok: false;
@@ -78,7 +77,7 @@ const run = async <T>(
 
 /**
  * The company's materials by name and all their prices, newest first, page by
- * page past the API's row cap (shared/supabase/read-all-pages).
+ * page past the API's row cap (read-all-pages.ts).
  */
 export const loadMaterials = (
   client: AppSupabaseClient,

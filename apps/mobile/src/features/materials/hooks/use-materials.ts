@@ -13,7 +13,7 @@ import {
   loadMaterial,
   loadMaterials,
   type MaterialFailure,
-} from '../lib/materials-api';
+} from '@cotizador/costs/materials-api';
 import { reportMaterialsFailure } from '../lib/report-materials-failure';
 
 /** The company's materials and all their prices, read on focus. */

@@ -7,7 +7,7 @@
  * (@cotizador/costs/dated-prices), never read from current_material_prices,
  * whose current_date is UTC (L6). No amount or cost is read (S8).
  */
-import { readAllPages } from '@/shared/supabase/read-all-pages';
+import { readAllPages } from '@cotizador/costs/read-all-pages';
 import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 import {

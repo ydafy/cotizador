@@ -12,7 +12,7 @@ import {
   addMaterialPrice,
   loadMaterial,
   loadMaterials,
-} from './materials-api';
+} from '@cotizador/costs/materials-api';
 
 const COMPANY = '0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a';
 const CEMENT = '6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f';
