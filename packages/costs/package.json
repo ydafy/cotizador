@@ -22,7 +22,8 @@
     "./price-timeline": "./src/price-timeline.ts",
     "./price-trend": "./src/price-trend.ts",
     "./read-all-pages": "./src/read-all-pages.ts",
-    "./sorted-copy": "./src/sorted-copy.ts"
+    "./sorted-copy": "./src/sorted-copy.ts",
+    "./unanswered-save": "./src/unanswered-save.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings",

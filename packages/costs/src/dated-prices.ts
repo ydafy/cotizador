@@ -42,19 +42,26 @@ export const currentPrice = <T extends DatedPrice>(
 ): T | null =>
   newestFirst(prices).find((price) => price.validFrom <= today) ?? null;
 
-/** The materials with a price on or before `today` (the device's local date). */
-export const pricedMaterialIds = (
-  prices: readonly (DatedPrice & { materialId: string })[],
-  today: string,
-): Set<string> => {
-  const byMaterial = new Map<string, DatedPrice[]>();
+/** The prices of each material, in the given order, by material id. */
+export const pricesByMaterial = <T extends { materialId: string }>(
+  prices: readonly T[],
+): Map<string, T[]> => {
+  const byMaterial = new Map<string, T[]>();
   for (const price of prices) {
     const list = byMaterial.get(price.materialId) ?? [];
     list.push(price);
     byMaterial.set(price.materialId, list);
   }
+  return byMaterial;
+};
+
+/** The materials with a price on or before `today` (the device's local date). */
+export const pricedMaterialIds = (
+  prices: readonly (DatedPrice & { materialId: string })[],
+  today: string,
+): Set<string> => {
   const priced = new Set<string>();
-  for (const [materialId, list] of byMaterial) {
+  for (const [materialId, list] of pricesByMaterial(prices)) {
     if (currentPrice(list, today)) {
       priced.add(materialId);
     }

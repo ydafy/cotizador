@@ -1,8 +1,8 @@
 import { MATERIAL_KINDS } from '@cotizador/contracts/materials';
 
+import { pricesByMaterial } from './dated-prices';
 import {
   materialListItems,
-  pricesByMaterial,
   type Material,
   type MaterialListItem,
   type MaterialPrice,
