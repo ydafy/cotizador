@@ -149,7 +149,9 @@ A question that only the partners or the maintainer can answer goes to [issue #1
 3. Add the question to the section it belongs to, in Spanish and in plain words, with the next free number, what it blocks or what the app does meanwhile, and the issue it came from. Raise the next free number. Never reuse or change a number, because documents cite them.
 4. Save it with `gh issue edit 15 -R ydafy/cotizador --body-file <file>`, and cite the number where the question came up, such as "#15 question 10".
 
-When an answer arrives, check its box and write the answer and its date there. Say when it is provisional. Then update what it decides: [`glossary.md`](glossary.md) for a business rule, and the issue it was blocking.
+When an issue cannot start without the answer, also mark it as blocked by #15, as "Relate two issues" says, and name the questions in the comment. #15 stays open for new questions, so its state never unblocks an issue.
+
+When an answer arrives, check its box and write the answer and its date there. Say when it is provisional. Then update what it decides: [`glossary.md`](glossary.md) for a business rule, and the issue it was blocking. When that issue waits for no other question on #15, remove its blocked by with `removeBlockedBy`.
 
 ## Open an issue
 
@@ -201,7 +203,7 @@ The roadmaps are the map of the work. An issue outside them gets fixed alone, or
    gh issue list -R ydafy/cotizador --state open --label roadmap --limit 200
    ```
 
-   An empty list means that the command is wrong, not that no roadmap exists. Check it before you continue.
+   If the list is empty, check `--state closed` before you conclude that no roadmap is open.
 
 2. For a roadmap whose goal covers the issue, read its items. One of them may already cover the issue, or connect with it:
 
