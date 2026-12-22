@@ -52,7 +52,7 @@ Maestro itself costs nothing: it runs on your machine. What counts against the E
 | Only how screens look: colors, illustrations, spacing                                       | No. Check it by eye on a phone, because a flow does not see layout                        |
 | Only the database, scripts, or docs                                                         | No new build. Run the flows with the installed APK if the change can affect a flow's data |
 
-- Batch the builds. When several pull requests change screens, one build after they merge covers them all.
+- Batch the builds. When several pull requests change screens, one build after they merge covers them all. A pull request that touches a critical journey is the exception: it still needs its own build and run before it merges.
 - Run every flow with the build of a version before it reaches the pilot users.
 - Keep the flows few: one per journey that leaves a user unable to work when it breaks. A screen that only shows data does not need its own flow.
 
