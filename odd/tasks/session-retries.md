@@ -1,6 +1,6 @@
 # Session retries
 
-Status: active
+Status: closed
 
 Closes issue #229: the follow-ups of the session work in `odd/tasks/session-resume.md` (#108). It changes how often the app tries again and what it reports, never who has access.
 
@@ -16,10 +16,10 @@ Closes issue #229: the follow-ups of the session work in `odd/tasks/session-resu
 
 ## Tasks
 
-| ID  | Specs | Work                                                                 | Route  | Commit |
-| --- | ----- | -------------------------------------------------------------------- | ------ | ------ |
-| T1  | S1-S7 | Retry timing, the repeated silent check, and the reports, with tests | worker |        |
-| T2  | S1-S7 | Independent verify, Android check, reviews, and pull request         | inline |        |
+| ID  | Specs | Work                                                                 | Route  | Commit    |
+| --- | ----- | -------------------------------------------------------------------- | ------ | --------- |
+| T1  | S1-S7 | Retry timing, the repeated silent check, and the reports, with tests | worker | `d4ec836` |
+| T2  | S1-S7 | Independent verify, Android check, reviews, and pull request         | inline | `8e18232` |
 
 ## Log
 
