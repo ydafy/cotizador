@@ -18,10 +18,14 @@ import {
   idOf,
   NO_CONNECTION,
   open,
+  mix,
+  PUMPED,
   title,
   rowLinks,
   rowLink,
   row,
+  listRow,
+  strengthBlock,
   chip,
   button,
   back,
@@ -34,8 +38,9 @@ import {
   confirm,
 } from './mix-designs-page';
 
-// Mezclas of design/admin-desktop/09-mezclas-lista-y-detalle.html
-// (odd/tasks/admin-mix-designs.md, T3).
+// Mezclas of design/admin-desktop: the list of 12-mezclas-por-resistencia.html
+// and the detail of 09-mezclas-lista-y-detalle.html
+// (odd/tasks/admin-mix-designs.md, T3 and T5).
 test.use({ timezoneId: 'America/Mexico_City' });
 
 test.describe('the list', () => {
@@ -51,19 +56,19 @@ test.describe('the list', () => {
       ).toBeVisible();
       const table = page.getByRole('table', { name: 'Mezclas activas' });
       await expect(table.getByRole('columnheader')).toHaveText([
+        "f'c",
         'Mezcla',
-        "f'c (kg/cm²)",
-        'Revenimiento (cm)',
-        'TMA (mm)',
+        'Revenimiento',
+        'TMA',
         'Insumos',
-        'Avisos',
       ]);
-      await expect(row(page, OPEN).getByRole('cell')).toHaveText([
-        '250',
-        '14',
-        '19',
+      await expect(listRow(page, OPEN).getByRole('rowheader')).toHaveText(
+        `${OPEN}1 insumo sin precio`,
+      );
+      await expect(listRow(page, OPEN).getByRole('cell')).toHaveText([
+        '14 cm',
+        '19 mm',
         '6',
-        '1 insumo sin precio',
       ]);
       // Nothing is cut at the right.
       const box = await table.boundingBox();
@@ -81,9 +86,110 @@ test.describe('the list', () => {
       await page.screenshot({
         path: testInfo.outputPath(`mix-list-${width}.png`),
       });
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.screenshot({
+        path: testInfo.outputPath(`mix-list-dark-${width}.png`),
+      });
       expect(blocked).toEqual([]);
     });
   }
+
+  test("each f'c shows once, in a block of one size in the middle of its group", async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    const long =
+      'Losa de entrepiso 250 bombeable con fibra y retardante para colados largos en temporada de calor';
+    await open(page, baseURL, {
+      width: 1024,
+      mixes: [...MIXES, mix(long, '250', '18', '19', { lines: PUMPED })],
+    });
+    await expect(rowLinks(page)).toHaveCount(13);
+    const groups = await page
+      .getByRole('table')
+      .locator('tbody')
+      .evaluateAll((bodies) =>
+        bodies.map((body) => {
+          const group = body.getBoundingClientRect();
+          const block = body
+            .querySelector('.mix-strength')!
+            .getBoundingClientRect();
+          return {
+            rows: body.querySelectorAll('tr').length,
+            height: block.height,
+            width: block.width,
+            above: block.top - group.top,
+            below: group.bottom - block.bottom,
+          };
+        }),
+      );
+    // 100, 150, 200, 250, 300 and 350.
+    expect(groups.map(({ rows }) => rows)).toEqual([1, 2, 2, 4, 2, 2]);
+    const [first] = groups;
+    for (const { height, width, above, below } of groups) {
+      expect(height).toBe(first?.height);
+      expect(width).toBe(first?.width);
+      // The line between two groups is half in each.
+      expect(Math.abs(above - below)).toBeLessThanOrEqual(2);
+      expect(above).toBeGreaterThan(0);
+    }
+    await page.screenshot({ path: testInfo.outputPath('mix-long-name.png') });
+  });
+
+  test("a screen reader hears the f'c with the name of every row", async ({
+    page,
+    baseURL,
+  }) => {
+    await open(page, baseURL);
+    await expect(rowLinks(page)).toHaveCount(12);
+    // As a header of the rows of its group, once.
+    await expect(strengthBlock(page, '250')).toHaveCount(1);
+    // And with each link, for who goes from one to the next.
+    for (const name of ['Zapata 250', 'Losa 250', OPEN]) {
+      await expect(rowLink(page, name)).toHaveAccessibleDescription(
+        "f'c 250 kg/cm²",
+      );
+    }
+    await expect(rowLink(page, LAST)).toHaveAccessibleDescription(
+      "f'c 350 kg/cm²",
+    );
+  });
+
+  test('the pointer lights a row and its arrow, and never the block', async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    await open(page, baseURL);
+    const lit = (name: string) =>
+      listRow(page, name).evaluate((element) => {
+        const style = (selector: string) => {
+          const part = element.querySelector(selector);
+          return part && getComputedStyle(part);
+        };
+        return {
+          name: style('[scope="row"]')?.backgroundColor,
+          last: style('td:last-child')?.backgroundColor,
+          arrow: style('td:last-child svg')?.color,
+          strength: style('[scope="rowgroup"]')?.backgroundColor,
+        };
+      });
+    // The first of its group, which holds the block.
+    const first = 'Zapata 250';
+    const still = await lit(first);
+    await listRow(page, first).hover({ position: { x: 700, y: 20 } });
+    const hovered = await lit(first);
+    expect(hovered.name).not.toBe(still.name);
+    expect(hovered.last).toBe(hovered.name);
+    expect(hovered.arrow).not.toBe(still.arrow);
+    expect(hovered.strength).toBe(still.strength);
+    await page.screenshot({ path: testInfo.outputPath('mix-hover.png') });
+
+    // The block is of the group: it lights nothing and opens nothing.
+    await strengthBlock(page, '250').hover();
+    expect(await lit(first)).toEqual(still);
+    await strengthBlock(page, '250').click();
+    await expect(page).toHaveURL(/\/mezclas$/);
+  });
 
   test('the filter is in the address, survives a reload and adds no entry', async ({
     page,
@@ -126,11 +232,11 @@ test.describe('the list', () => {
     baseURL,
   }) => {
     await open(page, baseURL, { height: 500 });
-    await row(page, LAST).scrollIntoViewIfNeeded();
+    await listRow(page, LAST).scrollIntoViewIfNeeded();
     const before = await scrollTop(page);
     expect(before).toBeGreaterThan(0);
     // Far from the name, over the last column.
-    await row(page, LAST).click({ position: { x: 850, y: 20 } });
+    await listRow(page, LAST).click({ position: { x: 850, y: 20 } });
     await expect(page).toHaveURL(detailUrl(LAST));
     await expect(title(page, LAST)).toBeFocused();
     expect(await scrollTop(page)).toBe(0);
@@ -142,15 +248,22 @@ test.describe('the list', () => {
   test('the keyboard opens a row and its link comes back with the filter', async ({
     page,
     baseURL,
-  }) => {
+  }, testInfo) => {
     await open(page, baseURL, { path: '/mezclas?ver=archivadas' });
     await rowLink(page, OLD).focus();
-    // The whole row shows the focus.
-    expect(
-      await row(page, OLD).evaluate(
-        (element) => getComputedStyle(element).outlineStyle,
-      ),
-    ).toBe('solid');
+    // The whole row shows the focus, up to the block of its f'c.
+    const focus = await rowLink(page, OLD).evaluate((element) => {
+      const cover = getComputedStyle(element, '::after');
+      return { line: cover.outlineStyle, width: parseFloat(cover.width) };
+    });
+    const whole = await listRow(page, OLD).boundingBox();
+    const block = await strengthBlock(page, '250').boundingBox();
+    expect(focus.line).toBe('solid');
+    expect(focus.width).toBeCloseTo(
+      (whole?.width ?? 0) - (block?.width ?? 0),
+      0,
+    );
+    await page.screenshot({ path: testInfo.outputPath('mix-focus.png') });
     await page.keyboard.press('Enter');
     await expect(title(page, OLD)).toBeFocused();
     const entries = await page.evaluate(() => window.history.length);

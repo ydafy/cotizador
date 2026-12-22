@@ -17,7 +17,7 @@ import { OptionGroup } from '@/shared/ui/option-group';
 
 import type { MixDesignsRead } from '../hooks/use-mix-designs';
 import { shownMixFilter, type MixFilter } from '../logic/mix-design-address';
-import { MixDesignsTable } from './mix-designs-table';
+import { MixDesignsTable, MixDesignsTableSkeleton } from './mix-designs-table';
 import { NoMaterials } from './no-materials';
 import { ReadFailure } from './read-failure';
 
@@ -27,8 +27,9 @@ export const MIX_DESIGNS_TITLE_ID = 'mix-designs-title';
 export const NEW_MIX_DESIGN_ID = 'new-mix-design';
 
 /**
- * Mezclas in each state (design/admin-desktop/09-mezclas-lista-y-detalle.html,
- * frames 1, 2 and 7 to 11). `keptScroll` holds how far down the owner was, so
+ * Mezclas in each state (design/admin-desktop/12-mezclas-por-resistencia.html,
+ * frames 5 and 6, and 09-mezclas-lista-y-detalle.html for the states without
+ * rows). `keptScroll` holds how far down the owner was, so
  * coming back from a mix design finds the list where it was.
  */
 export function MixDesignsView({
@@ -87,7 +88,7 @@ export function MixDesignsView({
   if (!data) {
     return error
       ? frame(failure)
-      : frame(<ListSkeleton />, {
+      : frame(<MixDesignsTableSkeleton />, {
           busy: true,
           caption: (
             <output className="page-caption">{t('mixDesigns.loading')}</output>
@@ -239,30 +240,5 @@ function NoMixDesigns() {
         <NewMixDesignLink />
       </div>
     </section>
-  );
-}
-
-const SKELETON_ROWS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
-const SKELETON_CELLS = ['name', 'strength', 'slump', 'size', 'lines'] as const;
-
-/** The shape of the table until the first answer, still and hidden from a screen reader. */
-function ListSkeleton() {
-  return (
-    <div className="sillar row-card" aria-hidden="true">
-      {SKELETON_ROWS.map((row, index) => (
-        <div key={row} className="mix-skeleton-row">
-          {SKELETON_CELLS.map((cell) => (
-            <span
-              key={cell}
-              className={
-                cell === 'name' && index % 2 === 0
-                  ? 'skeleton-line skeleton-line--long'
-                  : 'skeleton-line skeleton-line--medium'
-              }
-            />
-          ))}
-        </div>
-      ))}
-    </div>
   );
 }

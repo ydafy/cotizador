@@ -21,13 +21,13 @@ The owner sees, adds, edits, duplicates and archives mix designs on the web. Iss
 
 ## Tasks
 
-| ID  | Specs           | What                                              | Route  | Commit  |
-| --- | --------------- | ------------------------------------------------- | ------ | ------- |
-| T1  | S11             | Move the mix design calls to `packages/costs`     | inline | 6dca189 |
-| T2  | S2, S4          | Draw the list, the detail and the editor          | worker | 8483fac |
-| T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker | 8d47c31 |
-| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker |         |
-| T5  | S2              | The list grouped by f'c (L4)                      | worker |         |
+| ID  | Specs           | What                                              | Route  | Commit            |
+| --- | --------------- | ------------------------------------------------- | ------ | ----------------- |
+| T1  | S11             | Move the mix design calls to `packages/costs`     | inline | 6dca189           |
+| T2  | S2, S4          | Draw the list, the detail and the editor          | worker | 8483fac           |
+| T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker | 8d47c31           |
+| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker | #239              |
+| T5  | S2              | The list grouped by f'c (L4)                      | worker | this pull request |
 
 One pull request per task. T3 and T4 wait for the maintainer's choice on T2.
 
