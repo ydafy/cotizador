@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { fitHeight, strokeUnits } from './line-art';
+import { fitHeight, spaceAboveKeyboard, strokeUnits } from './line-art';
 
 describe('strokeUnits keeps a line its width on screen at any size', () => {
   test('at the drawing size, a 1.5 px line is 1.5 units', () => {
@@ -48,5 +48,32 @@ describe('fitHeight fits a drawing in the space left above the keyboard', () => 
 
   test('with no keyboard, the room is unlimited', () => {
     expect(fitHeight({ natural: 176, spare: Infinity, min: 64 })).toBe(176);
+  });
+});
+
+describe('spaceAboveKeyboard is what a drawing over a form can take', () => {
+  // The keyboard and the drawing as measured on a Pixel 9, over a 200 px form.
+  const PIXEL_9 = {
+    keyboardTop: 631.2,
+    drawingTop: 190.5,
+    formHeight: 200,
+    gap: 12,
+    margin: 24,
+  };
+
+  test('leaves out the form, its gap and the margin over the keyboard', () => {
+    expect(spaceAboveKeyboard(PIXEL_9)).toBeCloseTo(204.7, 5);
+  });
+
+  test('is unlimited while the keyboard is closed', () => {
+    expect(spaceAboveKeyboard({ ...PIXEL_9, keyboardTop: null })).toBe(
+      Infinity,
+    );
+  });
+
+  test('is negative when the form alone does not fit, so the drawing hides', () => {
+    const spare = spaceAboveKeyboard({ ...PIXEL_9, keyboardTop: 400 });
+    expect(spare).toBeCloseTo(-26.5, 5);
+    expect(fitHeight({ natural: 176, spare, min: 64 })).toBe(0);
   });
 });

@@ -4,11 +4,15 @@ import { Keyboard, Platform, type HostInstance } from 'react-native';
 
 import { useEnv } from '@/shared/env-context';
 import { parsePhone } from '@/shared/phone';
+import { readKeyboardTop, watchKeyboardTop } from '@/shared/keyboard-top';
 import { createSubmitGuard } from '@/shared/submit-guard';
 import { useSupabase } from '@/shared/supabase/supabase-context';
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
-import { fitHeight } from '@/shared/ui/illustrations/line-art';
+import {
+  fitHeight,
+  spaceAboveKeyboard,
+} from '@/shared/ui/illustrations/line-art';
 import {
   PlantIllustration,
   plantHeightAt,
@@ -25,29 +29,8 @@ const PLANT_MIN_HEIGHT = 64;
 
 /** Where the top edge of the keyboard is on screen, or null while it is closed. */
 function useKeyboardTop(): number | null {
-  const [top, setTop] = useState<number | null>(() =>
-    Keyboard.isVisible() ? (Keyboard.metrics()?.screenY ?? null) : null,
-  );
-  useEffect(() => {
-    // iOS tells before the keyboard moves, so the drawing shrinks with it.
-    const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(
-      ios ? 'keyboardWillShow' : 'keyboardDidShow',
-      (event) => {
-        setTop(event.endCoordinates.screenY);
-      },
-    );
-    const hide = Keyboard.addListener(
-      ios ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => {
-        setTop(null);
-      },
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
+  const [top, setTop] = useState(() => readKeyboardTop(Keyboard));
+  useEffect(() => watchKeyboardTop(Keyboard, setTop), []);
   return top;
 }
 
@@ -122,15 +105,17 @@ export function PhoneScreen({
   // Where the drawing starts on screen and how wide it can be.
   const [slot, setSlot] = useState({ top: 0, width: 0 });
   const [formHeight, setFormHeight] = useState(0);
-  const spare =
-    keyboardTop === null
-      ? Infinity
-      : keyboardTop - theme.spacing.l - slot.top - theme.spacing.m - formHeight;
   const plantHeight =
     slot.width > 0
       ? fitHeight({
           natural: plantHeightAt(slot.width),
-          spare,
+          spare: spaceAboveKeyboard({
+            keyboardTop,
+            drawingTop: slot.top,
+            formHeight,
+            gap: theme.spacing.m,
+            margin: theme.spacing.l,
+          }),
           min: PLANT_MIN_HEIGHT,
         })
       : 0;

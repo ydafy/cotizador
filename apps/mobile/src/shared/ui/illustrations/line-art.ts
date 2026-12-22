@@ -38,3 +38,28 @@ export function fitHeight({
   }
   return spare >= min ? Math.floor(spare) : 0;
 }
+
+/**
+ * The pixels left for a drawing above a form, so that the form ends above the
+ * keyboard: from where the drawing starts to the keyboard, without the form,
+ * the `gap` between both, and the `margin` over the keyboard. Unlimited while
+ * the keyboard is closed. Both tops are measured from the top of the screen.
+ */
+export function spaceAboveKeyboard({
+  keyboardTop,
+  drawingTop,
+  formHeight,
+  gap,
+  margin,
+}: {
+  /** Null while the keyboard is closed. */
+  keyboardTop: number | null;
+  drawingTop: number;
+  formHeight: number;
+  gap: number;
+  margin: number;
+}): number {
+  return keyboardTop === null
+    ? Infinity
+    : keyboardTop - margin - drawingTop - gap - formHeight;
+}
