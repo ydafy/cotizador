@@ -6,7 +6,7 @@ const DEFAULT_COUNTRY = 'MX';
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 // What a typed or pasted number may hold. The parser drops anything after the
 // digits, so a typo such as "...0001x" would pass without this check.
-const PHONE_CHARACTERS = /^\+?[\d\s().\p{Pd}]+$/u;
+const PHONE_CHARACTERS = /^\(?\+?[\d\s()./\p{Pd}]+$/u;
 // Direction marks that contacts add around a copied number.
 const INVISIBLE = /\p{Cf}/gu;
 // The mobile prefixes that Mexico retired in 2019, still saved in contacts and

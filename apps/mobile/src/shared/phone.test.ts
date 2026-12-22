@@ -70,6 +70,12 @@ describe('parsePhone', () => {
     }
   });
 
+  test('keeps a country code in parentheses and other common separators', () => {
+    for (const input of ['(+52) 55 1234 5678', '55/1234/5678']) {
+      expect(parsePhone(input)).toEqual({ ok: true, e164: '+525512345678' });
+    }
+  });
+
   // Contacts on iOS wrap a copied number in direction marks and may use
   // non-breaking spaces and hyphens.
   test('accepts a number pasted from the contacts', () => {

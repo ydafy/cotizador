@@ -189,6 +189,14 @@ describe('followSession with controlled events', () => {
     }
   });
 
+  test('a session that could be refreshed by then signs in', async () => {
+    const { answer, emit, log } = controlled();
+    emit('INITIAL_SESSION', null);
+    answer({ data: { session: session(3600) }, error: null });
+    await wait(5);
+    expect(log).toEqual([USER_ID]);
+  });
+
   test('an event during the wait cancels the replacement', async () => {
     const { answer, emit, log } = controlled();
     emit('INITIAL_SESSION', null);

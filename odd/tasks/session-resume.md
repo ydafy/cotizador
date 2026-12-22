@@ -20,18 +20,22 @@ Closes issue #108: the mobile app keeps a stored session when it starts with no 
 - **No new status.** The state stays `loading` until Auth gives an answer, so the shared reducer and the admin keep their statuses. The loading screen adds the message after a few seconds.
 - **No retry button.** The client is already trying, so a button would do nothing the app is not doing.
 - **Silent check.** The reducer gains one event, `recheck`. It keeps what is on screen until the answer arrives.
+- **Offline with a token that is still valid.** The first membership check fails and shows the access screen. The app checks again 5 s after each answer, never while a check runs.
 
 ## Tasks
 
-| ID  | Specs  | Work                                                                                     | Route  | Commit |
-| --- | ------ | ---------------------------------------------------------------------------------------- | ------ | ------ |
-| T1  | S1, S5 | Keep a stored session through an offline start, and say so on the loading screen         | worker |        |
-| T2  | S2, S5 | Check the membership again on return to the foreground and on a token refresh            | worker |        |
-| T3  | S3     | Turn `_sitemap` off and add a `+not-found` screen in Spanish                             | inline |        |
-| T4  | S4     | Phone input: refuse other characters, accept `+52 1`, `044` and `045`                    | inline |        |
-| T5  | S1-S5  | Independent verify, Android check with airplane mode, Maestro, reviews, and pull request | inline |        |
+| ID  | Specs  | Work                                                                                     | Route  | Commit    |
+| --- | ------ | ---------------------------------------------------------------------------------------- | ------ | --------- |
+| T1  | S1, S5 | Keep a stored session through an offline start, and say so on the loading screen         | worker | `5cc0b8b` |
+| T2  | S2, S5 | Check the membership again on return to the foreground and on a token refresh            | worker | `33a8de6` |
+| T3  | S3     | Turn `_sitemap` off and add a `+not-found` screen in Spanish                             | inline | `9b716aa` |
+| T4  | S4     | Phone input: refuse other characters, accept `+52 1`, `044` and `045`                    | inline | `909f188` |
+| T5  | S1-S5  | Independent verify, Android check with airplane mode, Maestro, reviews, and pull request | inline |           |
 
 ## Log
 
 - L1 (2026-12-22): Maintainer, asked whether to take #108 next: "si dale con el 108 master. luego cunado temrines cheoc lo de los skeletos pero no es de prioridad alta asi qeu conitnua".
 - L2 (2026-12-22): The issue splits its items by launch: items 2 (offline start) and 3 (router screens) before the pilot company uses the app, items 1 and 4 after. All four go here, because items 1 and 2 change the same provider.
+- L3 (2026-12-22): Independent verify of `5cc0b8b`: S1 not met, because a check slower than the 5 s pause was canceled by the next one. It also found that "Ir al inicio" did nothing signed out, that `(+52)` was newly refused, and that the once-only reports hid later, different failures. All four are fixed.
+- L4 (2026-12-22): Accepted from the same verify: if two checks overlap and the second fails offline, a removal waits for the next check, and RLS blocks the data meanwhile. auth-js deletes an expired session when a refresh gets a 403, 429 or 511, so some captive portals can still sign a user out.
+- L5 (2026-12-22): Android emulator, Expo Go, `5cc0b8b`: a volume typed before leaving the app was there on return; a seller removed meanwhile saw the no-access screen on return; `0445500000012` signed in; an unknown link and `_sitemap` showed the Spanish screen.

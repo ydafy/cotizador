@@ -22,14 +22,14 @@ export type PlatformMinimumFetcher = (
  * for `Platform.OS`, once per Supabase client: an offline start replaces the
  * client, so the check runs again when the network returns. Null while
  * checking: the app keeps running meanwhile, and a failed check is reported and
- * lets the app run (fail open); a repeated failure is reported once. Render it inside SupabaseProvider.
+ * lets the app run (fail open); the same failure is reported once. Render it inside SupabaseProvider.
  */
 export function useMinimumVersion(
   fetchMinimum: PlatformMinimumFetcher,
 ): VersionGate | null {
   const client = useSupabase();
   const [gate, setGate] = useState<VersionGate | null>(null);
-  const reported = useRef(false);
+  const reported = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -39,13 +39,11 @@ export function useMinimumVersion(
       if (!active) {
         return;
       }
-      if (
-        result.status === 'supported' &&
-        result.error !== undefined &&
-        !reported.current
-      ) {
-        reported.current = true;
-        Sentry.captureException(result.error);
+      const error = result.status === 'supported' ? result.error : undefined;
+      const failure = error instanceof Error ? error.message : String(error);
+      if (error !== undefined && failure !== reported.current) {
+        reported.current = failure;
+        Sentry.captureException(error);
       }
       setGate(result);
     });

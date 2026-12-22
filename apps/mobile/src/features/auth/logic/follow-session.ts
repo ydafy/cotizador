@@ -41,9 +41,12 @@ export const followSession = (
   };
 
   const checkInitialNull = async (current: number) => {
-    const unreachable = await auth.getSession().then(
-      ({ error }) => isAuthRetryableFetchError(error),
-      () => false,
+    const { userId, unreachable } = await auth.getSession().then(
+      ({ data, error }) => ({
+        userId: data.session?.user.id ?? null,
+        unreachable: isAuthRetryableFetchError(error),
+      }),
+      () => ({ userId: null, unreachable: false }),
     );
     if (current !== latest) {
       return;
@@ -51,7 +54,7 @@ export const followSession = (
     if (unreachable) {
       timer = setTimeout(onUnreachable, retryDelayMs);
     } else {
-      onSession(null);
+      onSession(userId);
     }
   };
 

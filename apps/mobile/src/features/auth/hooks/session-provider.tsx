@@ -50,9 +50,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useSupabase();
   const replaceClient = useReplaceSupabase();
   const [model, dispatch] = useReducer(sessionReducer, initialSession);
-  const { userId, generation, attempt } = model;
+  const { userId, generation, attempt, resolved } = model;
   // The failure already reported, so checks that repeat it do not flood Sentry.
-  const reportedError = useRef<string | null>(null);
+  const reportedFailure = useRef<string | null>(null);
 
   useEffect(
     () =>
@@ -86,11 +86,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     if (userId) {
       void resolveMember(client).then((result) => {
-        const error = result.kind === 'failed' ? result.error : null;
-        if (result.kind === 'failed' && error !== reportedError.current) {
-          reportAuthFailure(result.report);
+        if (result.kind !== 'failed') {
+          reportedFailure.current = null;
+        } else if (result.report) {
+          const failure = JSON.stringify(result.report);
+          if (failure !== reportedFailure.current) {
+            reportedFailure.current = failure;
+            reportAuthFailure(result.report);
+          }
         }
-        reportedError.current = error;
         if (active) {
           dispatch({ type: 'resolved', generation, attempt, result });
         }
@@ -101,9 +105,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [client, userId, generation, attempt]);
 
-  // Each failed answer is a new `model`, so the next check is scheduled again.
+  // Each failed answer is a new `resolved`, so the next check is scheduled again.
   useEffect(() => {
-    if (!waitsForNetwork(sessionState(model))) {
+    if (!waitsForNetwork(resolved)) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -112,7 +116,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       clearTimeout(timer);
     };
-  }, [model]);
+  }, [resolved]);
 
   // A sign-out that worked leaves for the sign-in screen even when Auth never
   // reported SIGNED_OUT, such as after a partial storage cleanup. One that
