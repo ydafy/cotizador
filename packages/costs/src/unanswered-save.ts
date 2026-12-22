@@ -12,6 +12,7 @@ import type {
 
 import { sameDecimalText } from './amounts';
 import type { Material, MaterialPrice } from './material-rows';
+import type { MixDesign } from './mix-design-rows';
 import { comparablePrices } from './price-change';
 
 export type UnansweredSave<Row> =
@@ -81,3 +82,21 @@ export const unansweredMaterialSave = (
           material.quantityUnit === sent.quantity_unit &&
           sameDensity(material.densityKgPerM3, sent.density_kg_per_m3),
       );
+
+/**
+ * An archive (`archived`) or a restore. `mix` is the mix design read after it,
+ * or null when that read failed. No other row can have its place, and to
+ * archive an archived one changes nothing, so only its state matters
+ * (odd/tasks/admin-mix-designs.md, S8).
+ */
+export const unansweredArchive = (
+  archived: boolean,
+  mix: MixDesign | null,
+): UnansweredSave<MixDesign> => {
+  if (mix === null) {
+    return { kind: 'unknown' };
+  }
+  return (mix.archivedAt !== null) === archived
+    ? { kind: 'saved', row: mix }
+    : { kind: 'notSaved' };
+};

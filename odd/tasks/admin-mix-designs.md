@@ -24,7 +24,7 @@ The owner sees, adds, edits, duplicates and archives mix designs on the web. Iss
 | ID  | Specs           | What                                              | Route  | Commit  |
 | --- | --------------- | ------------------------------------------------- | ------ | ------- |
 | T1  | S11             | Move the mix design calls to `packages/costs`     | inline | 6dca189 |
-| T2  | S2, S4          | Draw the list, the detail and the editor          | worker | 9976c4e |
+| T2  | S2, S4          | Draw the list, the detail and the editor          | worker | 8483fac |
 | T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker |         |
 | T4  | S3 to S7        | The editor: new, edit and duplicate               | worker |         |
 
