@@ -21,6 +21,7 @@ import {
 } from '@/shared/ui/illustrations/catalog-illustrations';
 import { DistanceIcon } from '@/shared/ui/illustrations/service-icons';
 import { Notice } from '@/shared/ui/notice';
+import { Skeleton, SkeletonRows } from '@/shared/ui/skeleton';
 import { Sillar } from '@/shared/ui/sillar';
 
 import {
@@ -253,7 +254,12 @@ export function NewQuoteScreen({
   const mixDesignContent = () => {
     switch (mixDesigns.state.status) {
       case 'loading':
-        return <Text variant="body">{t('quote.mixDesign.loading')}</Text>;
+        // The shape of the button that opens the picker.
+        return (
+          <Skeleton testID="quote-mix-design-loading">
+            <SkeletonRows count={1} />
+          </Skeleton>
+        );
       case 'failed':
         return (
           <Box gap="m">
