@@ -58,3 +58,22 @@ export const formatDecimalText = (text: string): string => {
   const match = DECIMAL_TEXT.exec(text);
   return match ? `${groupThousands(match[1] ?? '')}${match[2] ?? ''}` : text;
 };
+
+/**
+ * Whether two exact decimals kept as text are the same number: "50" and
+ * "50.000" are. They compare as digits, never as floats (ADR 0004). Text that
+ * is not a plain decimal is the same only when it is identical.
+ */
+export const sameDecimalText = (a: string, b: string): boolean =>
+  plainDecimal(a) === plainDecimal(b);
+
+/** A decimal without leading zeros or trailing decimal zeros. */
+const plainDecimal = (text: string): string => {
+  const match = DECIMAL_TEXT.exec(text);
+  if (!match) {
+    return text;
+  }
+  const integer = (match[1] ?? '').replace(/^0+(?=\d)/, '');
+  const fraction = (match[2] ?? '').replace(/\.?0+$/, '');
+  return `${integer}${fraction}`;
+};

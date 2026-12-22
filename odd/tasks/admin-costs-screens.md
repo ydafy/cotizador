@@ -21,13 +21,13 @@ The owner sees materials and their price history on the web, and adds materials 
 
 ## Tasks
 
-| ID  | Specs               | What                                                       | Route  | Commit |
-| --- | ------------------- | ---------------------------------------------------------- | ------ | ------ |
-| T1  | S11                 | Move the materials calls and paging to `packages/costs`    | inline |        |
-| T2  | S2, S4, S5, S6, S10 | Rules (review, change, trend), the Insumos grid and states | worker |        |
-| T3  | S3, S5              | The drawer with the history                                | worker |        |
-| T4  | S7, S8              | New price and new material forms                           | worker |        |
-| T5  | S9                  | Inicio                                                     | worker |        |
+| ID  | Specs               | What                                                       | Route  | Commit  |
+| --- | ------------------- | ---------------------------------------------------------- | ------ | ------- |
+| T1  | S11                 | Move the materials calls and paging to `packages/costs`    | inline | 47b9acf |
+| T2  | S2, S4, S5, S6, S10 | Rules (review, change, trend), the Insumos grid and states | worker |         |
+| T3  | S3, S5              | The drawer with the history                                | worker |         |
+| T4  | S7, S8              | New price and new material forms                           | worker |         |
+| T5  | S9                  | Inicio                                                     | worker |         |
 
 One pull request for T1, one for T2 and T3, one for T4 and one for T5.
 
@@ -35,4 +35,5 @@ One pull request for T1, one for T2 and T3, one for T4 and one for T5.
 
 - L1 (2026-12-21): Maintainer, asked whether to start #150 after #149: "si master todo luce bien, veo detalles que todavia creo que podemos refinar pero en geenral pasa, no os despitemos saco un 9/10, asi que podemos seguir, ya cuando tegamos como que todo listo ahi si hacemos como una sesio para los detalles, pero en geeral bien"
 - L2 (2026-12-22): Maintainer, to the plan of four pull requests, the wizard and the palette left for later, "Cambió la unidad de compra" with no amount when the unit changes, and "Necesita tu atención" on Inicio instead of the setup card coming back: "no dale asi master, tu dale"
-- L3 (2026-12-22): Research. The existing grants and policies cover every read and insert, so no SQL changes. The TanStack Router cache is enough for this size, so no query library. postgrest-js answers a failed request with status 0 in every browser, which `materialErrorKey` already maps to `network`; the note on #150 about browser wording applies only to thrown errors. Base UI has Dialog and Drawer. ADR 0008 names React Aria for date pickers, because a native date input shows the browser's locale, not es-MX.
+- L3 (2026-12-22): Research. The existing grants and policies cover every read and insert, so no SQL changes. No query library: one read brings every material and price, and a small hook keeps the last good answer, which the design shows with its time when a refresh fails. postgrest-js answers a failed request with status 0 in every browser, which `materialErrorKey` already maps to `network`; the note on #150 about browser wording applies only to thrown errors. Base UI has Dialog and Drawer. ADR 0008 names React Aria for date pickers, because a native date input shows the browser's locale, not es-MX.
+- L4 (2026-12-22): Where the parent's instructions and the approved artboard differed, the artboard won: the age turns to months at one whole calendar month, every card's line shares one time axis, and the next scheduled price is drawn dashed when it compares with the current one. The filter lives in the address as `?filtro=`.

@@ -94,3 +94,37 @@ export const localDateFromIso = (iso: string): Date | null => {
   }
   return date;
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const requireIsoDate = (iso: string) => {
+  const parts = isoDateParts(iso);
+  if (!parts) {
+    throw new RangeError(`Not an ISO date: ${iso}`);
+  }
+  return parts;
+};
+
+// The calendar day as a number. UTC serves only as a calendar where every day
+// has 24 hours: the date never came from a local time, so no zone is involved.
+const dayNumber = (iso: string): number => {
+  const { year, month, day } = requireIsoDate(iso);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getTime() / DAY_MS;
+};
+
+/** The calendar days from one ISO date to another, negative when `to` is earlier. */
+export const wholeDaysBetween = (from: string, to: string): number =>
+  dayNumber(to) - dayNumber(from);
+
+/**
+ * The whole calendar months from one ISO date to a later one. A month is
+ * whole once its day number is reached: from 31 Jan, 28 Feb is 0 and 1 Mar is 1.
+ */
+export const wholeMonthsBetween = (from: string, to: string): number => {
+  const start = requireIsoDate(from);
+  const end = requireIsoDate(to);
+  const months = (end.year - start.year) * 12 + (end.month - start.month);
+  return end.day < start.day ? months - 1 : months;
+};

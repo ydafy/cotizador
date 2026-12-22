@@ -7,6 +7,8 @@ import {
   msUntilNextLocalMidnight,
   parseTypedDate,
   typedDate,
+  wholeDaysBetween,
+  wholeMonthsBetween,
 } from './local-date';
 
 const originalTz = process.env.TZ;
@@ -164,5 +166,52 @@ describe('localIsoDate of a picked date (S12)', () => {
     const picked = new Date(2026, 11, 20, 23, 30);
     expect(picked.toISOString().slice(0, 10)).toBe('2026-12-21');
     expect(localIsoDate(picked)).toBe('2026-12-20');
+  });
+});
+
+describe('wholeDaysBetween', () => {
+  test.each([
+    ['2026-12-20', '2026-12-20', 0],
+    ['2026-12-19', '2026-12-20', 1],
+    ['2026-09-21', '2026-12-20', 90],
+    ['2025-12-31', '2026-01-01', 1],
+    // February has 29 days in 2028 and 28 in 2026.
+    ['2028-02-28', '2028-03-01', 2],
+    ['2026-02-28', '2026-03-01', 1],
+    ['2026-12-21', '2026-12-20', -1],
+  ])('from %s to %s is %i', (from, to, days) => {
+    expect(wholeDaysBetween(from, to)).toBe(days);
+  });
+
+  test('counts calendar days across a clock change, in any time zone', () => {
+    for (const zone of ['America/New_York', 'America/Tijuana', 'UTC']) {
+      process.env.TZ = zone;
+      expect(wholeDaysBetween('2026-03-07', '2026-03-09')).toBe(2);
+      expect(wholeDaysBetween('2026-10-31', '2026-11-02')).toBe(2);
+    }
+  });
+
+  test('refuses text that is not an ISO date', () => {
+    expect(() => wholeDaysBetween('20/12/2026', '2026-12-20')).toThrow(
+      RangeError,
+    );
+  });
+});
+
+describe('wholeMonthsBetween', () => {
+  test.each([
+    ['2026-12-20', '2026-12-20', 0],
+    ['2026-11-21', '2026-12-20', 0],
+    ['2026-11-20', '2026-12-20', 1],
+    ['2025-12-20', '2026-12-20', 12],
+    ['2025-12-21', '2026-12-20', 11],
+    // A month is whole once its day number is reached or passed.
+    ['2026-01-31', '2026-02-28', 0],
+    ['2026-01-31', '2026-03-01', 1],
+    ['2026-08-31', '2026-09-30', 0],
+    ['2028-02-29', '2029-02-28', 11],
+    ['2028-02-29', '2029-03-01', 12],
+  ])('from %s to %s is %i', (from, to, months) => {
+    expect(wholeMonthsBetween(from, to)).toBe(months);
   });
 });

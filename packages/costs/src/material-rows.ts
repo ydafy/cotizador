@@ -116,6 +116,19 @@ export const parsePriceRow = (data: unknown): MaterialPrice | null => {
   return parsed.success ? parsed.data : null;
 };
 
+/** The prices of each material, in the given order, by material id. */
+export const pricesByMaterial = (
+  prices: readonly MaterialPrice[],
+): Map<string, MaterialPrice[]> => {
+  const byMaterial = new Map<string, MaterialPrice[]>();
+  for (const price of prices) {
+    const list = byMaterial.get(price.materialId) ?? [];
+    list.push(price);
+    byMaterial.set(price.materialId, list);
+  }
+  return byMaterial;
+};
+
 /** A row of the materials list: the material and its current price, if any. */
 export interface MaterialListItem {
   material: Material;
@@ -131,12 +144,7 @@ export const materialListItems = (
   prices: readonly MaterialPrice[],
   today: string,
 ): MaterialListItem[] => {
-  const byMaterial = new Map<string, MaterialPrice[]>();
-  for (const price of prices) {
-    const list = byMaterial.get(price.materialId) ?? [];
-    list.push(price);
-    byMaterial.set(price.materialId, list);
-  }
+  const byMaterial = pricesByMaterial(prices);
   return materials.map((material) => ({
     material,
     current: currentPrice(byMaterial.get(material.id) ?? [], today),
