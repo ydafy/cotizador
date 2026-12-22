@@ -9,7 +9,7 @@ The owner sees, adds, edits, duplicates and archives mix designs on the web. Iss
 - S1. Issue #151: "The mix design editor with its lines and units, through `save_mix_design`."
 - S2. The list, the detail and the editor are drawn for the desktop before they are built, because `design/admin-desktop/` draws only the editor of the setup wizard (L1).
 - S3. The rules are the ones of the mobile app and the database (`odd/tasks/costs-mix-designs.md`): a name unique in the company, archived ones included; f'c, slump and TMA as stored today; 1 to 50 lines, one per material, in the material's own unit; exact text quantities.
-- S4. The editor is a full page. A line is added from the materials that the mix design does not have yet (L1).
+- S4. The editor is a full page, direction B (`design/admin-desktop/11-b-editor-con-insumos-al-lado.html`): the materials that the mix design does not have yet stay visible beside it, and choosing one adds its line and puts the focus in its quantity (L2).
 - S5. Before a save of an existing mix design, the panel reads it again. When it changed since the form opened, for example from the phone, the panel says so and asks before it writes over it (L1). No SQL change: a change in the moment between that read and the save is still lost.
 - S6. A save that ends with no answer reads the mix design again before the panel reports a failure, as S8 of `admin-costs-screens.md` does for prices.
 - S7. A half-typed form is never lost by accident: leaving asks first, and coming back to the tab does not reset it.
@@ -21,15 +21,16 @@ The owner sees, adds, edits, duplicates and archives mix designs on the web. Iss
 
 ## Tasks
 
-| ID  | Specs           | What                                              | Route  | Commit |
-| --- | --------------- | ------------------------------------------------- | ------ | ------ |
-| T1  | S11             | Move the mix design calls to `packages/costs`     | inline |        |
-| T2  | S2, S4          | Draw the list, the detail and the editor          | worker |        |
-| T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker |        |
-| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker |        |
+| ID  | Specs           | What                                              | Route  | Commit  |
+| --- | --------------- | ------------------------------------------------- | ------ | ------- |
+| T1  | S11             | Move the mix design calls to `packages/costs`     | inline | 6dca189 |
+| T2  | S2, S4          | Draw the list, the detail and the editor          | worker | 9976c4e |
+| T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker |         |
+| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker |         |
 
 One pull request per task. T3 and T4 wait for the maintainer's choice on T2.
 
 ## Log
 
 - L1 (2026-12-22): Maintainer, to the plan of drawing first, the editor as a full page, lines added from the missing materials, a warning when the mix design changed somewhere else, and the wizard in its own issue: "somos mvp, digo, queremos dar una buena impresion eso es importantisimo, pero ahorita seria 'entre comillas' perder tiempo en querrer dejar un panel esteticamenet impresionante, en mi caso funciona como esta, y para no perder tiempo mejor empeuza con lo de las mezclas"
+- L2 (2026-12-22): Maintainer, to directions A (table with a menu) and B (materials beside the recipe): "sin dudas master me gusta el 11, el b, se ve mas moderno y por lo que dices mas efeiciente asi que arranquemos con ese diseno". The list and the detail follow `09-mezclas-lista-y-detalle.html`: a table ordered by f'c, then slump, then name, and the detail in its own page. The dialogs and the answers of a save are frames 7 to 11 of `10-a-editor-en-tabla.html`, which do not depend on the direction.

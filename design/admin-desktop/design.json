@@ -58,6 +58,27 @@
       "tradeoff": "Los tres pasos de la app (insumos, precios, mezclas) dentro del marco del panel, con los mismos formularios que se usan después: poco extra que construir; a cambio, una ruta más y la lógica del paso según los datos. El paso 3 se dibuja ahora y sale con #151.",
       "width": 1440,
       "height": 7190
+    },
+    {
+      "file": "09-mezclas-lista-y-detalle.html",
+      "title": "Mezclas: lista y detalle",
+      "tradeoff": "La lista es una tabla ordenada por f'c y el detalle es una página con Editar, Duplicar y Archivar: comparar por f'c es bajar la vista por una columna y el panel lateral queda libre para agregar un precio; a cambio, la tabla es un componente nuevo y ver dos mezclas seguidas pide volver a la lista.",
+      "width": 1440,
+      "height": 10490
+    },
+    {
+      "file": "10-a-editor-en-tabla.html",
+      "title": "A · Editor en tabla",
+      "tradeoff": "Página completa con los datos arriba y los insumos en una tabla editable; «Agregar insumo» abre un menú con los que faltan. Se lee igual que el detalle y usa todo el ancho, también a 1024 px; a cambio, cada insumo pide abrir el menú y elegir, y el menú es un componente nuevo. Trae las pantallas comunes a A y B: salir, cambió en otro lugar, guardando y sin respuesta.",
+      "width": 1440,
+      "height": 11350
+    },
+    {
+      "file": "11-b-editor-con-insumos-al-lado.html",
+      "title": "B · Editor con insumos al lado",
+      "tradeoff": "La receta a la izquierda y los insumos que todavía no tiene a la derecha, siempre a la vista y por tipo: un clic agrega el insumo y pone el foco en su cantidad; a cambio, la lista ocupa un tercio del ancho aun para corregir un número, tiene su propio desplazamiento y a 1024 px aprieta.",
+      "width": 1440,
+      "height": 6880
     }
   ]
 }
