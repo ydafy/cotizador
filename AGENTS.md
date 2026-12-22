@@ -59,6 +59,7 @@ Always:
 - Make the smallest complete change. Do not refactor, reformat, or "improve" files outside the request.
 - Preserve uncommitted changes you did not make.
 - Load the `engineering-principles` skill for money, pricing, tariffs, negotiation, RLS, grants, or a new table.
+- Before you use an Expo SDK or Expo Router API that this repository does not already use, read its page in the docs of the installed SDK: `https://docs.expo.dev/versions/v<major>.0.0/`, with the major version of `expo` in `apps/mobile/package.json`.
 
 Ask first:
 
