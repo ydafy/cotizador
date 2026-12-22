@@ -7,6 +7,7 @@ import {
   mixDesignLines,
   mixDesignListItems,
   mixDesignsByStrength,
+  mixDesignStrengthGroups,
   parseMixDesignLineRows,
   parseMixDesignRow,
   parseMixDesignRows,
@@ -267,6 +268,59 @@ describe('mixDesignsByStrength', () => {
     const mixes = [named('B', '300', '10'), named('A', '100', '10')];
     mixDesignsByStrength(mixes);
     expect(mixes.map(({ name }) => name)).toEqual(['B', 'A']);
+  });
+});
+
+const strengthGroups = (mixes: readonly MixDesign[]) =>
+  mixDesignStrengthGroups(
+    mixDesignListItems(mixDesignsByStrength(mixes), [], [], [], '2026-12-22')
+      .active,
+  ).map(({ strengthKgCm2, items }) => [
+    strengthKgCm2,
+    items.map((item) => item.mix.name),
+  ]);
+
+describe('mixDesignStrengthGroups', () => {
+  test("puts the mix designs of one f'c together, in the order of the list", () => {
+    expect(
+      strengthGroups([
+        named('Muro', '1000', '10'),
+        named('Losa bombeable', '250', '14'),
+        named('Firme', '90', '10'),
+        named('Losa', '250', '12'),
+        named('Zapata', '250', '10'),
+      ]),
+    ).toEqual([
+      ['90', ['Firme']],
+      ['250', ['Zapata', 'Losa', 'Losa bombeable']],
+      ['1000', ['Muro']],
+    ]);
+  });
+
+  test("the same f'c written in another way is one group, by its first text", () => {
+    expect(
+      strengthGroups([
+        named('Losa', '250.0', '10'),
+        named('Trabe', '250', '12'),
+        named('Zapata', '0250.00', '14'),
+      ]),
+    ).toEqual([['250.0', ['Losa', 'Trabe', 'Zapata']]]);
+  });
+
+  test('two that a float could not tell apart are two groups', () => {
+    expect(
+      strengthGroups([
+        named('Una', '9007199254740993', '10'),
+        named('Otra', '9007199254740992', '10'),
+      ]),
+    ).toEqual([
+      ['9007199254740992', ['Otra']],
+      ['9007199254740993', ['Una']],
+    ]);
+  });
+
+  test('no mix designs is no group', () => {
+    expect(strengthGroups([])).toEqual([]);
   });
 });
 
