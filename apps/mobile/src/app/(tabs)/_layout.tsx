@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useMember } from '@/features/auth/hooks/session-provider';
 import { SetupModeReporter } from '@/features/navigation/hooks/setup-mode-context';
 import {
+  isFirstTab,
   isFormRoute,
   showsTabBar,
   tabsFor,
@@ -33,7 +34,8 @@ export default function TabsLayout() {
   const theme = useAppTheme();
   const session = useMember();
   const [setupMode, setSetupMode] = useState<ReportedSetupMode>('checking');
-  const onForm = isFormRoute(useSegments());
+  const segments = useSegments();
+  const onForm = isFormRoute(segments);
   if (!session) {
     return null;
   }
@@ -49,7 +51,7 @@ export default function TabsLayout() {
           headerShown: false,
           sceneStyle: { backgroundColor: theme.colors.background },
           tabBarStyle:
-            showsTabBar(role, setupMode) && !onForm
+            showsTabBar(role, setupMode, isFirstTab(segments)) && !onForm
               ? undefined
               : { display: 'none' },
         }}

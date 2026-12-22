@@ -19,9 +19,9 @@ export default function Account() {
       role={member.role}
       onSignOut={session.signOut}
       // Reached from the home's initials in setup mode (S4): no tab bar, so
-      // the header leads back to Inicio.
+      // the header leads back to Inicio. Perfil is never the first tab.
       onBack={
-        showsTabBar(member.role, setupMode)
+        showsTabBar(member.role, setupMode, false)
           ? undefined
           : () => {
               router.navigate('/');
