@@ -1,4 +1,5 @@
 import { pricedMaterialIds } from '@cotizador/costs/dated-prices';
+import { EMPTY_MIX_DESIGN_FORM } from '@cotizador/costs/mix-design-form';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
@@ -11,7 +12,6 @@ import { useFormGuard } from '@/shared/use-form-guard';
 import { MixDesignForm } from '../components/mix-design-form';
 import { ReadState } from '../components/read-state';
 import { useMixDesignActions, useMixMaterials } from '../hooks/use-mix-designs';
-import { EMPTY_MIX_DESIGN_FORM } from '../logic/mix-design-form';
 
 /**
  * A new mix design (S5), with nothing typed. The form waits for the

@@ -1,4 +1,9 @@
 import { pricedMaterialIds } from '@cotizador/costs/dated-prices';
+import { mixDesignFormValues } from '@cotizador/costs/mix-design-form';
+import {
+  loadedMixDesign,
+  mixDesignLines,
+} from '@cotizador/costs/mix-design-rows';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
@@ -11,8 +16,6 @@ import { useFormGuard } from '@/shared/use-form-guard';
 import { MixDesignForm } from '../components/mix-design-form';
 import { ReadState } from '../components/read-state';
 import { useMixDesign, useMixDesignActions } from '../hooks/use-mix-designs';
-import { mixDesignFormValues } from '../logic/mix-design-form';
-import { loadedMixDesign, mixDesignLines } from '../logic/mix-design-rows';
 
 /**
  * A saved mix design in the form (S5). `edit` changes it in place; `duplicate`

@@ -7,7 +7,8 @@ import { z } from 'zod';
 
 import type { MixDesign, MixDesignLine } from './mix-design-rows';
 
-const fieldErrors = [
+/** The messages of the form's fields: the keys under mixDesigns.formErrors in es-MX.json. */
+export const MIX_DESIGN_FIELD_ERRORS = [
   'nameRequired',
   'numberRequired',
   'numberFormat',
@@ -17,10 +18,9 @@ const fieldErrors = [
   'notPositive',
   'linesEmpty',
   'duplicateMaterial',
+  'unknownField',
 ] as const;
-
-/** A field's message: a key under mixDesigns.form.errors in es-MX. */
-export type MixDesignFieldError = (typeof fieldErrors)[number] | 'unknownField';
+export type MixDesignFieldError = (typeof MIX_DESIGN_FIELD_ERRORS)[number];
 
 /** One line while the owner types: the material and its quantity per m³. */
 export interface MixLineValues {
@@ -193,7 +193,7 @@ export const mixDesignFormSchema = (
       return z.NEVER;
     });
 
-const fieldError = z.enum(fieldErrors);
+const fieldError = z.enum(MIX_DESIGN_FIELD_ERRORS);
 
 /** The copy key for a field's message, or null when the field is valid. */
 export const mixDesignFieldError = (

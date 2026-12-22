@@ -4,9 +4,10 @@ import {
   type MaterialKind,
   type QuantityUnit,
 } from '@cotizador/contracts/materials';
-import { pricedMaterialIds } from '@cotizador/costs/dated-prices';
-import { sortedCopy } from '@cotizador/costs/sorted-copy';
 import { z } from 'zod';
+
+import { pricedMaterialIds } from './dated-prices';
+import { sortedCopy } from './sorted-copy';
 
 /** A mix design header (S5). Its numbers are exact text, as Postgres stores them. */
 export interface MixDesign {

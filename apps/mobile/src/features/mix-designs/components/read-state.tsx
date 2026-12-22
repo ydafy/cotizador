@@ -1,10 +1,9 @@
+import type { MixDesignErrorKey } from '@cotizador/costs/mix-design-error';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Text } from '@/shared/theme/theme';
 import { Notice } from '@/shared/ui/notice';
-
-import type { MixDesignErrorKey } from '../logic/mix-design-error';
 
 /**
  * What a screen shows while its read has no answer: the failure with a retry
@@ -28,7 +27,7 @@ export function ReadState({
   }
   return (
     <Notice
-      title={t(`mixDesigns.errors.${error}`)}
+      title={t(`costs.mixDesigns.errors.${error}`)}
       actionLabel={error === 'notFound' ? undefined : t('mixDesigns.retry')}
       onAction={onRetry}
     />

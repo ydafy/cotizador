@@ -1,3 +1,8 @@
+import type { MixDesignErrorKey } from '@cotizador/costs/mix-design-error';
+import {
+  loadedMixDesign,
+  mixDesignLines,
+} from '@cotizador/costs/mix-design-rows';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,8 +22,6 @@ import { MixLines } from '../components/mix-lines';
 import { ReadState } from '../components/read-state';
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
 import { useMixDesign, useMixDesignActions } from '../hooks/use-mix-designs';
-import type { MixDesignErrorKey } from '../logic/mix-design-error';
-import { loadedMixDesign, mixDesignLines } from '../logic/mix-design-rows';
 
 /**
  * One mix design (S5): f'c, slump and TMA, and its lines with the quantity
@@ -124,12 +127,12 @@ export function MixDesignScreen({
           {failure ? (
             <Notice
               title={t('mixDesigns.detail.archiveFailed')}
-              message={t(`mixDesigns.errors.${failure}`)}
+              message={t(`costs.mixDesigns.errors.${failure}`)}
             />
           ) : null}
           {error && mix ? (
             <Notice
-              title={t(`mixDesigns.errors.${error}`)}
+              title={t(`costs.mixDesigns.errors.${error}`)}
               actionLabel={t('mixDesigns.retry')}
               onAction={refresh}
             />

@@ -88,5 +88,43 @@
       "dateInvalid": "Revisa la fecha.",
       "unknownField": "Revisa este dato."
     }
+  },
+  "mixDesigns": {
+    "summary": "f'c {{strength}} · Rev. {{slump}} · TMA {{maxAggregateSize}}",
+    "noPrice": "Sin precio",
+    "quantityUnits": {
+      "kg": "kg",
+      "l": "L"
+    },
+    "units": {
+      "strength": "{{value}} kg/cm²",
+      "slump": "{{value}} cm",
+      "maxAggregateSize": "{{value}} mm",
+      "strengthUnit": "kg/cm²",
+      "slumpUnit": "cm",
+      "maxAggregateSizeUnit": "mm"
+    },
+    "errors": {
+      "duplicateName": "Ya tienes una mezcla con ese nombre.",
+      "duplicateMaterial": "Un insumo aparece dos veces. Deja un solo renglón por insumo.",
+      "unitMismatch": "La unidad de un insumo cambió mientras editabas. Revisa la mezcla y guarda otra vez.",
+      "notFound": "No encontramos esta mezcla. Regresa a la lista.",
+      "notAllowed": "No tienes permiso para hacer esto. Si cambió tu rol, vuelve a entrar.",
+      "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+      "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
+      "unknown": "Algo salió mal. Intenta de nuevo."
+    },
+    "formErrors": {
+      "nameRequired": "Escribe el nombre de la mezcla.",
+      "numberRequired": "Escribe este dato.",
+      "numberFormat": "Escribe solo números, con punto para los decimales, como 12.5.",
+      "wholeNumber": "Usa un número entero, como 250.",
+      "oneDecimal": "Usa hasta 1 decimal.",
+      "threeDecimals": "Usa hasta 3 decimales.",
+      "notPositive": "Debe ser mayor que cero.",
+      "linesEmpty": "Agrega al menos un insumo.",
+      "duplicateMaterial": "Este insumo ya está en la mezcla. Cambia su cantidad en su renglón.",
+      "unknownField": "Revisa este dato."
+    }
   }
 }

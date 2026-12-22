@@ -11,6 +11,9 @@
     "./material-error": "./src/material-error.ts",
     "./material-form": "./src/material-form.ts",
     "./material-rows": "./src/material-rows.ts",
+    "./mix-design-error": "./src/mix-design-error.ts",
+    "./mix-design-form": "./src/mix-design-form.ts",
+    "./mix-design-rows": "./src/mix-design-rows.ts",
     "./price-form": "./src/price-form.ts",
     "./sorted-copy": "./src/sorted-copy.ts"
   },
