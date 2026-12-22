@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "chosen": "04-iconos-servicios.html",
+  "handoffs": {
+    "01-linea.html": {
+      "status": "implemented",
+      "queued": true,
+      "sentAt": "2026-12-21T04:35:09.267Z",
+      "startedAt": "2026-12-21T04:35:25.267Z",
+      "implementedAt": "2026-12-21T04:42:48.651Z",
+      "feature": "odd/tasks/ui-polish.md",
+      "note": "a65adbb y ccd2f77 en feat/ui-polish: losa, catálogo vacío y error, Todo listo, inicio de sesión. Falta revisarlo en iPhone y Android."
+    },
+    "04-iconos-servicios.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-21T06:01:42.665Z",
+      "startedAt": "2026-12-21T06:01:55.518Z",
+      "implementedAt": "2026-12-21T06:04:36.773Z",
+      "feature": "odd/tasks/ui-polish.md",
+      "note": "Opción A en la app (feat/ui-polish). Falta revisar en iPhone y Android."
+    }
+  }
+}

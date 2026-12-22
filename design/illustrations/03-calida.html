@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>03 · Cálida — Ilustraciones</title>
+<style>
+:root{--color-accent:#1034a6;--color-accent-border:#1034a6;--color-accent-pressed:#0b2780;--color-accent-text:#1034a6;--color-action:#2a2926;--color-action-pressed:#4f4b43;--color-background:#eae4d3;--color-border:#857c6a;--color-danger:#b3261e;--color-divider:#d6cdb6;--color-focus:#1034a6;--color-header:#1034a6;--color-inverse:#2a2926;--color-on-accent:#fff;--color-on-action:#f7f4ec;--color-on-header:#fff;--color-on-inverse:#f7f4ec;--color-on-inverse-muted:#bdb6a5;--color-success:#1e6b34;--color-surface:#f7f4ec;--color-surface-muted:#e6dfcc;--color-text-muted:#5f594e;--color-text-primary:#2a2926;--color-text-secondary:#4f4b43;--color-warning:#a64b00;
+  --font-family-sans:system-ui,'Segoe UI','Roboto','Helvetica Neue','Arial',sans-serif;
+  --font-family-slab:'Roboto Slab','Rockwell','Georgia',serif;
+  --space-xs:4px;--space-s:8px;--space-m:12px;--space-l:16px;--space-xl:24px;--space-xxl:32px;
+  --chamfer-s:6px;--chamfer-m:8px;--chamfer-l:10px;--chamfer-xl:12px;
+  --border-width-default:1.5px;--border-width-strong:2px;--border-width-focus:3px}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{width:1440px;background:var(--color-surface-muted);color:var(--color-text-primary);font:400 15px/1.4 var(--font-family-sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0;padding:0}
+ul{list-style:none}
+:focus-visible{outline:var(--border-width-focus) solid var(--color-focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.num{font-family:var(--font-family-slab);font-variant-numeric:tabular-nums lining-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Board */
+.board-head{padding:var(--space-xxl) 64px var(--space-s);display:flex;flex-direction:column;gap:var(--space-m);max-width:1312px}
+.kicker{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.board-head h1{font:700 34px/1.05 var(--font-family-slab)}
+.brief{font-size:15px;color:var(--color-text-secondary);max-width:960px}
+.trade{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m) var(--space-l);display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xl)}
+.trade h2,.note h2{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary);margin-bottom:var(--space-xs)}
+.pts li{list-style:disc;margin-left:var(--space-l);margin-top:2px}
+.note{--c:var(--chamfer-xl);--edge:var(--color-border);padding:var(--space-m) var(--space-l)}
+.note p{color:var(--color-text-primary);max-width:1100px}
+.row{padding:var(--space-xxl) 64px 0}
+.row>h2{font:700 22px/1.15 var(--font-family-slab);margin-bottom:var(--space-l)}
+.frames{display:flex;gap:64px}
+.frame{margin:0;width:390px;flex:none;display:flex;flex-direction:column;gap:var(--space-m)}
+.frame figcaption{min-height:84px;font-size:15px;color:var(--color-text-secondary)}
+.frame figcaption b{display:block;font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-primary);margin-bottom:2px}
+.end{height:64px}
+
+/* Phone */
+.phone{position:relative;width:390px;height:780px;border:var(--border-width-strong) solid var(--color-border);border-radius:32px;overflow:hidden;background:var(--color-background);display:flex;flex-direction:column}
+.appbar{flex:none;background:var(--color-header);color:var(--color-on-header);padding:0 var(--space-xs) var(--space-xs)}
+.sb{height:32px;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 var(--font-family-sans);padding:0 var(--space-l);flex:none}
+.hdr{display:grid;grid-template-columns:80px minmax(0,1fr) 80px;align-items:center;min-height:48px}
+.hdr-l{display:flex;justify-content:flex-start}.hdr-r{display:flex;justify-content:flex-end}
+.hdr-t{font:700 17px/1.2 var(--font-family-slab);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr-btn{min-width:44px;min-height:44px;border:0;background:none;padding:0 var(--space-s);color:var(--color-on-header);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.hdr-btn .i{width:22px;height:22px}
+.hdr-btn:focus-visible{outline-color:var(--color-on-header);outline-offset:-3px}
+.scroll{flex:1;overflow:auto;padding:var(--space-l);display:flex;flex-direction:column;gap:var(--space-l)}
+.title{font:700 17px/1.2 var(--font-family-slab)}
+.heading{font:700 22px/1.15 var(--font-family-slab)}
+.label{font:600 14px/1.3 var(--font-family-sans);color:var(--color-text-secondary)}
+.caption{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.hint{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-muted)}
+.msg{color:var(--color-text-secondary)}
+
+/* Sillar block: edge and fill as two clipped layers */
+.ch{--c:var(--chamfer-m);--bw:var(--border-width-default);--edge:var(--color-border);--fill:var(--color-surface);position:relative;isolation:isolate;background:var(--edge);
+  clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c))}
+.ch::before{--ci:calc(var(--c) - var(--bw) * .586);content:"";position:absolute;inset:var(--bw);z-index:-1;background:var(--fill);
+  clip-path:polygon(var(--ci) 0,calc(100% - var(--ci)) 0,100% var(--ci),100% calc(100% - var(--ci)),calc(100% - var(--ci)) 100%,var(--ci) 100%,0 calc(100% - var(--ci)),0 var(--ci))}
+.ch:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-7px;--edge:var(--color-focus);--bw:var(--border-width-focus)}
+.card{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-s)}
+
+/* Buttons */
+.btn{--c:var(--chamfer-l);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);min-height:48px;width:100%;border:0;padding:0 var(--space-l);display:flex;align-items:center;justify-content:center;gap:var(--space-s);font:700 16px/1.25 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
+.btn:active{--fill:var(--color-surface-muted)}
+.btn.primary{--bw:var(--border-width-default);--edge:var(--color-action);--fill:var(--color-action);color:var(--color-on-action)}
+.btn.primary:active{--fill:var(--color-action-pressed)}
+.btn.primary:focus-visible{--edge:var(--color-focus);outline-color:var(--color-on-action)}
+.icon-btn{width:44px;height:44px;flex:none;border:0;background:none;color:var(--color-text-secondary);display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+/* Fields */
+.field{display:flex;flex-direction:column;gap:var(--space-xs)}
+.input{min-height:44px;display:flex;align-items:center;gap:var(--space-s);background:var(--color-surface);border:var(--border-width-default) solid var(--color-border);padding:0 var(--space-m)}
+.input input{flex:1;min-width:0;height:41px;border:0;background:none;padding:0;font:400 16px/1.4 var(--font-family-sans);color:var(--color-text-primary)}
+.input input:focus{outline:none}
+.input input::placeholder{color:var(--color-text-muted)}
+.input .affix{font:400 15px/1 var(--font-family-sans);color:var(--color-text-secondary);flex:none}
+.input:focus-within{border:var(--border-width-focus) solid var(--color-focus);padding:0 calc(var(--space-m) - 1.5px)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-s)}
+.three>.field{min-width:0}
+.calc .input{padding:0 var(--space-s)}
+.calc .input:focus-within{padding:0 calc(var(--space-s) - 1.5px)}
+
+/* Options, items, switches */
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-s)}
+.opt{--c:var(--chamfer-s);--edge:var(--color-border);--fill:var(--color-surface);min-height:44px;border:0;padding:0 var(--space-s);font:600 14px/1.2 var(--font-family-sans);color:var(--color-text-primary);cursor:pointer}
+.opt[aria-checked="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent);color:var(--color-on-accent)}
+.item{--c:var(--chamfer-xl);--edge:var(--color-border);display:flex;align-items:center;gap:var(--space-m);min-height:64px;padding:var(--space-m);color:inherit;width:100%;border:0;text-align:left;font:inherit;cursor:pointer}
+.item-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.item .chev{width:18px;height:18px;flex:none;color:var(--color-text-secondary)}
+.services{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:0}
+.sw-row{display:flex;align-items:center;gap:var(--space-m);min-height:52px;padding:0 var(--space-m);border-bottom:var(--border-width-default) solid var(--color-divider)}
+.sw-row:last-child{border-bottom:0}
+.sw-row .lbl{flex:1;font:400 16px/1.3 var(--font-family-sans)}
+.sw{--c:var(--chamfer-s);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface-muted);width:52px;height:32px;flex:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center}
+.sw i{display:block;width:20px;height:20px;margin-left:6px;background:var(--color-border);clip-path:polygon(4px 0,16px 0,20px 4px,20px 16px,16px 20px,4px 20px,0 16px,0 4px)}
+.sw[aria-checked="true"]{--edge:var(--color-accent-border);--fill:var(--color-accent)}
+.sw[aria-checked="true"] i{margin-left:26px;background:var(--color-on-accent)}
+
+/* Guided sections */
+.q-sec{display:flex;flex-direction:column;gap:var(--space-s)}
+.q-h{display:flex;align-items:center;gap:var(--space-s);min-height:28px}
+.q-n{--c:var(--chamfer-s);--bw:var(--border-width-strong);--edge:var(--color-border);--fill:var(--color-surface);width:28px;height:28px;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px/1 var(--font-family-slab);color:var(--color-text-secondary)}
+.q-n .i{width:16px;height:16px}
+.q-t{flex:1;min-width:0;font:700 17px/1.2 var(--font-family-slab)}
+.q-st{font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-muted);white-space:nowrap}
+.q-sec.done .q-n{--edge:var(--color-success);--fill:var(--color-success);color:var(--color-on-accent)}
+.q-sec.done .q-st{color:var(--color-success)}
+.calc{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m);display:flex;flex-direction:column;gap:var(--space-m)}
+.exact{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-s);padding-top:var(--space-s);border-top:var(--border-width-default) solid var(--color-divider)}
+.exact .v{font:700 22px/1.15 var(--font-family-slab)}
+
+/* Sticky summary: never illustrated */
+.sum{flex:none;background:var(--color-inverse);color:var(--color-on-inverse);padding:var(--space-s) var(--space-l) var(--space-l);display:flex;flex-direction:column}
+.sum .meta{font:400 13px/1.4 var(--font-family-sans);color:var(--color-on-inverse-muted)}
+.sum .what{font:600 14px/1.3 var(--font-family-sans)}
+.sum .total{font:700 28px/1 var(--font-family-slab);margin-top:var(--space-xs)}
+.q-go{--c:var(--chamfer-s);--edge:var(--color-on-inverse-muted);--fill:var(--color-inverse);min-height:44px;width:100%;border:0;padding:0 var(--space-m);display:flex;align-items:center;gap:var(--space-s);color:var(--color-on-inverse);font:600 15px/1.3 var(--font-family-sans);text-align:left;cursor:pointer}
+.q-go span{flex:1;min-width:0}
+.q-go .i{width:16px;height:16px;flex:none}
+.q-ready{min-height:44px;display:flex;align-items:center;gap:var(--space-s);font:600 15px/1.3 var(--font-family-sans)}
+.q-open{min-height:44px;width:100%;border:0;background:none;color:inherit;padding:var(--space-s) 0 0;margin:0;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:var(--space-xs);font:inherit}
+.q-total{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-s)}
+.q-more{display:inline-flex;align-items:center;gap:2px;font:600 14px/1.3 var(--font-family-sans);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.q-more .i{width:14px;height:14px}
+.sum :focus-visible{outline-color:var(--color-on-inverse)}
+
+/* Empty and error states */
+.state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--space-m);padding:var(--space-xl) var(--space-s) 0}
+.state .title.danger{color:var(--color-danger)}
+.state .btn{width:auto;min-width:180px}
+
+/* Sign-in */
+.phone.plain .sb{color:var(--color-text-primary)}
+.signin{padding:0 var(--space-l) var(--space-l);display:flex;flex-direction:column;gap:var(--space-l);flex:1}
+.signin .lead{display:flex;flex-direction:column;gap:var(--space-s)}
+
+/* Palette card */
+.pal{--c:var(--chamfer-xl);--edge:var(--color-divider);padding:var(--space-m) var(--space-l);display:flex;flex-direction:column;gap:var(--space-s)}
+.pal li{display:grid;grid-template-columns:28px 1fr;gap:var(--space-m);align-items:center;min-height:36px}
+.sw-c{--c:var(--chamfer-s);width:28px;height:28px}
+.pal code{font:600 13px/1.3 var(--font-family-sans);color:var(--color-text-primary)}
+.pal .use{display:block;font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-secondary)}
+.rn{font:400 13px/1.4 var(--font-family-sans);color:var(--color-text-secondary);padding-top:var(--space-s);border-top:var(--border-width-default) solid var(--color-divider)}
+
+/* Illustrations: inline SVG, token colors only */
+svg.il{display:block;fill:none;stroke-linejoin:miter}
+.slab-fig{width:100%;height:auto}
+.state-fig{width:200px;height:120px}
+.signin-fig{width:100%;height:auto}
+.mark{width:28px;height:20px;flex:none;overflow:visible}
+.w1{stroke-width:1}.w15{stroke-width:1.5}.w2{stroke-width:2}.w3{stroke-width:3}
+.rc{stroke-linecap:round;stroke-linejoin:round}
+.dash{stroke-dasharray:4 3}
+.svt{font:400 13px/1 var(--font-family-sans)}
+.svb{font-weight:600}
+.f-accent{fill:var(--color-accent)}.k-accent{stroke:var(--color-accent)}
+.f-accent-pressed{fill:var(--color-accent-pressed)}.k-accent-pressed{stroke:var(--color-accent-pressed)}
+.f-background{fill:var(--color-background)}.k-background{stroke:var(--color-background)}
+.f-border{fill:var(--color-border)}.k-border{stroke:var(--color-border)}
+.f-divider{fill:var(--color-divider)}.k-divider{stroke:var(--color-divider)}
+.f-inverse{fill:var(--color-inverse)}.k-inverse{stroke:var(--color-inverse)}
+.f-on-accent{fill:var(--color-on-accent)}.k-on-accent{stroke:var(--color-on-accent)}
+.f-on-inverse{fill:var(--color-on-inverse)}.k-on-inverse{stroke:var(--color-on-inverse)}
+.f-on-inverse-muted{fill:var(--color-on-inverse-muted)}.k-on-inverse-muted{stroke:var(--color-on-inverse-muted)}
+.f-success{fill:var(--color-success)}.k-success{stroke:var(--color-success)}
+.f-surface{fill:var(--color-surface)}.k-surface{stroke:var(--color-surface)}
+.f-surface-muted{fill:var(--color-surface-muted)}.k-surface-muted{stroke:var(--color-surface-muted)}
+.f-text-muted{fill:var(--color-text-muted)}.k-text-muted{stroke:var(--color-text-muted)}
+.f-text-primary{fill:var(--color-text-primary)}.k-text-primary{stroke:var(--color-text-primary)}
+.f-text-secondary{fill:var(--color-text-secondary)}.k-text-secondary{stroke:var(--color-text-secondary)}
+.f-warning{fill:var(--color-warning)}.k-warning{stroke:var(--color-warning)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:no-preference){.pop{animation:pop .4s ease-out 1 both;transform-origin:center}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-back" viewBox="0 0 20 20"><path d="M13 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-check" viewBox="0 0 20 20"><path d="M3 10.5l4.5 4.5L17 5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-x" viewBox="0 0 20 20"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>
+<header class="board-head">
+<p class="kicker">Ilustraciones · prueba, no requisito (odd/tasks/ui-polish.md, T1)</p>
+<h1>03 · Cálida</h1>
+<p class="brief">Plana y un poco más juguetona: contornos con puntas redondeadas, un sol, una cinta métrica, un cono de obra. Usa más tokens del sistema, siempre sin el oro del logo. Los mismos cuatro lugares en las tres direcciones: la calculadora de losa, el catálogo vacío y con error, «Todo listo» y la entrada. Cada dibujo explica o tranquiliza; si no ayuda a hacer algo, no va.</p>
+<div class="ch trade"><div><h2>A favor</h2><ul class="pts"><li>La más amigable y con más personalidad: un estado vacío o un error se sienten menos fríos.</li><li>Explica con objetos que el vendedor conoce (la cinta métrica, el cono), sin leer nada.</li><li>Funciona bien en la entrada y en el primer uso, donde la app todavía no tiene datos.</li></ul></div><div><h2>En contra</h2><ul class="pts"><li>Usa el naranja de aviso y el verde de «dentro de rango» como adorno: diluye lo que esos colores significan en la negociación.</li><li>Más colores y contornos: más pares de contraste que revisar en claro y oscuro, y más trabajo por ilustración.</li><li>Se aleja de «Sin adornos»: las puntas redondeadas y el sol no son del lenguaje Sillar.</li></ul></div></div>
+<section class="ch note" aria-labelledby="no-il"><h2 id="no-il">Dónde no ponemos ilustraciones</h2><p>En el resumen fijo de abajo y en la hoja «Resumen para tu cliente»: el volumen, el diseño y el total son lo que el vendedor le enseña al cliente, y nada compite con ese número. La marca de «Todo listo» vive en la línea de estado, nunca junto al total. Tampoco van en los campos, en la negociación (las hiladas) ni en el logo (el piramidión): esas formas ya tienen dueño, y el oro sigue sólo en el logo.</p></section>
+</header>
+<main>
+<section class="row" aria-labelledby="r1"><h2 id="r1">Explicar: la losa y el catálogo</h2><div class="frames">
+<figure class="frame"><figcaption><b>1 · Calculadora de losa</b>El dibujo nombra cada medida con las mismas palabras que los campos. Mide unos 80 px de alto: los tres campos y el volumen exacto siguen a la vista sobre el resumen fijo. Sólo aparece en «Losa».</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="scroll"><section class="q-sec done" aria-labelledby="am"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="am">Diseño de mezcla</h3><span class="q-st">Listo</span></div>
+<button class="ch item" aria-labelledby="am amv"><span class="item-t" id="amv"><b>f'c 250</b><span class="caption">Rev. 14 cm · TMA 19 mm</span></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button></section>
+<section class="q-sec done" aria-labelledby="av"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="av">Volumen</h3><span class="q-st">Listo</span></div>
+<div class="opts" role="radiogroup" aria-label="Cómo capturas el volumen"><button class="ch opt" role="radio" aria-checked="false">m³ directo</button><button class="ch opt" role="radio" aria-checked="true">Losa</button></div>
+<div class="ch calc"><svg class="il slab-fig" viewBox="0 0 330 84" role="img" aria-labelledby="slab-t slab-d"><title id="slab-t">Medidas de la losa</title><desc id="slab-d">Largo y ancho son los lados de la losa, en metros. Espesor es el grueso de la losa, en centímetros.</desc><path class="f-surface-muted k-text-secondary w15 rc" d="M66 46H186L240 22H120Z"/><path class="f-divider k-text-secondary w15 rc" d="M66 46H186V60H66Z"/><path class="f-border k-text-secondary w15 rc" d="M186 46L240 22V36L186 60Z"/><circle class="f-border" cx="118" cy="36" r="1.6"/><circle class="f-border" cx="150" cy="30" r="1.4"/><circle class="f-border" cx="176" cy="38" r="1.6"/><circle class="f-border" cx="204" cy="28" r="1.3"/><circle class="f-border" cx="96" cy="42" r="1.3"/><path class="k-text-muted w1 rc" d="M52 46L62 46"/><path class="k-text-muted w1 rc" d="M52 60L62 60"/><path class="k-accent w2 rc" d="M56 46L56 60"/><path class="f-accent" d="M56 46L59 50.5L53 50.5Z"/><path class="f-accent" d="M56 60L53 55.5L59 55.5Z"/><text class="svt svb f-text-secondary" x="50" y="57.5" text-anchor="end">Espesor</text><path class="k-text-muted w1 rc" d="M187.2 62.7L191.7 72.8"/><path class="k-text-muted w1 rc" d="M241.2 38.7L245.7 48.8"/><path class="k-accent w2 rc" d="M190.5 70.1L244.5 46.1"/><path class="f-accent" d="M190.5 70.1L194.4 64L197.6 71.3Z"/><path class="f-accent" d="M244.5 46.1L240.6 52.2L237.4 44.9Z"/><text class="svt svb f-text-secondary" x="252" y="64">Ancho</text><path class="f-accent-pressed" d="M56 62H64L68 66V80L64 84H56L52 80V66Z"/><path class="f-warning" d="M68 64H186V80H68Z"/><path class="k-on-accent w1" d="M70 64V70M78 64V68M86 64V70M94 64V68M102 64V70M150 64V70M158 64V68M166 64V70M174 64V68M182 64V70"/><path class="f-text-primary" d="M186 62H190V82H186Z"/><text class="svt svb f-on-accent" x="126" y="77" text-anchor="middle">Largo</text></svg>
+<div class="three">
+<div class="field"><label class="label" for="sl">Largo</label><div class="input"><input id="sl" inputmode="decimal" value="4"><span class="affix">m</span></div></div>
+<div class="field"><label class="label" for="sw">Ancho</label><div class="input"><input id="sw" inputmode="decimal" value="3.2"><span class="affix">m</span></div></div>
+<div class="field"><label class="label" for="st">Espesor</label><div class="input"><input id="st" inputmode="decimal" value="12"><span class="affix">cm</span></div></div>
+</div>
+<div class="exact"><span class="label">Volumen exacto</span><span class="v num">1.536 m³</span></div>
+<div class="q-sec"><span class="label">¿Cuánto cotizas?</span><div class="opts" role="radiogroup" aria-label="Volumen a cotizar"><button class="ch opt" role="radio" aria-checked="false">1.5 m³</button><button class="ch opt" role="radio" aria-checked="true">2 m³</button></div></div>
+</div></section></div>
+<div class="sum" role="status"><button class="ch q-go"><span>Falta: distancia</span><span class="q-more">Ir<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></button>
+<button class="q-open" aria-haspopup="dialog"><span class="what">2 m³ · f'c 250</span><span class="meta">Sin servicios</span><span class="q-total"><span class="total">Precio pendiente</span><span class="q-more">Ver resumen<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></span></button></div></div></figure>
+<figure class="frame"><figcaption><b>2a · Catálogo vacío</b>Explica por qué está vacío y quién lo resuelve: el dueño da de alta los diseños. Sin botón, porque el vendedor no puede crearlos.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"></div><h2 class="hdr-t">Diseño de mezcla</h2><div class="hdr-r"><button class="hdr-btn" aria-label="Cerrar"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div></div></div><div class="scroll"><div class="state" role="status"><svg class="il state-fig" viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+<path class="f-surface-muted" d="M24 110C60 100 140 100 176 110V116H24Z"/>
+<path class="f-surface k-text-secondary w15 rc" d="M62 20H138V108H62Z"/><path class="f-accent k-text-secondary w15 rc" d="M84 12H116V28H84Z"/>
+<path class="k-border w2 rc dash" d="M76 46H124M76 62H124M76 78H112"/>
+<g transform="rotate(35 150 70)"><path class="f-warning k-text-secondary w15 rc" d="M144 40H156V92H144Z"/><path class="f-text-primary k-text-secondary w15 rc" d="M144 92H156L150 104Z"/><path class="f-accent-pressed k-text-secondary w15 rc" d="M144 34H156V40H144Z"/></g>
+<path class="k-warning w2 rc" d="M40 30L46 36M46 24V30M34 38H40"/>
+</svg>
+<h3 class="title">Aún no hay diseños de mezcla</h3><p class="msg">El dueño de la planta los da de alta. Sin un diseño no puedes cotizar.</p></div></div></div></figure>
+<figure class="frame"><figcaption><b>2b · No cargó el catálogo</b>El título en rojo dice qué falló y Reintentar es la salida. El dibujo queda neutro para no sumar otro rojo ni alarmar.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"></div><h2 class="hdr-t">Diseño de mezcla</h2><div class="hdr-r"><button class="hdr-btn" aria-label="Cerrar"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div></div></div><div class="scroll"><div class="state" role="alert"><svg class="il state-fig" viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+<path class="f-surface-muted" d="M14 110C60 100 140 100 186 110V116H14Z"/>
+<path class="f-warning k-text-secondary w15 rc" d="M60 104L72 40H84L96 104Z"/><path class="f-surface" d="M68.6 58H87.4L89.2 68H66.8ZM64.8 78H91.2L93 88H63Z"/><path class="f-text-secondary" d="M46 104H110V110H46Z"/>
+<path class="k-text-secondary w2 rc" d="M188 60C170 60 168 74 150 74"/><path class="f-accent k-text-secondary w15 rc" d="M136 64H146L150 68V80L146 84H136L132 80V68Z"/><path class="k-text-secondary w2 rc" d="M132 69H124M132 79H124"/>
+<path class="k-warning w2 rc" d="M118 58L114 52M112 66L106 64M118 90L114 96"/>
+</svg>
+<h3 class="title danger">No pudimos cargar los diseños</h3><p class="msg">Revisa tu conexión e intenta de nuevo.</p><button class="ch btn primary">Reintentar</button></div></div></div></figure>
+</div></section>
+<section class="row" aria-labelledby="r2"><h2 id="r2">Tranquilizar: «Todo listo» y la entrada</h2><div class="frames">
+<figure class="frame"><figcaption><b>3 · Todo listo</b>Una marca chica y fija junto al texto de estado. El total y «Ver resumen» quedan igual: ahí no se dibuja nada.</figcaption><div class="phone"><div class="appbar"><div class="sb"><span>9:41</span><span>Concretos del Bajío</span></div>
+<div class="hdr"><div class="hdr-l"><button class="hdr-btn" aria-label="Regresar"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button></div><h2 class="hdr-t">Nueva cotización</h2><div class="hdr-r"></div></div></div><div class="scroll"><section class="q-sec done" aria-labelledby="cm"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="cm">Diseño de mezcla</h3><span class="q-st">Listo</span></div>
+<button class="ch item" aria-labelledby="cm cmv"><span class="item-t" id="cmv"><b>f'c 250</b><span class="caption">Rev. 14 cm · TMA 19 mm</span></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button></section>
+<section class="q-sec done" aria-labelledby="cv"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="cv">Volumen</h3><span class="q-st">Listo</span></div>
+<div class="opts" role="radiogroup" aria-label="Cómo capturas el volumen"><button class="ch opt" role="radio" aria-checked="true">m³ directo</button><button class="ch opt" role="radio" aria-checked="false">Losa</button></div>
+<div class="field"><label class="sr" for="cvi">Volumen en m³</label><div class="input"><input id="cvi" inputmode="decimal" value="6.5"><span class="affix">m³</span></div><p class="hint">En pasos de 0.5 m³</p></div></section>
+<section class="q-sec done" aria-labelledby="cs"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="cs">Servicios</h3><span class="q-st">Listo</span></div>
+<div class="ch services" role="group" aria-labelledby="cs"><div class="sw-row"><span class="lbl" aria-hidden="true">Bombeo</span><button class="ch sw" role="switch" aria-checked="true" aria-label="Bombeo"><i></i></button></div><div class="sw-row"><span class="lbl" aria-hidden="true">Fibra</span><button class="ch sw" role="switch" aria-checked="false" aria-label="Fibra"><i></i></button></div></div></section>
+<section class="q-sec done" aria-labelledby="ck"><div class="q-h"><span class="ch q-n" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><h3 class="q-t" id="ck">Distancia a la obra</h3><span class="q-st">Listo</span></div>
+<div class="field"><label class="sr" for="cki">Distancia a la obra en km</label><div class="input"><input id="cki" inputmode="decimal" value="12"><span class="affix">km</span></div></div></section></div>
+<div class="sum" role="status"><p class="q-ready"><svg class="il mark pop" viewBox="0 0 28 20" aria-hidden="true" focusable="false"><path class="f-success" d="M6 2H14L18 6V14L14 18H6L2 14V6Z"/><path class="k-on-accent w2 rc" d="M6 10.5L9 13.5L14.5 7"/><path class="f-warning" transform="rotate(20 23 4)" d="M21 2H25V6H21Z"/><path class="f-on-inverse" transform="rotate(-25 25.5 13)" d="M24 10H27V16H24Z"/><circle class="f-on-inverse-muted" cx="21.5" cy="18" r="1.6"/></svg>Todo listo para enseñárselo al cliente</p>
+<button class="q-open" aria-haspopup="dialog"><span class="what">6.5 m³ · f'c 250</span><span class="meta">Bombeo · 12 km</span><span class="q-total"><span class="total">Precio pendiente</span><span class="q-more">Ver resumen<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></span><span class="meta">Aparece cuando haya una tarifa publicada.</span></button></div></div></figure>
+<figure class="frame"><figcaption><b>4 · Entra con tu celular</b>La planta y la olla dan la bienvenida antes del número. Con el teclado abierto la ilustración se oculta para que el campo y «Enviar código» queden a la vista.</figcaption><div class="phone plain"><div class="sb"><span>9:41</span><span></span></div><div class="signin"><svg class="il signin-fig" viewBox="0 0 340 166" aria-hidden="true" focusable="false">
+<circle class="f-warning" cx="270" cy="42" r="24"/>
+<path class="f-surface" d="M226 62C226 54 238 52 242 58C246 50 262 52 260 62Z"/>
+<path class="f-divider" d="M0 132C70 104 130 104 190 126C240 112 300 108 340 120V166H0Z"/>
+<path class="f-surface-muted" d="M0 152H340V166H0Z"/>
+<path class="f-accent k-text-primary w15 rc" d="M30 30L36 22H60L66 30V100H30Z"/><path class="f-accent-pressed k-text-primary w15 rc" d="M30 100H66L52 116H44Z"/><path class="k-text-primary w2 rc" d="M34 104V152M62 104V152"/>
+<path class="f-warning k-text-primary w15 rc" d="M80 52H144V60H80Z"/><path class="f-surface k-text-primary w15 rc" d="M84 60H140V152H84Z"/><path class="f-accent k-text-primary w1 rc" d="M94 72H106V84H94ZM118 72H130V84H118Z"/><path class="f-accent-pressed k-text-primary w1 rc" d="M104 124H120V152H104Z"/>
+<path class="k-text-primary w2 rc" d="M140 70L196 136M146 66L202 132"/><path class="k-text-primary w15 rc" d="M180 118V152"/>
+<circle class="f-success" cx="160" cy="146" r="8"/><circle class="f-success" cx="171" cy="142" r="10"/>
+<path class="f-warning k-text-primary w15 rc" d="M212 100H262L276 114V124L264 136H214L204 126V110Z"/><path class="k-surface w3 rc" d="M226 104C232 116 230 126 236 134M246 103C252 115 250 125 256 133"/><path class="k-text-primary w2 rc" d="M204 120L194 128"/>
+<path class="f-text-primary" d="M196 136H320V142H196Z"/><path class="f-accent k-text-primary w15 rc" d="M284 106H306L318 120V142H284Z"/><path class="f-surface" d="M290 112H303L311 122H290Z"/>
+<circle class="f-text-primary" cx="222" cy="146" r="9"/><circle class="f-surface" cx="222" cy="146" r="3"/><circle class="f-text-primary" cx="262" cy="146" r="9"/><circle class="f-surface" cx="262" cy="146" r="3"/><circle class="f-text-primary" cx="304" cy="146" r="9"/><circle class="f-surface" cx="304" cy="146" r="3"/>
+<circle class="f-surface k-border w1" cx="186" cy="146" r="4"/><circle class="f-surface k-border w1" cx="176" cy="148" r="3"/>
+</svg>
+<div class="lead"><h3 class="heading">Entra con tu celular</h3><p class="msg">Te enviamos un código para entrar. Solo entra quien tiene una invitación de su empresa.</p></div>
+<div class="field"><label class="label" for="ph">Número de celular</label><div class="input"><input id="ph" inputmode="tel" autocomplete="tel" placeholder="Por ejemplo 477 123 4567"></div><p class="hint">Escribe tus 10 dígitos. Si tu número no es de México, empieza con + y la lada de tu país.</p></div>
+<button class="ch btn primary">Enviar código</button></div></div></figure>
+<figure class="frame"><figcaption><b>Colores de esta dirección</b>Sólo tokens de design/system.md. El oro (<code>--color-detail</code>) no aparece: es del logo.</figcaption><div class="ch pal"><ul><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-accent)" aria-hidden="true"></span><span><code>--color-accent</code><span class="use">Flechas, silo, cabina, clip</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-accent-pressed)" aria-hidden="true"></span><span><code>--color-accent-pressed</code><span class="use">Estuche de la cinta, base del silo</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-warning)" aria-hidden="true"></span><span><code>--color-warning</code><span class="use">Cinta métrica, sol, olla, cono, destellos</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-success)" aria-hidden="true"></span><span><code>--color-success</code><span class="use">Arbusto y «Todo listo»</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-text-primary)" aria-hidden="true"></span><span><code>--color-text-primary</code><span class="use">Contornos de la planta y llantas</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-text-secondary)" aria-hidden="true"></span><span><code>--color-text-secondary</code><span class="use">Contornos de los estados</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-divider)" aria-hidden="true"></span><span><code>--color-divider</code><span class="use">Lomas</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-surface-muted)" aria-hidden="true"></span><span><code>--color-surface-muted</code><span class="use">Piso</span></span></li><li><span class="ch sw-c" style="--edge:var(--color-border);--fill:var(--color-border)" aria-hidden="true"></span><span><code>--color-border</code><span class="use">Grava en la losa</span></span></li></ul><p class="rn">En la app: más Path, Circle y transformaciones en react-native-svg, más colores por revisar en claro y oscuro. Costo medio a alto.</p></div></figure>
+</div></section>
+<div class="end"></div>
+</main>
+</body>
+</html>
