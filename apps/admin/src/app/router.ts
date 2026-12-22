@@ -8,10 +8,15 @@ import {
 } from '@tanstack/react-router';
 
 import { materialsSearch } from '@/features/materials/logic/material-filter';
+import {
+  mixDesignSearch,
+  mixDesignsSearch,
+} from '@/features/mix-designs/logic/mix-design-address';
 
 import { GatedNotFound } from './gated-not-found';
 import { HomePage } from './home-page';
 import { MaterialsPage } from './materials-page';
+import { MixDesignsPage } from './mix-designs-page';
 import { OwnerShell } from './shell/owner-shell';
 import { SignInLayout } from './sign-in-layout';
 
@@ -85,9 +90,27 @@ const materialsRoute = createRoute({
   component: MaterialsPage,
 });
 
+/** The list, and the page of one mix design in its place (mix-designs-page.tsx). */
+const mixDesignsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'mezclas',
+  validateSearch: mixDesignsSearch,
+  component: MixDesignsPage,
+});
+
+const mixDesignRoute = createRoute({
+  getParentRoute: () => mixDesignsRoute,
+  path: '$id',
+  validateSearch: mixDesignSearch,
+});
+
 const routeTree = rootRoute.addChildren([
   signInRoute,
-  appRoute.addChildren([homeRoute, materialsRoute]),
+  appRoute.addChildren([
+    homeRoute,
+    materialsRoute,
+    mixDesignsRoute.addChildren([mixDesignRoute]),
+  ]),
 ]);
 
 /**
@@ -111,7 +134,7 @@ export function createAppRouter({
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    /** Insumos or Inicio pushed this entry to open the panel, so closing it goes back. */
+    /** A page of the panel pushed this entry to open what it shows, so closing it goes back. */
     openedFromPage?: boolean | undefined;
     /** The drawer pushed this entry to open its new price form, so closing it goes back. */
     openedFromDrawer?: boolean;

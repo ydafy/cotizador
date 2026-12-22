@@ -47,6 +47,8 @@ const OWNER_SESSION: SessionValue = {
   signOutFailed: false,
 };
 
+const MATERIAL = '6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f';
+
 const routerAt = (path: string, auth: RouterAuth = openAuth) =>
   createAppRouter({
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -100,6 +102,16 @@ describe('admin routes', () => {
     expect(await matchedRouteIds('/insumos')).toEqual({
       pathname: '/insumos',
       routeIds: ['__root__', '/_app', '/_app/insumos'],
+    });
+  });
+
+  test.each([
+    ['/mezclas', ['/_app/mezclas']],
+    ['/mezclas/12', ['/_app/mezclas', '/_app/mezclas/$id']],
+  ] as const)('%s renders Mezclas inside the app shell', async (path, own) => {
+    expect(await matchedRouteIds(path)).toEqual({
+      pathname: path,
+      routeIds: ['__root__', '/_app', ...own],
     });
   });
 
@@ -219,10 +231,11 @@ describe('the owner gate at the router', () => {
 });
 
 describe('side navigation', () => {
-  test('lists only Inicio and Insumos, in that order', () => {
+  test('lists Inicio, Insumos and Mezclas, in that order', () => {
     expect(NAV_ITEMS.map((item) => [item.to, item.labelKey])).toEqual([
       ['/', 'nav.home'],
       ['/insumos', 'nav.materials'],
+      ['/mezclas', 'nav.mixDesigns'],
     ]);
   });
 
@@ -238,6 +251,9 @@ describe('side navigation', () => {
   test.each([
     ['/', 'Inicio'],
     ['/insumos', 'Insumos'],
+    ['/mezclas', 'Mezclas'],
+    ['/mezclas?ver=archivadas', 'Mezclas'],
+    ['/mezclas/7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', 'Mezclas'],
   ])('at %s only %s has aria-current="page"', async (path, activeLabel) => {
     const html = await renderAt(path);
     const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
@@ -252,6 +268,7 @@ describe('side navigation', () => {
     expect(links).toEqual([
       { label: 'Inicio', current: activeLabel === 'Inicio' },
       { label: 'Insumos', current: activeLabel === 'Insumos' },
+      { label: 'Mezclas', current: activeLabel === 'Mezclas' },
     ]);
   });
 });
@@ -283,6 +300,22 @@ describe('the app shell', () => {
     expect(html).toContain('Cargando tus insumos…');
   });
 
+  test('renders Mezclas with its heading, loading until the first answer', async () => {
+    const html = await renderAt('/mezclas');
+    expect(html).toMatch(/<h1[^>]* class="page__title"[^>]*>Mezclas<\/h1>/);
+    expect(html).toContain('Cargando tus mezclas…');
+  });
+
+  test('an address with no mix design id says so, inside the shell', async () => {
+    const html = await renderAt('/mezclas/12');
+    expect(html).toContain('No encontramos esta mezcla. Regresa a la lista.');
+    expect(html).toContain('<nav class="side-nav"');
+    // No text at all: the router has no such page.
+    expect(await renderAt('/mezclas/%E0%A4%A')).toContain(
+      'No encontramos esta página',
+    );
+  });
+
   test.each([
     ['/insumos?filtro=agua', { filtro: 'agua' }],
     ['/insumos?filtro=nada', {}],
@@ -293,6 +326,10 @@ describe('the app shell', () => {
     ['/insumos?insumo=12&nuevo=insumo', { nuevo: 'insumo' }],
     ['/insumos?nuevo=precio', {}],
     ['/insumos?insumo=12&nuevo=otro', { insumo: '12' }],
+    ['/mezclas?ver=archivadas', { ver: 'archivadas' }],
+    ['/mezclas?ver=nada', {}],
+    ['/mezclas/12?precio=12', {}],
+    [`/mezclas/12?precio=${MATERIAL}`, { precio: MATERIAL }],
   ])('%s keeps only the params the page has', async (path, search) => {
     const router = browserRouterAt(path);
     await router.load();

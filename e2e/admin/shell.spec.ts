@@ -32,16 +32,17 @@ test('at 1280 px the side navigation shows its labels and marks Inicio', async (
   const nav = navigation(page);
   const home = nav.getByRole('link', { name: 'Inicio', exact: true });
   const materials = nav.getByRole('link', { name: 'Insumos', exact: true });
-  await expect(nav.getByRole('link')).toHaveCount(2);
+  const mixDesigns = nav.getByRole('link', { name: 'Mezclas', exact: true });
+  await expect(nav.getByRole('link')).toHaveCount(3);
   await expect(home).toHaveAttribute('aria-current', 'page');
   await expect(materials).not.toHaveAttribute('aria-current');
-  for (const label of ['Inicio', 'Insumos']) {
+  for (const label of ['Inicio', 'Insumos', 'Mezclas']) {
     const box = await nav.getByText(label, { exact: true }).boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(1);
   }
   const navBox = await nav.boundingBox();
   expect(navBox?.width).toBe(await tokenWidth(page, '--layout-nav-width'));
-  for (const link of [home, materials]) {
+  for (const link of [home, materials, mixDesigns]) {
     expect((await link.boundingBox())?.height).toBe(44);
   }
   await page.screenshot({ path: testInfo.outputPath('shell-1280.png') });
@@ -53,6 +54,11 @@ test('at 1280 px the side navigation shows its labels and marks Inicio', async (
   ).toBeVisible();
   await expect(materials).toHaveAttribute('aria-current', 'page');
   await expect(home).not.toHaveAttribute('aria-current');
+
+  await mixDesigns.click();
+  await expect(page).toHaveURL(/\/mezclas$/);
+  await expect(mixDesigns).toHaveAttribute('aria-current', 'page');
+  await expect(materials).not.toHaveAttribute('aria-current');
   expect(blocked).toEqual([]);
 });
 
@@ -68,17 +74,18 @@ test('at 1024 px the navigation is an icon rail with accessible names', async ({
   const nav = navigation(page);
   const home = nav.getByRole('link', { name: 'Inicio', exact: true });
   const materials = nav.getByRole('link', { name: 'Insumos', exact: true });
+  const mixDesigns = nav.getByRole('link', { name: 'Mezclas', exact: true });
   await expect(home).toBeVisible();
   await expect(materials).toBeVisible();
   await expect(materials).toHaveAttribute('aria-current', 'page');
   // The labels leave the screen but still name the links.
-  for (const label of ['Inicio', 'Insumos']) {
+  for (const label of ['Inicio', 'Insumos', 'Mezclas']) {
     const box = await nav.getByText(label, { exact: true }).boundingBox();
     expect(box?.width ?? 0).toBeLessThanOrEqual(1);
   }
   const navBox = await nav.boundingBox();
   expect(navBox?.width).toBe(await tokenWidth(page, '--layout-rail-width'));
-  for (const link of [home, materials]) {
+  for (const link of [home, materials, mixDesigns]) {
     expect((await link.boundingBox())?.height).toBe(44);
   }
   await page.screenshot({ path: testInfo.outputPath('shell-1024.png') });

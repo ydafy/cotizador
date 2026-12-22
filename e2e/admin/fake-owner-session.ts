@@ -26,7 +26,7 @@ const base64Url = (value: object) =>
 export const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
-  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
 };
 
 const answer = (json: object) => (route: Route) =>
@@ -86,6 +86,8 @@ export const fakeOwnerSession = async (page: Page, now = new Date()) => {
 export interface FakeMaterial {
   name: string;
   kind: 'cement' | 'aggregate' | 'water' | 'admixture' | 'fiber' | 'other';
+  /** Its unit in a mix design, kg unless it says so. */
+  mixesIn?: 'kg' | 'l';
   prices: {
     validFrom: string;
     cents: number;
@@ -102,11 +104,11 @@ export const fakeMaterialId = (index: number) => fakeId('b000', index);
 
 /** The materials and their prices as rows of the Data API. */
 export const fakeRows = (materials: readonly FakeMaterial[]) => ({
-  materials: materials.map(({ name, kind }, index) => ({
+  materials: materials.map(({ name, kind, mixesIn = 'kg' }, index) => ({
     id: fakeMaterialId(index),
     name,
     kind: kind as string,
-    quantity_unit: 'kg',
+    quantity_unit: mixesIn as string,
     density_kg_per_m3: null as string | null,
   })),
   prices: materials
@@ -176,7 +178,10 @@ export const holdMaterials = async (page: Page) => {
 
 const MIX_DESIGNS_URL = `${SUPABASE_URL}/rest/v1/mix_designs?*`;
 
-/** Answers the read of the mix designs in use with `count` invented ones. */
+/**
+ * Answers the read of the mix designs in use with `count` invented ones, with
+ * no lines. fake-mix-designs-server.ts gives them some.
+ */
 export const fakeMixDesigns = async (page: Page, count: number) => {
   await page.route(
     MIX_DESIGNS_URL,
@@ -191,6 +196,7 @@ export const fakeMixDesigns = async (page: Page, count: number) => {
       })),
     ),
   );
+  await page.route(`${SUPABASE_URL}/rest/v1/mix_design_lines?*`, answer([]));
 };
 
 /** Makes the read of the mix designs fail: with a server error, or with no connection. */
