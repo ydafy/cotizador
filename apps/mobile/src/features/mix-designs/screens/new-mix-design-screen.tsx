@@ -10,14 +10,15 @@ import { ScreenHeader } from '@/shared/ui/screen-header';
 import { useFormGuard } from '@/shared/use-form-guard';
 
 import { MixDesignForm } from '../components/mix-design-form';
-import { ReadState } from '../components/read-state';
+import { MixDesignFormSkeleton } from '../components/mix-design-form-skeleton';
+import { ReadFailure } from '../components/read-failure';
 import { useMixDesignActions, useMixMaterials } from '../hooks/use-mix-designs';
 
 /**
  * A new mix design (S5), with nothing typed. The form waits for the
- * company's materials, which its lines pick from. A toast names it once
- * saved (S14). A failed refresh shows its
- * notice above the form, which keeps what was typed.
+ * company's materials, which its lines pick from, with its shape and its dock
+ * on screen (S13). A toast names it once saved (S14). A failed refresh shows
+ * its notice above the form, which keeps what was typed.
  */
 export function NewMixDesignScreen({
   companyId,
@@ -48,11 +49,7 @@ export function NewMixDesignScreen({
       />
       {data && error ? (
         <Box paddingHorizontal="l" paddingTop="l">
-          <ReadState
-            error={error}
-            loadingLabel={t('mixDesigns.form.loading')}
-            onRetry={refresh}
-          />
+          <ReadFailure error={error} onRetry={refresh} />
         </Box>
       ) : null}
       {data ? (
@@ -73,14 +70,12 @@ export function NewMixDesignScreen({
           onUnitMismatch={refresh}
           guard={guard}
         />
-      ) : (
+      ) : error ? (
         <Box padding="l">
-          <ReadState
-            error={error}
-            loadingLabel={t('mixDesigns.form.loading')}
-            onRetry={refresh}
-          />
+          <ReadFailure error={error} onRetry={refresh} />
         </Box>
+      ) : (
+        <MixDesignFormSkeleton onCancel={onCancel} />
       )}
     </Box>
   );

@@ -2,11 +2,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Box, Text } from '@/shared/theme/theme';
+import { Box } from '@/shared/theme/theme';
 import { Notice } from '@/shared/ui/notice';
 import { ScreenHeader } from '@/shared/ui/screen-header';
 
 import { SetupDone } from '../components/setup-done';
+import { SetupSkeleton } from '../components/setup-skeleton';
 import { SetupStepView } from '../components/setup-step-view';
 import { useSetup } from '../hooks/use-setup';
 import {
@@ -24,7 +25,8 @@ import {
  * mix designs features). It opens at the step the data is at, never at saved
  * progress, so leaving at any time and coming back resumes there.
  * "Siguiente" stays disabled until the step has what the next one needs; a
- * material may stay without a price. After step 3, "Configuración lista".
+ * material may stay without a price. Until the first answer it shows the shape
+ * of a step (S13). After step 3, "Configuración lista".
  */
 export function SetupScreen({
   companyId,
@@ -69,9 +71,7 @@ export function SetupScreen({
       ) : null}
       {setup === null || shown === null ? (
         error ? null : (
-          <Box padding="l">
-            <Text variant="body">{t('setup.loading')}</Text>
-          </Box>
+          <SetupSkeleton />
         )
       ) : shown === 'done' ? (
         <SetupDone

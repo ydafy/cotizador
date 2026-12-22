@@ -257,8 +257,7 @@
       "columnPrice": "Precio sin IVA",
       "columnStatus": "Estado",
       "historyPrice": "{{price}} / {{unit}}",
-      "historyNote": "Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha.",
-      "loading": "Cargando el insumo…"
+      "historyNote": "Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha."
     },
     "form": {
       "title": "Nuevo insumo",
@@ -324,7 +323,6 @@
     "quantity": "{{quantity}} {{unit}}",
     "detail": {
       "more": "Más acciones",
-      "loading": "Cargando la mezcla…",
       "strength": "f'c",
       "slump": "Revenimiento",
       "maxAggregateSize": "TMA",
@@ -354,7 +352,6 @@
       "newTitle": "Nueva mezcla",
       "editTitle": "Editar mezcla",
       "duplicateTitle": "Nueva mezcla (copia)",
-      "loading": "Cargando tus insumos…",
       "duplicateContext": "Copiamos los {{count}} renglones de «{{name}}». Ponle otro nombre: debe ser único.",
       "nameLabel": "Nombre",
       "strengthLabel": "f'c",
@@ -416,7 +413,6 @@
       "prices": "Agrega tu primer insumo para seguir.",
       "mixDesigns": "Agrega tu primera mezcla para terminar."
     },
-    "loading": "Cargando tu configuración…",
     "loadFailed": "No pudimos cargar tu configuración",
     "retry": "Reintentar",
     "errors": {
