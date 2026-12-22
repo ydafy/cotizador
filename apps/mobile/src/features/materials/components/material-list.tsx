@@ -1,3 +1,4 @@
+import type { MaterialListItem } from '@cotizador/costs/material-rows';
 import { useTranslation } from 'react-i18next';
 
 import { Box, Text } from '@/shared/theme/theme';
@@ -5,7 +6,6 @@ import { ListRow } from '@/shared/ui/list-row';
 import { StatusLabel } from '@/shared/ui/status-label';
 
 import { useMaterialLabels } from '../hooks/use-material-labels';
-import type { MaterialListItem } from '../logic/material-rows';
 
 /**
  * The materials, each with its kind (and density) and its current price, or
@@ -30,7 +30,7 @@ export function MaterialList({
         const caption = labels.kindWithDensity(material);
         const price = current
           ? labels.priceWithUnit(current)
-          : t('materials.noPrice');
+          : t('costs.materials.noPrice');
         const badge =
           material.id === newId ? t('materials.newBadge') : undefined;
         return (

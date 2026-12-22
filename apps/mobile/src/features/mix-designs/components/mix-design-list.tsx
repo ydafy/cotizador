@@ -1,3 +1,4 @@
+import type { MixDesignListItem } from '@cotizador/costs/mix-design-rows';
 import { useTranslation } from 'react-i18next';
 
 import { Box, Text } from '@/shared/theme/theme';
@@ -5,7 +6,6 @@ import { ListRow } from '@/shared/ui/list-row';
 import { WarningLine } from '@/shared/ui/warning-line';
 
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
-import type { MixDesignListItem } from '../logic/mix-design-rows';
 
 /**
  * Mix designs, each with its f'c, slump and TMA, how many materials it uses

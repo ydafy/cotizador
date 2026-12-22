@@ -1,3 +1,4 @@
+import { mixDesignListItems } from '@cotizador/costs/mix-design-rows';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
@@ -11,7 +12,6 @@ import { ListSkeleton } from '@/shared/ui/skeleton';
 
 import { MixDesignList } from '../components/mix-design-list';
 import { useMixDesigns } from '../hooks/use-mix-designs';
-import { mixDesignListItems } from '../logic/mix-design-rows';
 
 /**
  * The owner's mix designs list without its header (S5, S12), so the mix
@@ -65,7 +65,7 @@ export function MixDesignsPanel({
         {error ? (
           <Notice
             title={t('mixDesigns.loadFailed')}
-            message={t(`mixDesigns.errors.${error}`)}
+            message={t(`costs.mixDesigns.errors.${error}`)}
             actionLabel={t('mixDesigns.retry')}
             onAction={refresh}
           />

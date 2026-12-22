@@ -8,7 +8,7 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
-import { currentPrice } from '@/shared/dated-prices';
+import { currentPrice } from './dated-prices';
 
 /** A material of the owner's company (S3). */
 export interface Material {

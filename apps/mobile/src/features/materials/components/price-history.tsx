@@ -1,12 +1,12 @@
+import type { PriceStatus } from '@cotizador/costs/dated-prices';
+import type { MaterialPrice } from '@cotizador/costs/material-rows';
 import { useTranslation } from 'react-i18next';
 
-import type { PriceStatus } from '@/shared/dated-prices';
 import { Box, Text } from '@/shared/theme/theme';
 import { HistoryTable } from '@/shared/ui/history-table';
 import { StatusLabel, type StatusTone } from '@/shared/ui/status-label';
 
 import { useMaterialLabels } from '../hooks/use-material-labels';
-import type { MaterialPrice } from '../logic/material-rows';
 
 const TONE: Record<PriceStatus, StatusTone> = {
   scheduled: 'plain',
@@ -44,7 +44,7 @@ export function PriceHistory({
             value: labels.historyPrice(row),
             status: (
               <StatusLabel
-                label={t(`materials.status.${row.status}`)}
+                label={t(`costs.materials.status.${row.status}`)}
                 tone={TONE[row.status]}
               />
             ),

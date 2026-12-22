@@ -1,17 +1,18 @@
+import { isRequestTimeout } from '@cotizador/auth/request-timeout';
 import { z } from 'zod';
 
-import { isRequestTimeout } from '@/shared/supabase/request-timeout';
-
-/** The user message for a failed mix designs call; each one is a key under mixDesigns.errors in es-MX. */
-export type MixDesignErrorKey =
-  | 'duplicateName'
-  | 'duplicateMaterial'
-  | 'unitMismatch'
-  | 'notFound'
-  | 'notAllowed'
-  | 'network'
-  | 'timeout'
-  | 'unknown';
+/** The user messages for a failed mix designs call: the keys under mixDesigns.errors in es-MX.json. */
+export const MIX_DESIGN_ERROR_KEYS = [
+  'duplicateName',
+  'duplicateMaterial',
+  'unitMismatch',
+  'notFound',
+  'notAllowed',
+  'network',
+  'timeout',
+  'unknown',
+] as const;
+export type MixDesignErrorKey = (typeof MIX_DESIGN_ERROR_KEYS)[number];
 
 /** Listing the mix designs, reading one, saving one, or archiving or restoring one. */
 export type MixDesignStep = 'load' | 'loadOne' | 'save' | 'archive';

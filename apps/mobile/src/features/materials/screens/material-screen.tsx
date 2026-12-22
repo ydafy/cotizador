@@ -1,9 +1,10 @@
+import { formatCents, formatDecimalText } from '@cotizador/costs/amounts';
+import { priceHistory } from '@cotizador/costs/dated-prices';
+import { loadedMaterial } from '@cotizador/costs/material-rows';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
-import { formatCents, formatDecimalText } from '@/shared/amounts';
-import { priceHistory } from '@/shared/dated-prices';
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
 import { Button } from '@/shared/ui/button';
 import { FigureCard } from '@/shared/ui/figure-card';
@@ -14,7 +15,6 @@ import { MaterialSkeleton } from '../components/material-skeleton';
 import { PriceHistory } from '../components/price-history';
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import { useMaterial } from '../hooks/use-materials';
-import { loadedMaterial } from '../logic/material-rows';
 
 /**
  * One material (S3, S4): its kind and mix unit, the current price for the
@@ -65,7 +65,7 @@ export function MaterialScreen({
         <Box padding="l" gap="l">
           {error ? (
             <Notice
-              title={t(`materials.errors.${error}`)}
+              title={t(`costs.materials.errors.${error}`)}
               actionLabel={
                 error === 'notFound' ? undefined : t('materials.retry')
               }

@@ -1,0 +1,130 @@
+{
+  "dates": {
+    "short": "{{day}} {{month}} {{year}}",
+    "months": {
+      "jan": "ene",
+      "feb": "feb",
+      "mar": "mar",
+      "apr": "abr",
+      "may": "may",
+      "jun": "jun",
+      "jul": "jul",
+      "aug": "ago",
+      "sep": "sep",
+      "oct": "oct",
+      "nov": "nov",
+      "dec": "dic"
+    }
+  },
+  "materials": {
+    "noPrice": "Sin precio",
+    "kinds": {
+      "cement": "Cemento",
+      "aggregate": "Agregado",
+      "water": "Agua",
+      "admixture": "Aditivo",
+      "fiber": "Fibra",
+      "other": "Otro"
+    },
+    "quantityUnits": {
+      "kg": "kg",
+      "l": "litros"
+    },
+    "purchaseUnits": {
+      "kg": "kg",
+      "t": "tonelada",
+      "m3": "m³",
+      "l": "litro",
+      "bag": "bulto"
+    },
+    "perUnit": {
+      "kg": "por kg",
+      "t": "por tonelada",
+      "m3": "por m³",
+      "l": "por litro",
+      "bag": "por bulto de {{bagKg}} kg"
+    },
+    "unitShort": {
+      "kg": "kg",
+      "t": "t",
+      "m3": "m³",
+      "l": "L",
+      "bag": "bulto de {{bagKg}} kg"
+    },
+    "priceWithUnit": "{{price}} {{per}} sin IVA",
+    "status": {
+      "scheduled": "Programado",
+      "current": "Vigente",
+      "previous": "Anterior"
+    },
+    "errors": {
+      "duplicateName": "Ya tienes un insumo con ese nombre.",
+      "duplicateDate": "Este insumo ya tiene un precio desde ese día. Elige otra fecha.",
+      "notFound": "No encontramos este insumo. Regresa a la lista.",
+      "notAllowed": "No tienes permiso para hacer esto. Si cambió tu rol, vuelve a entrar.",
+      "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+      "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
+      "unknown": "Algo salió mal. Intenta de nuevo."
+    },
+    "formErrors": {
+      "nameRequired": "Escribe el nombre del insumo.",
+      "kindRequired": "Elige el tipo.",
+      "unitRequired": "Elige kg o litros.",
+      "densityFormat": "Escribe solo números, con punto para los decimales, como 1550.5.",
+      "densityTooManyDecimals": "Usa hasta 3 decimales.",
+      "densityNotPositive": "La densidad debe ser mayor que cero.",
+      "unknownField": "Revisa este dato."
+    },
+    "priceFormErrors": {
+      "priceRequired": "Escribe el precio.",
+      "priceFormat": "Escribe el precio en pesos, con punto para los centavos, como 3,200.50.",
+      "priceTooManyDecimals": "Usa hasta 2 decimales para los centavos.",
+      "priceTooLarge": "El precio es demasiado grande.",
+      "unitRequired": "Elige la unidad en que lo compras.",
+      "bagKgRequired": "Escribe cuántos kg trae el bulto.",
+      "bagKgFormat": "Escribe solo números, con punto para los decimales, como 42.5.",
+      "bagKgTooManyDecimals": "Usa hasta 3 decimales.",
+      "bagKgNotPositive": "Los kg del bulto deben ser más que cero.",
+      "dateInvalid": "Revisa la fecha.",
+      "unknownField": "Revisa este dato."
+    }
+  },
+  "mixDesigns": {
+    "summary": "f'c {{strength}} · Rev. {{slump}} · TMA {{maxAggregateSize}}",
+    "noPrice": "Sin precio",
+    "quantityUnits": {
+      "kg": "kg",
+      "l": "L"
+    },
+    "units": {
+      "strength": "{{value}} kg/cm²",
+      "slump": "{{value}} cm",
+      "maxAggregateSize": "{{value}} mm",
+      "strengthUnit": "kg/cm²",
+      "slumpUnit": "cm",
+      "maxAggregateSizeUnit": "mm"
+    },
+    "errors": {
+      "duplicateName": "Ya tienes una mezcla con ese nombre.",
+      "duplicateMaterial": "Un insumo aparece dos veces. Deja un solo renglón por insumo.",
+      "unitMismatch": "La unidad de un insumo cambió mientras editabas. Revisa la mezcla y guarda otra vez.",
+      "notFound": "No encontramos esta mezcla. Regresa a la lista.",
+      "notAllowed": "No tienes permiso para hacer esto. Si cambió tu rol, vuelve a entrar.",
+      "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+      "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
+      "unknown": "Algo salió mal. Intenta de nuevo."
+    },
+    "formErrors": {
+      "nameRequired": "Escribe el nombre de la mezcla.",
+      "numberRequired": "Escribe este dato.",
+      "numberFormat": "Escribe solo números, con punto para los decimales, como 12.5.",
+      "wholeNumber": "Usa un número entero, como 250.",
+      "oneDecimal": "Usa hasta 1 decimal.",
+      "threeDecimals": "Usa hasta 3 decimales.",
+      "notPositive": "Debe ser mayor que cero.",
+      "linesEmpty": "Agrega al menos un insumo.",
+      "duplicateMaterial": "Este insumo ya está en la mezcla. Cambia su cantidad en su renglón.",
+      "unknownField": "Revisa este dato."
+    }
+  }
+}

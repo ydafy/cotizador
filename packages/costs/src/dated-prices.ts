@@ -1,7 +1,8 @@
 import { sortedCopy } from './sorted-copy';
 
-/** How the history shows a price on a given day. */
-export type PriceStatus = 'scheduled' | 'current' | 'previous';
+/** How the history shows a price on a given day: the keys under materials.status in es-MX.json. */
+export const PRICE_STATUSES = ['scheduled', 'current', 'previous'] as const;
+export type PriceStatus = (typeof PRICE_STATUSES)[number];
 
 interface DatedPrice {
   /** The date it takes effect, YYYY-MM-DD. */

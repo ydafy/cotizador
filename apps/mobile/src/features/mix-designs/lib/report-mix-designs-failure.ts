@@ -1,6 +1,5 @@
+import type { MixDesignFailureReport } from '@cotizador/costs/mix-design-error';
 import * as Sentry from '@sentry/react-native';
-
-import type { MixDesignFailureReport } from '../logic/mix-design-error';
 
 /**
  * Sends an unexpected mix designs failure to Sentry, when the build reports

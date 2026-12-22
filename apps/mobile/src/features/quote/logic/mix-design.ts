@@ -1,9 +1,9 @@
 /**
  * A mix design as the seller's quote reads it. The fields follow `MixDesign`
- * of #17 (`features/mix-designs/logic/mix-design-rows.ts` on
- * `feat/costs-mix-designs`, columns `strength_kg_cm2`, `slump_cm` and
- * `max_aggregate_size_mm`), so T4 swaps the catalog, not the screen. The
- * numbers are exact text, as Postgres gives them (ADR 0004).
+ * of #17 (`packages/costs/src/mix-design-rows.ts`, columns
+ * `strength_kg_cm2`, `slump_cm` and `max_aggregate_size_mm`), so T4 swaps
+ * the catalog, not the screen. The numbers are exact text, as Postgres gives
+ * them (ADR 0004).
  */
 export interface MixDesign {
   id: string;

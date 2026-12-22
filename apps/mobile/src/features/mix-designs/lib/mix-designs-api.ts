@@ -4,24 +4,17 @@
  * RLS decides who may do each one. A save writes the header and its lines in
  * one transaction through public.save_mix_design, which runs as the caller.
  * The current price of a material is picked on the device from the price
- * dates (shared/dated-prices), never read from current_material_prices, whose
- * current_date is UTC (L6). No cost is read or shown (S8).
+ * dates (@cotizador/costs/dated-prices), never read from
+ * current_material_prices, whose current_date is UTC (L6). No cost is read or shown (S8).
  */
 import type { MixDesignInput } from '@cotizador/contracts/mix-designs';
-import { z } from 'zod';
-
-import type { Database } from '@cotizador/db-types';
-
-import { readAllPages } from '@/shared/supabase/read-all-pages';
-import type { AppSupabaseClient } from '@/shared/supabase/types';
-
 import {
   describeMixDesignFailure,
   mixDesignErrorKey,
   type MixDesignErrorKey,
   type MixDesignFailureReport,
   type MixDesignStep,
-} from '../logic/mix-design-error';
+} from '@cotizador/costs/mix-design-error';
 import {
   MIX_DESIGN_COLUMNS,
   MIX_DESIGN_LINE_COLUMNS,
@@ -35,7 +28,13 @@ import {
   type MixDesignLine,
   type MixMaterial,
   type MixMaterialPrice,
-} from '../logic/mix-design-rows';
+} from '@cotizador/costs/mix-design-rows';
+import { z } from 'zod';
+
+import type { Database } from '@cotizador/db-types';
+
+import { readAllPages } from '@/shared/supabase/read-all-pages';
+import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 export type MixDesignFailure = {
   ok: false;

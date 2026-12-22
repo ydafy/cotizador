@@ -1,4 +1,14 @@
 import type { MixDesignInput } from '@cotizador/contracts/mix-designs';
+import type { MixDesignErrorKey } from '@cotizador/costs/mix-design-error';
+import {
+  mixDesignFieldError,
+  mixDesignFormSchema,
+  type MixDesignFormValues,
+} from '@cotizador/costs/mix-design-form';
+import {
+  availableMaterials,
+  type MixMaterial,
+} from '@cotizador/costs/mix-design-rows';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
@@ -21,13 +31,6 @@ import type { SubmitGuard } from '@/shared/submit-guard';
 
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
 import type { MixDesignFailure } from '../lib/mix-designs-api';
-import type { MixDesignErrorKey } from '../logic/mix-design-error';
-import {
-  mixDesignFieldError,
-  mixDesignFormSchema,
-  type MixDesignFormValues,
-} from '../logic/mix-design-form';
-import { availableMaterials, type MixMaterial } from '../logic/mix-design-rows';
 
 /**
  * The mix design form (S5): name, f'c, slump, TMA and the lines, each a
@@ -118,7 +121,7 @@ export function MixDesignForm({
 
   const fieldMessage = (message: string | undefined) => {
     const key = mixDesignFieldError(message);
-    return key ? t(`mixDesigns.form.errors.${key}`) : null;
+    return key ? t(`costs.mixDesigns.formErrors.${key}`) : null;
   };
   // A refusal was about the values before this edit.
   const edited = () => {
@@ -165,7 +168,7 @@ export function MixDesignForm({
           {submitError ? (
             <Notice
               title={t('mixDesigns.form.saveFailed')}
-              message={`${t(`mixDesigns.errors.${submitError}`)} ${t('mixDesigns.form.keptHint')}`}
+              message={`${t(`costs.mixDesigns.errors.${submitError}`)} ${t('mixDesigns.form.keptHint')}`}
             />
           ) : null}
           <NumberedSection number={1} title={t('mixDesigns.form.dataTitle')}>
@@ -191,17 +194,17 @@ export function MixDesignForm({
               {numberField(
                 'strength',
                 t('mixDesigns.form.strengthLabel'),
-                t('mixDesigns.units.strengthUnit'),
+                t('costs.mixDesigns.units.strengthUnit'),
               )}
               {numberField(
                 'slump',
                 t('mixDesigns.form.slumpLabel'),
-                t('mixDesigns.units.slumpUnit'),
+                t('costs.mixDesigns.units.slumpUnit'),
               )}
               {numberField(
                 'maxAggregateSize',
                 t('mixDesigns.form.maxAggregateSizeLabel'),
-                t('mixDesigns.units.maxAggregateSizeUnit'),
+                t('costs.mixDesigns.units.maxAggregateSizeUnit'),
               )}
             </Box>
             <Text variant="caption">{t('mixDesigns.form.headerHint')}</Text>
@@ -236,7 +239,7 @@ export function MixDesignForm({
                         {name}
                       </Text>
                       {hasPrice(materialId) ? null : (
-                        <WarningLine label={t('mixDesigns.noPrice')} />
+                        <WarningLine label={t('costs.mixDesigns.noPrice')} />
                       )}
                     </Box>
                     <IconButton
@@ -334,7 +337,7 @@ export function MixDesignForm({
           label: material.name,
           caption: hasPrice(material.id)
             ? labels.unit(material.quantityUnit)
-            : `${labels.unit(material.quantityUnit)} · ${t('mixDesigns.noPrice')}`,
+            : `${labels.unit(material.quantityUnit)} · ${t('costs.mixDesigns.noPrice')}`,
           onPress: () => {
             append({ materialId: material.id, quantity: '' });
             edited();

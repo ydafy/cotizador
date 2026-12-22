@@ -1,3 +1,4 @@
+import type { Material } from '@cotizador/costs/material-rows';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
@@ -9,7 +10,6 @@ import { useFormGuard } from '@/shared/use-form-guard';
 
 import { MaterialForm } from '../components/material-form';
 import { useMaterialActions } from '../hooks/use-materials';
-import type { Material } from '../logic/material-rows';
 
 /**
  * Adds a material (S3). Saved without a price; a toast names it (S14) and the

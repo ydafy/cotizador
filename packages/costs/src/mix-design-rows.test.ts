@@ -1,6 +1,6 @@
-import { pricedMaterialIds } from '@/shared/dated-prices';
 import { describe, expect, test } from 'bun:test';
 
+import { pricedMaterialIds } from './dated-prices';
 import {
   availableMaterials,
   loadedMixDesign,

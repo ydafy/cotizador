@@ -3,13 +3,21 @@ import {
   type MaterialId,
   type NewMaterialPriceInput,
 } from '@cotizador/contracts/materials';
+import { parseTypedDate } from '@cotizador/costs/local-date';
+import type { MaterialErrorKey } from '@cotizador/costs/material-error';
+import type { MaterialPrice } from '@cotizador/costs/material-rows';
+import {
+  emptyPriceForm,
+  priceFieldError,
+  priceFormSchema,
+  type PriceFormValues,
+} from '@cotizador/costs/price-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { parseTypedDate } from '@/shared/local-date';
 import type { SubmitGuard } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
 import { ChoiceGroup } from '@/shared/ui/choice-group';
@@ -20,16 +28,7 @@ import { UnitField } from '@/shared/ui/unit-field';
 import { useDateLabel } from '@/shared/use-date-label';
 
 import type { MaterialFailure } from '../lib/materials-api';
-import type { MaterialErrorKey } from '../logic/material-error';
-import type { MaterialPrice } from '../logic/material-rows';
-import {
-  emptyPriceForm,
-  pickedValidFrom,
-  priceFieldError,
-  priceFormSchema,
-  validFromPickerDate,
-  type PriceFormValues,
-} from '../logic/price-form';
+import { pickedValidFrom, validFromPickerDate } from '../logic/price-date';
 
 /**
  * The new price form (S4): the price in pesos, the purchase unit (the kg of a
@@ -102,7 +101,7 @@ export function PriceForm({
 
   const fieldMessage = (message: string | undefined) => {
     const key = priceFieldError(message);
-    return key ? t(`materials.priceForm.errors.${key}`) : null;
+    return key ? t(`costs.materials.priceFormErrors.${key}`) : null;
   };
   const edited = () => {
     setSubmitError(null);
@@ -117,7 +116,7 @@ export function PriceForm({
           {submitError ? (
             <Notice
               title={t('materials.priceForm.saveFailed')}
-              message={`${t(`materials.errors.${submitError}`)} ${t('materials.priceForm.keptHint')}`}
+              message={`${t(`costs.materials.errors.${submitError}`)} ${t('materials.priceForm.keptHint')}`}
             />
           ) : null}
           <Controller
@@ -148,7 +147,7 @@ export function PriceForm({
                 label={t('materials.priceForm.unitLabel')}
                 choices={PURCHASE_UNITS.map((unit) => ({
                   value: unit,
-                  label: t(`materials.purchaseUnits.${unit}`),
+                  label: t(`costs.materials.purchaseUnits.${unit}`),
                 }))}
                 value={field.value}
                 onChange={(unit) => {

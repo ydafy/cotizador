@@ -1,6 +1,5 @@
+import { isoDateParts } from '@cotizador/costs/local-date';
 import { useTranslation } from 'react-i18next';
-
-import { isoDateParts } from './local-date';
 
 const MONTH_KEYS = [
   'jan',
@@ -24,9 +23,9 @@ export function useDateLabel(): (iso: string) => string {
     const parts = isoDateParts(iso);
     const month = parts ? MONTH_KEYS[parts.month - 1] : undefined;
     return parts && month
-      ? t('dates.short', {
+      ? t('costs.dates.short', {
           day: parts.day,
-          month: t(`dates.months.${month}`),
+          month: t(`costs.dates.months.${month}`),
           year: parts.year,
         })
       : iso;

@@ -6,8 +6,8 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
-import { pricedMaterialIds } from '@/shared/dated-prices';
-import { sortedCopy } from '@/shared/sorted-copy';
+import { pricedMaterialIds } from './dated-prices';
+import { sortedCopy } from './sorted-copy';
 
 /** A mix design header (S5). Its numbers are exact text, as Postgres stores them. */
 export interface MixDesign {

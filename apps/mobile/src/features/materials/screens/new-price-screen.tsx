@@ -1,8 +1,12 @@
 import type { MaterialId } from '@cotizador/contracts/materials';
+import { currentPrice } from '@cotizador/costs/dated-prices';
+import {
+  loadedMaterial,
+  type MaterialPrice,
+} from '@cotizador/costs/material-rows';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
-import { currentPrice } from '@/shared/dated-prices';
 import { leavingFirst } from '@/shared/submit-guard';
 import { Box, Text } from '@/shared/theme/theme';
 import { useToast } from '@/shared/toast';
@@ -13,7 +17,6 @@ import { useFormGuard } from '@/shared/use-form-guard';
 import { PriceForm } from '../components/price-form';
 import { useMaterialLabels } from '../hooks/use-material-labels';
 import { useMaterial, useMaterialActions } from '../hooks/use-materials';
-import { loadedMaterial, type MaterialPrice } from '../logic/material-rows';
 
 /**
  * Adds a price to a material's history (S4). The line above the form names
@@ -61,7 +64,7 @@ export function NewPriceScreen({
   };
   const notice = error ? (
     <Notice
-      title={t(`materials.errors.${error}`)}
+      title={t(`costs.materials.errors.${error}`)}
       actionLabel={error === 'notFound' ? undefined : t('materials.retry')}
       onAction={refresh}
     />

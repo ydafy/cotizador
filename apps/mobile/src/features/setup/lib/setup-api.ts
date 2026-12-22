@@ -4,8 +4,8 @@
  * pending items (S5). It takes the client as an argument and imports
  * nothing from React Native, so Bun tests run it. RLS decides who may read
  * (S2). The current price is picked on the device from the dates
- * (shared/dated-prices), never read from current_material_prices, whose
- * current_date is UTC (L6). No amount or cost is read (S8).
+ * (@cotizador/costs/dated-prices), never read from current_material_prices,
+ * whose current_date is UTC (L6). No amount or cost is read (S8).
  */
 import { readAllPages } from '@/shared/supabase/read-all-pages';
 import type { AppSupabaseClient } from '@/shared/supabase/types';

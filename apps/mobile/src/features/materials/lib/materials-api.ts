@@ -3,26 +3,21 @@
  * and import nothing from React Native, so Bun tests run the same functions.
  * RLS decides who may do
  * each one; the app sends only the columns the grants allow. The current
- * price is picked on the device from the price rows (shared/dated-prices),
- * never read from current_material_prices, whose current_date is UTC (L6).
+ * price is picked on the device from the price rows
+ * (@cotizador/costs/dated-prices), never read from current_material_prices,
+ * whose current_date is UTC (L6).
  */
 import type {
   NewMaterialInput,
   NewMaterialPriceInput,
 } from '@cotizador/contracts/materials';
-
-import type { Database } from '@cotizador/db-types';
-
-import { readAllPages } from '@/shared/supabase/read-all-pages';
-import type { AppSupabaseClient } from '@/shared/supabase/types';
-
 import {
   describeMaterialFailure,
   materialErrorKey,
   type MaterialErrorKey,
   type MaterialFailureReport,
   type MaterialStep,
-} from '../logic/material-error';
+} from '@cotizador/costs/material-error';
 import {
   MATERIAL_COLUMNS,
   PRICE_COLUMNS,
@@ -32,7 +27,11 @@ import {
   parsePriceRows,
   type Material,
   type MaterialPrice,
-} from '../logic/material-rows';
+} from '@cotizador/costs/material-rows';
+import type { Database } from '@cotizador/db-types';
+
+import { readAllPages } from '@/shared/supabase/read-all-pages';
+import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 export type MaterialFailure = {
   ok: false;

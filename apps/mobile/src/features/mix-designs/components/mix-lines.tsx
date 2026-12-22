@@ -1,3 +1,4 @@
+import type { MixDesignLineItem } from '@cotizador/costs/mix-design-rows';
 import { useTranslation } from 'react-i18next';
 
 import { Box, Text, useAppTheme } from '@/shared/theme/theme';
@@ -5,7 +6,6 @@ import { LinkButton } from '@/shared/ui/link-button';
 import { WarningLine } from '@/shared/ui/warning-line';
 
 import { useMixDesignLabels } from '../hooks/use-mix-design-labels';
-import type { MixDesignLineItem } from '../logic/mix-design-rows';
 
 /**
  * A recipe's lines (the artboard's `.tbl`): each material and its quantity
@@ -60,7 +60,7 @@ export function MixLines({
               accessibilityLabel={
                 hasPrice
                   ? `${material.name}, ${quantity}`
-                  : `${material.name}, ${quantity}, ${t('mixDesigns.noPrice')}`
+                  : `${material.name}, ${quantity}, ${t('costs.mixDesigns.noPrice')}`
               }
             >
               <Box flex={1} minWidth={0} gap="xs">
@@ -68,7 +68,7 @@ export function MixLines({
                   {material.name}
                 </Text>
                 {hasPrice ? null : (
-                  <WarningLine label={t('mixDesigns.noPrice')} />
+                  <WarningLine label={t('costs.mixDesigns.noPrice')} />
                 )}
               </Box>
               <Text variant="body" fontWeight="700" textAlign="right">
