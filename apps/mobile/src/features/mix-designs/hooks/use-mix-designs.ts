@@ -11,7 +11,7 @@ import {
   saveMixDesign,
   setMixDesignArchived,
   type MixDesignFailure,
-} from '../lib/mix-designs-api';
+} from '@cotizador/costs/mix-designs-api';
 import { reportMixDesignsFailure } from '../lib/report-mix-designs-failure';
 
 /** The company's mix designs, their lines and materials, read on focus. */

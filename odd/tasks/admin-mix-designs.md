@@ -1,0 +1,35 @@
+# Admin mix design screens (#151)
+
+Status: active
+
+The owner sees, adds, edits, duplicates and archives mix designs on the web. Issue #151, roadmap #145. Web side of #17.
+
+## Specs
+
+- S1. Issue #151: "The mix design editor with its lines and units, through `save_mix_design`."
+- S2. The list, the detail and the editor are drawn for the desktop before they are built, because `design/admin-desktop/` draws only the editor of the setup wizard (L1).
+- S3. The rules are the ones of the mobile app and the database (`odd/tasks/costs-mix-designs.md`): a name unique in the company, archived ones included; f'c, slump and TMA as stored today; 1 to 50 lines, one per material, in the material's own unit; exact text quantities.
+- S4. The editor is a full page. A line is added from the materials that the mix design does not have yet (L1).
+- S5. Before a save of an existing mix design, the panel reads it again. When it changed since the form opened, for example from the phone, the panel says so and asks before it writes over it (L1). No SQL change: a change in the moment between that read and the save is still lost.
+- S6. A save that ends with no answer reads the mix design again before the panel reports a failure, as S8 of `admin-costs-screens.md` does for prices.
+- S7. A half-typed form is never lost by accident: leaving asks first, and coming back to the tab does not reset it.
+- S8. Archiving can be undone. A mix design cannot be deleted.
+- S9. No cost per m³ and no place for it: it waits for the partners (#15 question 10, ADR 0007).
+- S10. Inicio links the active mix designs to the list, and no longer says that they are entered in the app.
+- S11. The mix design calls move to `packages/costs` with no change in behavior.
+- Out of scope: the setup wizard, in its own issue (L1).
+
+## Tasks
+
+| ID  | Specs           | What                                              | Route  | Commit |
+| --- | --------------- | ------------------------------------------------- | ------ | ------ |
+| T1  | S11             | Move the mix design calls to `packages/costs`     | inline |        |
+| T2  | S2, S4          | Draw the list, the detail and the editor          | worker |        |
+| T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker |        |
+| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker |        |
+
+One pull request per task. T3 and T4 wait for the maintainer's choice on T2.
+
+## Log
+
+- L1 (2026-12-22): Maintainer, to the plan of drawing first, the editor as a full page, lines added from the missing materials, a warning when the mix design changed somewhere else, and the wizard in its own issue: "somos mvp, digo, queremos dar una buena impresion eso es importantisimo, pero ahorita seria 'entre comillas' perder tiempo en querrer dejar un panel esteticamenet impresionante, en mi caso funciona como esta, y para no perder tiempo mejor empeuza con lo de las mezclas"
