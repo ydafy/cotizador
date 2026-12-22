@@ -79,6 +79,13 @@
       "tradeoff": "La receta a la izquierda y los insumos que todavía no tiene a la derecha, siempre a la vista y por tipo: un clic agrega el insumo y pone el foco en su cantidad; a cambio, la lista ocupa un tercio del ancho aun para corregir un número, tiene su propio desplazamiento y a 1024 px aprieta.",
       "width": 1440,
       "height": 6880
+    },
+    {
+      "file": "12-mezclas-por-resistencia.html",
+      "title": "Mezclas agrupadas por f'c",
+      "tradeoff": "La misma tabla de 09 con el f'c en grande una vez por grupo, el aviso de precio bajo el nombre y casi sin líneas: se encuentra la resistencia de lejos y se comparan juntas las mezclas iguales; a cambio, ocupa más alto y con una sola mezcla por f'c el grupo no aporta.",
+      "width": 1440,
+      "height": 6500
     }
   ]
 }
