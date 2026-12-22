@@ -145,17 +145,20 @@ const detail = (
     />,
   );
 
-const text = (html: string) =>
-  html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+/** The words between the tags, with `gap` in the place of each tag. */
+const textIn = (html: string, gap = '') =>
+  html
+    .split('<')
+    .map((part) => part.slice(part.indexOf('>') + 1))
+    .join(gap);
+const text = (html: string) => textIn(html, '|').replace(/\|+/g, '|');
 const unescaped = (html: string) => html.replaceAll('&#x27;', "'");
 /** The cells of each row of the table, the head first. */
 const rows = (html: string) =>
   [...html.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/g)].map(([, row = '']) =>
     [...row.matchAll(/<(?:th|td)\b[^>]*>(.*?)<\/(?:th|td)>/g)].map(
       ([, cell = '']) =>
-        unescaped(cell.replace(/<[^>]+>/g, ' '))
-          .replace(/\s+/g, ' ')
-          .trim(),
+        unescaped(textIn(cell, ' ')).replace(/\s+/g, ' ').trim(),
     ),
   );
 const radios = (html: string) =>
@@ -166,15 +169,8 @@ const radios = (html: string) =>
   ].map(([, checked, label]) => [label, checked === 'true']);
 const buttons = (html: string) =>
   [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/g)].map(([, inner = '']) =>
-    inner.replace(/<[^>]+>/g, ''),
+    textIn(inner),
   );
-
-/** The words between the tags. */
-const textIn = (html: string) =>
-  html
-    .split('<')
-    .map((part) => part.slice(part.indexOf('>') + 1))
-    .join('');
 
 /** The links that look like buttons, with where they go. */
 const actions = (html: string) =>
@@ -242,7 +238,7 @@ describe('the list', () => {
     const textOf = (id: string) => {
       const [, tag, inner = ''] =
         new RegExp(`<(\\w+)[^>]* id="${id}"[^>]*>(.*?)</\\1>`).exec(html) ?? [];
-      return tag && unescaped(inner.replace(/<[^>]+>/g, ''));
+      return tag && unescaped(textIn(inner));
     };
     expect(
       [...html.matchAll(/<a[^>]*aria-describedby="([^"]*)"[^>]*>/g)].map(
