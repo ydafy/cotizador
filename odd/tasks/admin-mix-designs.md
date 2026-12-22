@@ -21,12 +21,13 @@ The owner sees, adds, edits, duplicates and archives mix designs on the web. Iss
 
 ## Tasks
 
-| ID  | Specs           | What                                              | Route  | Commit            |
-| --- | --------------- | ------------------------------------------------- | ------ | ----------------- |
-| T1  | S11             | Move the mix design calls to `packages/costs`     | inline | 6dca189           |
-| T2  | S2, S4          | Draw the list, the detail and the editor          | worker | 8483fac           |
-| T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker | this pull request |
-| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker |                   |
+| ID  | Specs           | What                                              | Route  | Commit  |
+| --- | --------------- | ------------------------------------------------- | ------ | ------- |
+| T1  | S11             | Move the mix design calls to `packages/costs`     | inline | 6dca189 |
+| T2  | S2, S4          | Draw the list, the detail and the editor          | worker | 8483fac |
+| T3  | S3, S8, S9, S10 | The list and the detail, with archive and restore | worker | 8d47c31 |
+| T4  | S3 to S7        | The editor: new, edit and duplicate               | worker |         |
+| T5  | S2              | The list grouped by f'c (L4)                      | worker |         |
 
 One pull request per task. T3 and T4 wait for the maintainer's choice on T2.
 
@@ -35,3 +36,5 @@ One pull request per task. T3 and T4 wait for the maintainer's choice on T2.
 - L1 (2026-12-22): Maintainer, to the plan of drawing first, the editor as a full page, lines added from the missing materials, a warning when the mix design changed somewhere else, and the wizard in its own issue: "somos mvp, digo, queremos dar una buena impresion eso es importantisimo, pero ahorita seria 'entre comillas' perder tiempo en querrer dejar un panel esteticamenet impresionante, en mi caso funciona como esta, y para no perder tiempo mejor empeuza con lo de las mezclas"
 - L2 (2026-12-22): Maintainer, to directions A (table with a menu) and B (materials beside the recipe): "sin dudas master me gusta el 11, el b, se ve mas moderno y por lo que dices mas efeiciente asi que arranquemos con ese diseno". The list and the detail follow `09-mezclas-lista-y-detalle.html`: a table ordered by f'c, then slump, then name, and the detail in its own page. The dialogs and the answers of a save are frames 7 to 11 of `10-a-editor-en-tabla.html`, which do not depend on the direction.
 - L3 (2026-12-22): T3 built with the drawings of `09`. The drawing's note on frame 5 says that restoring also asks first, so it does. Until T4 two sentences run ahead of the panel: "Crea una nueva o restaura una archivada" in the list without active mix designs, and "para verlas o cambiarlas" on Inicio.
+- L4 (2026-12-22): After seeing the built list, the maintainer: "no estoy peleado con la tabla en si, si quieres conservamos el 80% de el disneo de la tabla pero le damos un rework para que se vea un porquito mas moderno". Drawn in `design/admin-desktop/12-mezclas-por-resistencia.html`. Of the blocks that grew with their group: "si se ve mejor [the ones of one size] ... me gusataria que quede centrado ojo que no aumente su tamano". Chosen: frames 5 and 6, still a table with the same order, where each f'c shows once in a block of one size, centered in the height of its group; a line separates the groups; the missing price goes under the name and the Avisos column goes away; each row ends in an arrow. "prfecto, ese es". Built after T4.
+- L5 (2026-12-22): T4 built with direction B. An archived mix design also offers Editar and Duplicar, as drawn, and its copy starts active. "Abrir la guardada" opens the detail of the stored version. After a save with no answer, a retry first looks for what the earlier one may have left, so it never makes a second mix design. T4 also carries the follow-ups of #228: a test for an answered archive whose next read fails, and neutral names for the shared CSS blocks.
