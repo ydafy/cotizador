@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import { formatCents, formatDecimalText, parsePesosToCents } from './amounts';
+import {
+  formatCents,
+  formatDecimalText,
+  parsePesosToCents,
+  sameDecimalText,
+} from './amounts';
 
 describe('formatCents', () => {
   test('shows whole cents as Mexican pesos with thousands and two decimals', () => {
@@ -95,5 +100,22 @@ describe('formatDecimalText', () => {
 
   test('text that is not a plain decimal is shown as it came', () => {
     expect(formatDecimalText('1e21')).toBe('1e21');
+  });
+});
+
+describe('sameDecimalText', () => {
+  test.each([
+    ['50', '50.000', true],
+    ['50.5', '50.500', true],
+    ['0.5', '00.5', true],
+    ['50', '50', true],
+    ['50', '42.5', false],
+    ['50', '500', false],
+    ['50', '50.001', false],
+    // A float would read both as the same number.
+    ['9007199254740992', '9007199254740993', false],
+  ])('%s and %s: %p', (a, b, same) => {
+    expect(sameDecimalText(a, b)).toBe(same);
+    expect(sameDecimalText(b, a)).toBe(same);
   });
 });

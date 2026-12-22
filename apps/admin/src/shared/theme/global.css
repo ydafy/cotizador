@@ -26,6 +26,17 @@
   /* and the code field, taller and spaced so the 6 digits read apart. */
   --admin-otp-min-height: 56px;
   --admin-otp-letter-spacing: 0.35em;
+  /* Material cards (design/admin-desktop/05-a-fichas-con-tendencia.html, 1d): the pill's icon, */
+  --admin-icon-size-xs: 14px;
+  /* the gap between an amount and its unit, tighter than space.xs, */
+  --admin-gap-xxs: 2px;
+  /* the price, between typography.heading and typography.title, */
+  --admin-card-price: 700 20px/1.1 var(--font-family-slab);
+  /* the trend drawing (trend-geometry.ts draws in the same units), */
+  --admin-trend-width: 140px;
+  --admin-trend-height: 32px;
+  /* and a text line of the loading cards. */
+  --admin-skeleton-line-height: 12px;
 }
 
 *,

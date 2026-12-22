@@ -280,6 +280,84 @@
   font-weight: var(--typography-button-font-weight);
 }
 
+.notice__text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+/* OptionGroup: chips of one choice. */
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.option {
+  --sillar-chamfer: var(--chamfer-s);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--admin-target-min-size);
+  padding: 0 var(--space-l);
+  color: var(--color-text-primary);
+  font: var(--typography-label);
+  letter-spacing: var(--typography-label-letter-spacing);
+  cursor: pointer;
+}
+
+.option:hover {
+  --sillar-fill: var(--color-surface-muted);
+}
+
+.option[data-checked],
+.option[data-checked]:hover {
+  --sillar-edge: var(--color-accent-border);
+  --sillar-fill: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* The focus ring sits on the accent fill, so it takes the text color. */
+.option[data-checked]:focus-visible {
+  outline-color: var(--color-on-accent);
+}
+
+.option .icon {
+  width: var(--admin-icon-size-s);
+  height: var(--admin-icon-size-s);
+}
+
+.option:not([data-checked]) .icon {
+  color: var(--color-warning);
+}
+
+/* A small status or kind label. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-m);
+  font: var(--typography-label-font-weight)
+    var(--typography-caption-font-size) / var(--typography-label-line-height)
+    var(--font-family-sans);
+  white-space: nowrap;
+}
+
+.pill--outline {
+  color: var(--color-text-secondary);
+  box-shadow: inset 0 0 0 var(--border-width-default) var(--color-border);
+}
+
+.pill--warning {
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
+
+.pill .icon {
+  width: var(--admin-icon-size-xs);
+  height: var(--admin-icon-size-xs);
+}
+
 .icon {
   display: inline-block;
   flex: none;

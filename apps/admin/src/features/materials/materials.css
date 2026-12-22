@@ -1,0 +1,223 @@
+/*
+ * Insumos (design/admin-desktop/05-a-fichas-con-tendencia.html, frames 1d and
+ * 1e). Values come from the variables of @cotizador/design-tokens/tokens.css;
+ * the --admin-* ones in src/shared/theme/global.css have no token yet.
+ */
+.materials {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  max-width: var(--layout-content-max-width);
+}
+
+.materials__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.materials__head .page__title {
+  margin: 0;
+}
+
+.materials__caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+.materials-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-l);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Below breakpoint.wide (materials-breakpoint.test.ts ties the width to the token). */
+@media (width < 1280px) {
+  .materials-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.materials-empty {
+  --sillar-chamfer: var(--chamfer-xl);
+  --sillar-edge: var(--color-divider);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  max-width: var(--layout-dialog-width);
+  padding: var(--space-l);
+}
+
+.materials-empty__title {
+  margin: 0;
+  font: var(--typography-title);
+  letter-spacing: var(--typography-title-letter-spacing);
+}
+
+/* A card. */
+.material-card {
+  --sillar-chamfer: var(--chamfer-xl);
+  --sillar-edge: var(--color-divider);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m);
+}
+
+.material-card__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.material-card__name {
+  margin: 0;
+  font: var(--typography-title-font-weight) var(--typography-body-font-size) /
+    var(--typography-title-line-height) var(--font-family-slab);
+  overflow-wrap: anywhere;
+}
+
+.material-card__price {
+  display: flex;
+  flex-direction: column;
+  gap: var(--admin-gap-xxs);
+  margin: 0;
+}
+
+.material-card__amount {
+  font: var(--admin-card-price);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.material-card__caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+.material-card__status {
+  margin: 0;
+}
+
+.material-card__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--admin-gap-xxs);
+  padding-top: var(--space-s);
+  border-top: var(--border-width-default) solid var(--color-divider);
+}
+
+.material-card__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--typography-caption);
+}
+
+.material-card__note--review {
+  color: var(--color-warning);
+  font-weight: var(--typography-button-font-weight);
+}
+
+.material-card__note .icon {
+  width: var(--admin-icon-size-s);
+  height: var(--admin-icon-size-s);
+}
+
+/* The trend. */
+.trend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--admin-gap-xxs);
+  width: var(--admin-trend-width);
+}
+
+/* The diamonds at the ends pass the edge of the box. */
+.trend svg {
+  display: block;
+  width: 100%;
+  height: var(--admin-trend-height);
+  overflow: visible;
+}
+
+.trend__past,
+.trend__scheduled {
+  fill: none;
+  stroke: var(--color-accent-text);
+  stroke-width: var(--border-width-strong);
+}
+
+.trend__scheduled {
+  stroke: var(--color-text-muted);
+}
+
+.trend__scheduled-point {
+  fill: var(--color-surface);
+  stroke: var(--color-text-muted);
+  stroke-width: var(--border-width-strong);
+}
+
+.trend__today {
+  stroke: var(--color-divider);
+  stroke-width: var(--border-width-default);
+}
+
+.trend__current {
+  fill: var(--color-accent-text);
+}
+
+.trend__axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font: var(--typography-caption-font-weight)
+    var(--typography-caption-font-size) / var(--typography-title-line-height)
+    var(--font-family-sans);
+}
+
+/* One price: its text on a flat line. */
+.trend-single {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-width: var(--admin-trend-width);
+  min-height: var(--admin-trend-height);
+  margin: 0;
+  border-bottom: var(--border-width-default) solid var(--color-divider);
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+/* Loading: still, with the shape of a card. */
+.material-card--loading {
+  gap: var(--space-m);
+}
+
+.skeleton-line {
+  height: var(--admin-skeleton-line-height);
+  background: var(--color-divider);
+}
+
+.skeleton-line--long {
+  width: 70%;
+}
+
+.skeleton-line--medium {
+  width: 50%;
+}
+
+.skeleton-line--short {
+  width: 30%;
+}
+
+.skeleton-line--trend {
+  width: var(--admin-trend-width);
+  height: var(--admin-trend-height);
+}

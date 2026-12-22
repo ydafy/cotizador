@@ -15,6 +15,8 @@ import '@/shared/ui/primitives.css';
 import '@/app/shell/shell.css';
 // oxlint-disable-next-line import/no-unassigned-import -- side-effect module
 import '@/features/auth/auth.css';
+// oxlint-disable-next-line import/no-unassigned-import -- side-effect module
+import '@/features/materials/materials.css';
 
 import { reactErrorHandler } from '@sentry/react';
 import { StrictMode } from 'react';

@@ -5,6 +5,7 @@ import { Button } from './button';
 import { Icon } from './icon';
 import { LinkButton } from './link-button';
 import { Notice } from './notice';
+import { OptionGroup } from './option-group';
 import { TextField } from './text-field';
 
 /** The attributes of the first `<tag>` in `html`, as a name-to-value map. */
@@ -155,6 +156,36 @@ describe('TextField', () => {
   });
 });
 
+describe('OptionGroup', () => {
+  test('is a labelled radio group with one option checked', () => {
+    const html = renderToStaticMarkup(
+      <OptionGroup
+        label="Filtrar insumos"
+        value="b"
+        options={[
+          { value: 'a', label: 'Todos · 2' },
+          { value: 'b', label: 'Para revisar · 1', icon: 'warn' },
+        ]}
+        onChange={() => undefined}
+      />,
+    );
+    const group = attributesOf(html, 'div');
+    expect(group.role).toBe('radiogroup');
+    expect(group['aria-label']).toBe('Filtrar insumos');
+    const radios = [
+      ...html.matchAll(/<span([^>]*role="radio"[^>]*)>(.*?)<\/span>/g),
+    ].map(([, attributes = '', inner = '']) => ({
+      text: inner.replace(/<[^>]+>/g, ''),
+      checked: /aria-checked="(\w+)"/.exec(attributes)?.[1],
+      icon: inner.includes('<svg'),
+    }));
+    expect(radios).toEqual([
+      { text: 'Todos · 2', checked: 'false', icon: false },
+      { text: 'Para revisar · 1', checked: 'true', icon: true },
+    ]);
+  });
+});
+
 describe('Notice', () => {
   test('danger shows its title and body in a chamfered block', () => {
     const html = renderToStaticMarkup(
@@ -170,6 +201,19 @@ describe('Notice', () => {
     );
     expect(html).toContain('Revisa tu conexión.');
     expect(attributesOf(html, 'svg')['aria-hidden']).toBe('true');
+  });
+
+  test('an action sits after the text, in the same block', () => {
+    const html = renderToStaticMarkup(
+      <Notice
+        tone="danger"
+        title="No pudimos actualizar la lista"
+        action={<Button>Reintentar</Button>}
+      >
+        Revisa tu conexión.
+      </Notice>,
+    );
+    expect(html).toMatch(/Revisa tu conexión\.<\/div><button[^>]*>Reintentar/);
   });
 
   test('info has its own tone and no role unless one is given', () => {
