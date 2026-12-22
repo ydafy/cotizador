@@ -7,6 +7,13 @@ import { z } from 'zod';
 
 import type { MixDesign, MixDesignLine } from './mix-design-rows';
 
+// The contract's values and types that the form's fields need, for an app that
+// does not depend on the contracts.
+export {
+  MIX_DESIGN_MAX_LINES,
+  type MixDesignInput,
+} from '@cotizador/contracts/mix-designs';
+
 /** The messages of the form's fields: the keys under mixDesigns.formErrors in es-MX.json. */
 export const MIX_DESIGN_FIELD_ERRORS = [
   'nameRequired',

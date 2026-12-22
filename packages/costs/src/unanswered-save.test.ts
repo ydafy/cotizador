@@ -4,13 +4,15 @@ import {
   newMaterialInput,
   newMaterialPriceInput,
 } from '@cotizador/contracts/materials';
+import { mixDesignInput } from '@cotizador/contracts/mix-designs';
 
 import type { Material, MaterialPrice } from './material-rows';
-import type { MixDesign } from './mix-design-rows';
+import type { MixDesign, MixDesignLine } from './mix-design-rows';
 import {
   materialNameKey,
   unansweredArchive,
   unansweredMaterialSave,
+  unansweredMixDesignSave,
   unansweredPriceSave,
 } from './unanswered-save';
 
@@ -183,5 +185,73 @@ describe('an archive or a restore with no answer (odd/tasks/admin-mix-designs.md
 
   test('a read that failed too leaves it unknown', () => {
     expect(unansweredArchive(true, null)).toEqual({ kind: 'unknown' });
+  });
+});
+
+const sentMix = mixDesignInput.parse({
+  name: ' Losa 250 ',
+  strength_kg_cm2: '250',
+  slump_cm: '12',
+  max_aggregate_size_mm: '19',
+  lines: [{ material_id: SAND, quantity_per_m3: '815.5', quantity_unit: 'kg' }],
+});
+const lineOf = (mixDesignId: string, quantityPerM3: string): MixDesignLine => ({
+  id: `line-${mixDesignId}`,
+  mixDesignId,
+  materialId: SAND,
+  quantityPerM3,
+});
+const OTHER = 'another';
+
+describe('a mix design saved with no answer (odd/tasks/admin-mix-designs.md, S6)', () => {
+  const stored = (changes: Partial<MixDesign> = {}, quantity = '815.500') => ({
+    mixes: [
+      { ...mix(null), id: OTHER, name: 'Losa' },
+      { ...mix(null), ...changes },
+    ],
+    lines: [lineOf(OTHER, '1'), lineOf(CEMENT, quantity)],
+  });
+
+  test.each([
+    ['a new one', null],
+    ['an edit', CEMENT],
+  ])('%s stored as it was sent is saved, with its own lines', (_label, id) => {
+    expect(unansweredMixDesignSave(sentMix, id, stored())).toEqual({
+      kind: 'saved',
+      row: { mix: mix(null), lines: [lineOf(CEMENT, '815.500')] },
+    });
+  });
+
+  test.each<[string, ReturnType<typeof stored>]>([
+    ['a quantity', stored({}, '815.501')],
+    ["another f'c", stored({ strengthKgCm2: '300' })],
+    ['the name in other case', stored({ name: 'LOSA 250' })],
+    ['archived', stored({ archivedAt: '2026-12-22T15:00:00+00:00' })],
+  ])('a name with other content belongs to another one: %s', (_label, rows) => {
+    expect(unansweredMixDesignSave(sentMix, null, rows)).toEqual({
+      kind: 'taken',
+    });
+  });
+
+  test('an edit that is still something else is not saved', () => {
+    expect(unansweredMixDesignSave(sentMix, CEMENT, stored({}, '1'))).toEqual({
+      kind: 'notSaved',
+    });
+  });
+
+  test('an edit of an archived one is saved, for it stays archived', () => {
+    const archivedAt = '2026-12-22T15:00:00+00:00';
+    expect(
+      unansweredMixDesignSave(sentMix, CEMENT, stored({ archivedAt })),
+    ).toMatchObject({ kind: 'saved', row: { mix: { archivedAt } } });
+  });
+
+  test('no mix design with that name is not saved, and no read is unknown', () => {
+    expect(
+      unansweredMixDesignSave(sentMix, null, stored({ name: 'Losa 251' })),
+    ).toEqual({ kind: 'notSaved' });
+    expect(unansweredMixDesignSave(sentMix, null, null)).toEqual({
+      kind: 'unknown',
+    });
   });
 });
