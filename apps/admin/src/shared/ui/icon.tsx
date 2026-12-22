@@ -56,6 +56,7 @@ const PATHS = {
     </>
   ),
   cal: <path d="M3 5h14v12H3zM3 8.5h14M7 3v4M13 3v4" strokeWidth="1.6" />,
+  plus: <path d="M10 3v14M3 10h14" strokeWidth="2" />,
   x: <path d="M4.5 4.5l11 11M15.5 4.5l-11 11" strokeWidth="2" />,
   check: <path d="M3 10.5l4.5 4.5L17 5" strokeWidth="2" />,
   hist: (

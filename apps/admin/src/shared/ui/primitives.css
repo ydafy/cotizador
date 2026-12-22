@@ -100,8 +100,9 @@
   outline-color: var(--color-on-action);
 }
 
-.button:disabled,
-.button:disabled:hover {
+/* Also one that keeps the focus while it is disabled. */
+.button[data-disabled],
+.button[data-disabled]:hover {
   --sillar-edge: var(--color-divider);
   --sillar-fill: var(--color-surface-muted);
   color: var(--color-text-muted);
@@ -177,7 +178,9 @@
   border: var(--border-width-focus) solid var(--color-focus);
 }
 
-.field__box--invalid {
+/* The error stays in sight while the field has the focus, with its thicker border. */
+.field__box--invalid,
+.field__box--invalid:focus-within {
   border-color: var(--color-danger);
 }
 
@@ -190,6 +193,12 @@
 .field__prefix .icon {
   width: var(--admin-icon-size-m);
   height: var(--admin-icon-size-m);
+}
+
+.field__suffix {
+  flex: none;
+  color: var(--color-text-secondary);
+  font: var(--typography-body);
 }
 
 .field__input {
@@ -222,6 +231,7 @@
 .field__error {
   display: flex;
   align-items: flex-start;
+  margin: 0;
   gap: var(--space-xs);
   color: var(--color-danger);
   font: var(--typography-caption);
@@ -248,6 +258,10 @@
 
 .notice--danger {
   --notice-tone: var(--color-danger);
+}
+
+.notice--success {
+  --notice-tone: var(--color-success);
 }
 
 .notice--info {
@@ -415,6 +429,69 @@
   padding: var(--space-xl);
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+/* The link back, as tall as any target without moving the title down. */
+.side-panel__heading > .link-button {
+  align-self: flex-start;
+  margin-block: calc(-1 * var(--space-s));
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.side-panel__status {
+  flex: none;
+}
+
+.side-panel__status > * {
+  margin: var(--space-l) var(--space-xl) 0;
+}
+
+.side-panel__foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: var(--space-s);
+  padding: var(--space-m) var(--space-xl);
+  border-top: var(--border-width-default) solid var(--color-divider);
+}
+
+/* ConfirmDialog: centered over the page and its panel, below the top bar. */
+.dialog-viewport {
+  position: fixed;
+  inset: var(--layout-header-height) 0 0 var(--shell-nav-width);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xl);
+}
+
+.dialog {
+  --sillar-chamfer: var(--chamfer-xl);
+  --sillar-border: var(--border-width-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  width: var(--layout-dialog-width);
+  max-width: 100%;
+  padding: var(--space-xl);
+}
+
+.dialog__title {
+  margin: 0;
+  font: var(--typography-title);
+  letter-spacing: var(--typography-title-letter-spacing);
+}
+
+.dialog__message {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-s);
 }
 
 /* A small status or kind label. */

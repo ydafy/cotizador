@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { Button } from './button';
+import { ChoiceField } from './choice-field';
+import { DateField } from './date-field';
 import { Icon } from './icon';
 import { LinkButton } from './link-button';
 import { Notice } from './notice';
@@ -153,6 +155,82 @@ describe('TextField', () => {
     );
     expect(html.indexOf('<svg')).toBeLessThan(html.indexOf('<input'));
     expect(html).toContain('<span class="field__prefix" aria-hidden="true">');
+  });
+});
+
+describe('a field with its unit and its error', () => {
+  test('the text after the input is part of its description', () => {
+    const html = renderToStaticMarkup(
+      <TextField
+        id="density"
+        label="Densidad"
+        suffix="kg/m³"
+        hint="Opcional"
+      />,
+    );
+    const input = attributesOf(html, 'input');
+    const [suffixId = '', hintId = ''] = (
+      input['aria-describedby'] ?? ''
+    ).split(' ');
+    expect(elementWithId(html, suffixId)).toContain('kg/m³');
+    expect(elementWithId(html, hintId)).toContain('Opcional');
+    expect(html.indexOf('<input')).toBeLessThan(html.indexOf('kg/m³'));
+  });
+
+  test('a choice names its group and points to its hint and its error', () => {
+    const html = renderToStaticMarkup(
+      <ChoiceField
+        id="unit"
+        label="Unidad en la mezcla"
+        hint="La usan tus mezclas."
+        error="Elige kg o litros."
+        value=""
+        options={[
+          { value: 'kg', label: 'kg' },
+          { value: 'l', label: 'litros' },
+        ]}
+        onChange={() => undefined}
+      />,
+    );
+    const group = Object.fromEntries(
+      [
+        ...(/<div[^>]*role="radiogroup"[^>]*>/.exec(html)?.[0] ?? '').matchAll(
+          /([\w-]+)="([^"]*)"/g,
+        ),
+      ].map(([, name = '', value = '']) => [name, value]),
+    );
+    expect(elementWithId(html, group['aria-labelledby'] ?? '')).toContain(
+      'Unidad en la mezcla',
+    );
+    expect(group['aria-invalid']).toBe('true');
+    const [hintId = '', errorId = ''] = (group['aria-describedby'] ?? '').split(
+      ' ',
+    );
+    expect(elementWithId(html, hintId)).toContain('La usan tus mezclas.');
+    expect(elementWithId(html, errorId)).toContain('Elige kg o litros.');
+    expect(html).toContain('role="alert"');
+    // Nothing is chosen yet.
+    expect(html).not.toContain('aria-checked="true"');
+  });
+
+  test('a date is a native date field, described by the date in words', () => {
+    const html = renderToStaticMarkup(
+      <DateField
+        id="from"
+        label="Aplica desde"
+        words="Desde el 1 ene 2027"
+        hint="Puede ser futura."
+        value="2027-01-01"
+        onChange={() => undefined}
+      />,
+    );
+    const input = attributesOf(html, 'input');
+    expect(input).toMatchObject({ type: 'date', value: '2027-01-01' });
+    const [wordsId = '', hintId = ''] = (input['aria-describedby'] ?? '').split(
+      ' ',
+    );
+    expect(elementWithId(html, wordsId)).toContain('Desde el 1 ene 2027');
+    expect(elementWithId(html, hintId)).toContain('Puede ser futura.');
   });
 });
 

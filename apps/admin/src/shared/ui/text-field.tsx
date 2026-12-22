@@ -12,8 +12,10 @@ export interface TextFieldProps extends Omit<
   hint?: ReactNode;
   /** Marks the field invalid and is announced as an alert. */
   error?: ReactNode;
-  /** An icon at the start of the field, such as the phone. */
+  /** An icon or a symbol at the start of the field, such as the phone. */
   prefix?: ReactNode;
+  /** The text at its end, such as the unit, read as part of its description. */
+  suffix?: ReactNode;
 }
 
 /**
@@ -27,17 +29,19 @@ export function TextField({
   hint,
   error,
   prefix,
+  suffix,
   ...inputProps
 }: TextFieldProps) {
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
+  const suffixId = `${inputId}-suffix`;
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
   // An empty string is no error, like null, undefined and false.
   const invalid =
     error !== undefined && error !== null && error !== false && error !== '';
   const describedBy =
-    [hint ? hintId : null, invalid ? errorId : null]
+    [suffix ? suffixId : null, hint ? hintId : null, invalid ? errorId : null]
       .filter(Boolean)
       .join(' ') || undefined;
   return (
@@ -58,6 +62,11 @@ export function TextField({
           aria-invalid={invalid ? true : undefined}
           aria-describedby={describedBy}
         />
+        {suffix ? (
+          <span id={suffixId} className="field__suffix">
+            {suffix}
+          </span>
+        ) : null}
       </div>
       {hint ? (
         <Field.Description id={hintId} className="field__hint">
