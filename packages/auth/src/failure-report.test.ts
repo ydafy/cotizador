@@ -22,6 +22,18 @@ describe('describeFailure', () => {
     });
   });
 
+  test('never holds a URL, which can carry a short token', () => {
+    const error = Object.assign(
+      new Error(
+        'upstream https://ref.supabase.co/auth/v1/token?refresh_token=abc123def456 failed',
+      ),
+      { status: 503 },
+    );
+    expect(describeFailure('refresh', error).message).toBe(
+      'upstream [url] failed',
+    );
+  });
+
   test('never holds a phone number or a token', () => {
     const error = Object.assign(
       new Error(

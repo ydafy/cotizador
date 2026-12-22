@@ -20,10 +20,11 @@ const errorShape = z.object({
 
 const MAX_MESSAGE = 200;
 
-// Phone numbers in any grouping, JWTs, and long opaque strings (refresh tokens,
+// URLs, phone numbers in any grouping, JWTs, and long opaque strings (refresh tokens,
 // keys) never leave the device.
 const redact = (text: string): string =>
   text
+    .replace(/https?:\/\/\S+/gi, '[url]')
     .replace(/eyJ[\w-]*\.[\w-]*\.[\w-]*/g, '[token]')
     .replace(/[A-Za-z0-9_-]{24,}/g, '[token]')
     .replace(/\+?\d[\d\s().-]{2,}\d/g, '[number]')
@@ -31,7 +32,7 @@ const redact = (text: string): string =>
 
 /**
  * The safe parts of a failure: the step, the error's name, HTTP status and
- * code, and its message with every phone number and token removed.
+ * code, and its message with every URL, phone number and token removed.
  */
 export const describeFailure = (
   step: AuthStep,

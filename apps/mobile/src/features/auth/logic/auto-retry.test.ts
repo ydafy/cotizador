@@ -164,6 +164,18 @@ describe('checkSchedule', () => {
     screen.nextAfter(5_000);
   });
 
+  // On Android a pause that ended in the background fires right on return.
+  test('a return drops the planned check at once, before its own check starts', () => {
+    let asked = 0;
+    const schedule = checkSchedule(() => {
+      asked += 1;
+    });
+    schedule.answered(null, offline);
+    schedule.restart();
+    jest.advanceTimersByTime(60_000);
+    expect(asked).toBe(0);
+  });
+
   test('a check that succeeds ends the retries', () => {
     for (const result of [member, { kind: 'no-membership' } as const]) {
       const { answer, nextAfter, nothingPlanned } = app();

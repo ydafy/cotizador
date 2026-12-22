@@ -58,6 +58,7 @@ export const checkSchedule = (ask: () => void, random = Math.random) => {
     cancel,
     /** The user asked, returned or left: the pauses and the repeat start over. */
     restart: (): void => {
+      cancel();
       failures = 0;
       automatic = false;
     },

@@ -24,3 +24,5 @@ Closes issue #229: the follow-ups of the session work in `odd/tasks/session-resu
 ## Log
 
 - L1 (2026-12-22): Maintainer's words, passed on by another session before going to sleep: "que sigan lo mas que pudan si necesidad de pregunatre algo". This session took #229 because it finishes the work of #108.
+- L2 (2026-12-22): Independent verify of `d4ec836`: no sequence leaves the access screen without a next check. It found one race, fixed: a planned check whose pause ended in the background could fire right on return and take the place of the return's own check. The reports also drop URLs now, because the new `refresh` report can carry a gateway's message.
+- L3 (2026-12-22): Android emulator, Expo Go, `d4ec836`, with the membership function broken on the local stack: a failed silent check was repeated once after 15.1 s and the quote stayed; the access screen checked again after 4.8, 9.0 and 18.6 s, and entered by itself once the function was back.
