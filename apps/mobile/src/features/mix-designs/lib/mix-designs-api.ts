@@ -33,7 +33,7 @@ import { z } from 'zod';
 
 import type { Database } from '@cotizador/db-types';
 
-import { readAllPages } from '@/shared/supabase/read-all-pages';
+import { readAllPages } from '@cotizador/costs/read-all-pages';
 import type { AppSupabaseClient } from '@/shared/supabase/types';
 
 export type MixDesignFailure = {
@@ -102,7 +102,7 @@ const isFailure = (value: unknown): value is MixDesignFailure =>
 
 /**
  * The company's materials and the dates of their prices, page by page past
- * the API's row cap (shared/supabase/read-all-pages).
+ * the API's row cap (@cotizador/costs/read-all-pages).
  */
 const readMaterials = async (
   client: AppSupabaseClient,

@@ -25,7 +25,7 @@ import { TextField } from '@/shared/ui/text-field';
 import { UnitField } from '@/shared/ui/unit-field';
 import type { SubmitGuard } from '@/shared/submit-guard';
 
-import type { MaterialFailure } from '../lib/materials-api';
+import type { MaterialFailure } from '@cotizador/costs/materials-api';
 
 /**
  * The new material form (S3): name, kind, the unit in a mix, and an optional

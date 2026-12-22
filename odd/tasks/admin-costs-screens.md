@@ -1,0 +1,38 @@
+# Admin costs screens (#150)
+
+Status: active
+
+The owner sees materials and their price history on the web, and adds materials and prices. Issue #150, roadmap #145. Web side of #17.
+
+## Specs
+
+- S1. Issue #150: "Part of #145, web side of #17. Materials and their price history (append-only, prices before IVA, per ADR 0004). This is the minimal v1 panel: the owner enters prices from the web."
+- S2. Insumos (`design/admin-desktop/05-a-fichas-con-tendencia.html`, frames 1d and 1e): "one grid of compact cards, four per row at 1280 px, filter chips Todos, Para revisar and one per kind, no search field in the page". Three per row at 1024 px.
+- S3. The drawer with the timeline history (05-a, frames 2, 2b and 2c): "a long history expands in place by year, no modal". A link opens it and Back closes it.
+- S4. "'Para revisar' counts prices older than 90 days plus materials without a price; 90 days is a provisional default (S13). Changes between prices show in pesos, never as a percentage."
+- S5. A change shows only between two prices with the same purchase unit, and for bags the same kg. Otherwise the history says "Cambió la unidad de compra", with no amount, and the trend starts at the current unit (L2). No conversion, because no partner gave a rule (ADR 0007).
+- S6. The trend is a step line over real time, because a price holds until the next one. It has a text alternative.
+- S7. New price and new material forms (`02-lista-y-panel-lateral.html`, frames 3 to 6) and the empty, loading and error states. "One price at a time; entering several at once is #163."
+- S8. A save that ends with no answer may have reached the server. The panel reads the prices again before it reports a failure: the same price on that day counts as saved, and a different one shows the duplicate date message.
+- S9. Inicio (`07-inicio.html`) shows "Necesita tu atención" for missing prices, as the mobile app does, and not the setup card once a company has an active mix design (L2).
+- S10. The list reads again when the owner comes back to the browser tab, because prices also change from the phone.
+- S11. The materials calls move to `packages/costs` with no change in behavior. A connection error in a browser shows the network message, and a test proves it.
+- Out of scope: the setup wizard (goes with #151) and the Ctrl K palette (L2).
+
+## Tasks
+
+| ID  | Specs               | What                                                       | Route  | Commit |
+| --- | ------------------- | ---------------------------------------------------------- | ------ | ------ |
+| T1  | S11                 | Move the materials calls and paging to `packages/costs`    | inline |        |
+| T2  | S2, S4, S5, S6, S10 | Rules (review, change, trend), the Insumos grid and states | worker |        |
+| T3  | S3, S5              | The drawer with the history                                | worker |        |
+| T4  | S7, S8              | New price and new material forms                           | worker |        |
+| T5  | S9                  | Inicio                                                     | worker |        |
+
+One pull request for T1, one for T2 and T3, one for T4 and one for T5.
+
+## Log
+
+- L1 (2026-12-21): Maintainer, asked whether to start #150 after #149: "si master todo luce bien, veo detalles que todavia creo que podemos refinar pero en geenral pasa, no os despitemos saco un 9/10, asi que podemos seguir, ya cuando tegamos como que todo listo ahi si hacemos como una sesio para los detalles, pero en geeral bien"
+- L2 (2026-12-22): Maintainer, to the plan of four pull requests, the wizard and the palette left for later, "Cambió la unidad de compra" with no amount when the unit changes, and "Necesita tu atención" on Inicio instead of the setup card coming back: "no dale asi master, tu dale"
+- L3 (2026-12-22): Research. The existing grants and policies cover every read and insert, so no SQL changes. The TanStack Router cache is enough for this size, so no query library. postgrest-js answers a failed request with status 0 in every browser, which `materialErrorKey` already maps to `network`; the note on #150 about browser wording applies only to thrown errors. Base UI has Dialog and Drawer. ADR 0008 names React Aria for date pickers, because a native date input shows the browser's locale, not es-MX.

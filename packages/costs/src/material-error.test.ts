@@ -74,6 +74,18 @@ describe('materialErrorKey', () => {
     ).toBe('timeout');
   });
 
+  // postgrest-js gives status 0 and the browser's own words (S11 of
+  // odd/tasks/admin-costs-screens.md): Chrome, Firefox and Safari.
+  test.each([
+    'TypeError: Failed to fetch',
+    'TypeError: NetworkError when attempting to fetch resource.',
+    'TypeError: Load failed',
+  ])('a failed connection in a browser is network: %s', (message) => {
+    expect(materialErrorKey('addPrice', { code: '', message }, 0)).toBe(
+      'network',
+    );
+  });
+
   test('anything else is unknown', () => {
     expect(
       materialErrorKey('load', { code: 'XX000', message: 'boom' }, 500),

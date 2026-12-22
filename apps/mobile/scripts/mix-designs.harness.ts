@@ -21,7 +21,7 @@ import { SQL } from 'bun';
 import { z } from 'zod';
 
 import { resolveMember, sendCode, verifyCode } from '@cotizador/auth/auth-api';
-import { addMaterial } from '../src/features/materials/lib/materials-api';
+import { addMaterial } from '@cotizador/costs/materials-api';
 import {
   loadMixDesign,
   loadMixDesigns,
