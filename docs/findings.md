@@ -6,6 +6,7 @@ How to record a bug, gap, idea, or vulnerability that is not part of the task yo
 
 Read the open issues related to the work and say which ones it covers. Related means any of:
 
+- its parent roadmap, the other sub-issues of that roadmap, and its relationships ("Relate two issues" has the command that reads them);
 - the issues the body of your issue names, and the ones that name it (its timeline);
 - the open issues with the same `area:*` label;
 - the open issues that name the same files, scripts, or commands, found by searching for each of them.
@@ -21,7 +22,47 @@ Pass `-R ydafy/cotizador`. Without it, `gh` can resolve another repository and r
 
 When an open issue changes the same code as your work, propose bundling it with the reason. The maintainer decides.
 
-When two issues are connected, leave at least a comment on each one that names the other, such as `Related to #<N>: <one line on how>`. Without that cross-reference, a fix can close one issue while a connected one stays open for months, and the next session loses the context.
+When two issues are connected, relate them as "Relate two issues" says. Without that link, a fix can close one issue while a connected one stays open for months, and the next session loses the context.
+
+## Relate two issues
+
+Record every connection as a GitHub relationship, not only as text. Both issues show it in **Relationships**, and an agent can read them with one query. Use every row that fits, because a roadmap item can also be blocked by or relate to another issue:
+
+| Connection                                                  | Record it as                                      |
+| ----------------------------------------------------------- | ------------------------------------------------- |
+| Both describe the same problem                              | Do not open the second one. Comment on the first. |
+| The issue is part of a roadmap's goal                       | Sub-issue of the roadmap (`addSubIssue`)          |
+| One cannot start or finish until the other closes           | Blocked by (`addBlockedBy`)                       |
+| They share code, a cause, or a decision                     | Relates to (`addRelatesTo`)                       |
+| It waits on someone outside the repository, not on an issue | The `blocked` label                               |
+
+If two open issues already describe the same problem, tell the maintainer which one to keep.
+
+Run the mutation for each row that fits. They do not need the relationship flags of newer `gh` versions:
+
+```bash
+id() { gh issue view "$1" -R ydafy/cotizador --json id --jq .id; }
+
+# <N> is a sub-issue of roadmap <parent>
+gh api graphql -f a="$(id <parent>)" -f b="$(id <N>)" -f query='mutation($a:ID!,$b:ID!){addSubIssue(input:{issueId:$a,subIssueId:$b}){issue{number}}}'
+# <N> is blocked by <M>
+gh api graphql -f a="$(id <N>)" -f b="$(id <M>)" -f query='mutation($a:ID!,$b:ID!){addBlockedBy(input:{issueId:$a,blockingIssueId:$b}){issue{number}}}'
+# <N> relates to <M>
+gh api graphql -f a="$(id <N>)" -f b="$(id <M>)" -f query='mutation($a:ID!,$b:ID!){addRelatesTo(input:{issueId:$a,relatedIssueId:$b}){issue{number}}}'
+```
+
+To undo one, use `removeSubIssue`, `removeBlockedBy`, or `removeRelatesTo` with the same input. For "Blocked by" and "Relates to", also comment on `<N>` with one line on how they connect, such as `Relates to #<M>: both change the price date field`. The relationship does not store a reason.
+
+Read the relationships of an issue:
+
+```bash
+gh api graphql -F n=<N> -f query='query($n:Int!){repository(owner:"ydafy",name:"cotizador"){issue(number:$n){
+  parent{number title} subIssues(first:100){nodes{number state title}}
+  blockedBy(first:50){nodes{number state title}} blocking(first:50){nodes{number state title}}
+  relatesTo(first:50){nodes{number state title}}}}}' --jq .data.repository.issue
+```
+
+"Relates to" is a GitHub preview. If its mutation fails, comment on both issues with the number of the other and say so in your report.
 
 ## Record a finding
 
@@ -33,7 +74,7 @@ A finding is a bug or gap that is not part of the task. Open a GitHub issue with
 4. Fill "Done when" with the check or behavior that proves the fix.
 5. Pick the priority and the area, as "Pick the priority and area" says.
 6. Decide whether it blocks the launch, as "Go-live" says.
-7. Comment on the related issues, as "Before you start an issue or a module" says.
+7. Attach it to its roadmap and relate it to the connected issues, as "Link an issue to its roadmap" and "Relate two issues" say.
 8. Cite the issue number in the feature's `## Log`.
 
 A bug that a user of the app reports goes in the Bug form the same way, with `bun run issue:new bug`.
@@ -92,7 +133,8 @@ An idea is a feature, tool, or process worth doing later. It is not a defect. Re
 3. Open the issue with `bun run issue:new idea`, as "Open an issue" says.
 4. Fill "When to revisit" with the moment or trigger that makes it worth doing, such as "before go-live" or "second company".
 5. Pick the priority and the area, as "Pick the priority and area" says.
-6. Tell the maintainer the issue number and cite it in the feature's `## Log`.
+6. Attach it to its roadmap and relate it to the connected issues, as "Link an issue to its roadmap" and "Relate two issues" say.
+7. Tell the maintainer the issue number and cite it in the feature's `## Log`.
 
 An idea blocks the launch only when it fixes something that meets the "Go-live" rule. Decide it the same way.
 
@@ -151,25 +193,31 @@ If the body of a Finding, Idea, or Bug loses its `### Priority` or `### Area` an
 
 ## Link an issue to its roadmap
 
-A Finding or an Idea that belongs to an open roadmap and does not name it gets fixed alone, or stays loose in the backlog.
+The roadmaps are the map of the work. An issue outside them gets fixed alone, or stays loose in the backlog.
 
-1. List the open roadmaps. Their parent issues have the `roadmap` label and titles that start with `[Idea] Roadmap:`:
+1. List the open roadmaps. Their parent issues have the `roadmap` label:
 
    ```bash
-   gh issue list -R ydafy/cotizador --state open --label roadmap --limit 200 --json number,title \
-     --jq '.[] | select(.title | startswith("[Idea] Roadmap:")) | "\(.number) \(.title)"'
+   gh issue list -R ydafy/cotizador --state open --label roadmap --limit 200
    ```
 
-2. For a roadmap whose goal covers the issue, read its items and find the one whose rule the issue breaks or whose work would fix it:
+   An empty list means that the command is wrong, not that no roadmap exists. Check it before you continue.
+
+2. For a roadmap whose goal covers the issue, read its items. One of them may already cover the issue, or connect with it:
 
    ```bash
    gh api --paginate repos/ydafy/cotizador/issues/<parent>/sub_issues --jq '.[] | "\(.number) \(.state) \(.title)"'
    ```
 
-3. If a roadmap owns the issue, add a line to its body: `Belongs to #<parent>, item #<item>`, or `Belongs to #<parent>` when no item owns it.
-4. After you open the issue, comment on the item that owns it, or on the parent when no item does, with the issue number and the rule it breaks.
+3. Attach the issue as a sub-issue of the most specific roadmap that covers it, as "Relate two issues" says. An issue has one parent. For example, an issue about the panel goes under the panel's roadmap, not under the pilot's.
+4. If an item of the roadmap connects with the issue, relate the two.
+5. If no roadmap covers it, comment `No roadmap: <reason>` on the issue and tell the maintainer. Do not open a roadmap without the maintainer's decision.
 
-Never attach a Finding or an Idea as a sub-issue of the roadmap. It is not a roadmap item, and it would count in the parent's progress.
+List the open issues without a parent, which include the top-level roadmaps:
+
+```bash
+gh issue list -R ydafy/cotizador --state open --search "no:parent-issue" --limit 200
+```
 
 ## Record a repeated agent mistake
 
