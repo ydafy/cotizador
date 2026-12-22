@@ -1,0 +1,37 @@
+# Session on resume and on an offline start
+
+Status: active
+
+Closes issue #108: the mobile app keeps a stored session when it starts with no network, checks the membership again when the user comes back, and fixes two leftovers of the sign-in work: English router screens and the phone input.
+
+## Specs
+
+- S1. Issue #108: "an offline start with a stored session waits for the network instead of signing out". The app tells the user that it cannot connect and goes on by itself when the network returns, with no new code.
+- S2. Issue #108: "The membership is re-checked when the app returns to the foreground and on a token refresh". The check is silent: the screen stays, so a half-written quote is not lost. A removed member leaves for the no-access screen, a changed role applies, and a check that fails, such as offline, keeps the member.
+- S3. Issue #108: "`_sitemap` is off in production and `+not-found` has Spanish copy".
+- S4. Issue #108: "the phone input refuses trailing characters and accepts or explains the old formats". The formats are `+52 1` and `044`, and `045`, its long-distance twin.
+- S5. What works today stays: a user with no stored session sees the sign-in screen at once, a sign-out and a session that Auth rejects end there too, and the admin panel does not change.
+
+## Design
+
+- **Why it signs out today.** With an expired access token and no network, auth-js retries for about 25 s and then reports `INITIAL_SESSION` with a null session. The session is still stored. The provider reads every null as signed out.
+- **Telling them apart.** `getSession()` answers a retryable error when a session is stored but cannot be refreshed, and no error when there is none. The provider asks it, outside the listener, only for a null `INITIAL_SESSION`.
+- **Trying again.** auth-js caches a failed refresh for 60 s per token, and no public call skips that cache. The app builds a new client instead, which reads the same storage with an empty cache. The old client is disposed first.
+- **No new status.** The state stays `loading` until Auth gives an answer, so the shared reducer and the admin keep their statuses. The loading screen adds the message after a few seconds.
+- **No retry button.** The client is already trying, so a button would do nothing the app is not doing.
+- **Silent check.** The reducer gains one event, `recheck`. It keeps what is on screen until the answer arrives.
+
+## Tasks
+
+| ID  | Specs  | Work                                                                                     | Route  | Commit |
+| --- | ------ | ---------------------------------------------------------------------------------------- | ------ | ------ |
+| T1  | S1, S5 | Keep a stored session through an offline start, and say so on the loading screen         | worker |        |
+| T2  | S2, S5 | Check the membership again on return to the foreground and on a token refresh            | worker |        |
+| T3  | S3     | Turn `_sitemap` off and add a `+not-found` screen in Spanish                             | inline |        |
+| T4  | S4     | Phone input: refuse other characters, accept `+52 1`, `044` and `045`                    | inline |        |
+| T5  | S1-S5  | Independent verify, Android check with airplane mode, Maestro, reviews, and pull request | inline |        |
+
+## Log
+
+- L1 (2026-12-22): Maintainer, asked whether to take #108 next: "si dale con el 108 master. luego cunado temrines cheoc lo de los skeletos pero no es de prioridad alta asi qeu conitnua".
+- L2 (2026-12-22): The issue splits its items by launch: items 2 (offline start) and 3 (router screens) before the pilot company uses the app, items 1 and 4 after. All four go here, because items 1 and 2 change the same provider.
