@@ -1,6 +1,7 @@
 /*
- * Mezclas, the list and the detail
- * (design/admin-desktop/09-mezclas-lista-y-detalle.html). Values come from the
+ * Mezclas: the list and the detail
+ * (design/admin-desktop/09-mezclas-lista-y-detalle.html), and the editor
+ * (11-b-editor-con-insumos-al-lado.html). Values come from the
  * variables of @cotizador/design-tokens/tokens.css; the --admin-* ones in
  * src/shared/theme/global.css have no token yet. The cards, the headings and
  * the covering links are in src/shared/ui/page-blocks.css.
@@ -101,16 +102,6 @@
   border-collapse: collapse;
 }
 
-/* The name of the table, for a screen reader. */
-.mix-table__caption {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .mix-table thead th {
   padding: var(--space-m);
   border-bottom: var(--border-width-default) solid var(--color-border);
@@ -175,7 +166,7 @@
   background: var(--color-surface-muted);
 }
 
-.mix-table--links tbody tr:has(.home-link:focus-visible) {
+.mix-table--links tbody tr:has(.cover-link:focus-visible) {
   outline: var(--border-width-focus) solid var(--color-focus);
 }
 
@@ -238,4 +229,217 @@
 
 .mix-skeleton-row:last-child {
   border-bottom: 0;
+}
+
+/* The editor: as tall as the main area, so its bar is always at the end. */
+.mix--editor {
+  max-width: none;
+  min-height: 100%;
+}
+
+/* On a wide window the bar crosses the whole area, and the rest does not. */
+.mix--editor > :not(.mix-form),
+.mix-form > :not(.mix-form__foot) {
+  max-width: var(--layout-content-max-width);
+}
+
+.mix-form {
+  /* Its bar goes over the recipe, and never over a panel or a question. */
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-xxl);
+}
+
+/* The recipe, and beside it the materials that it does not have. */
+.mix-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--admin-mix-pick-width);
+  align-items: start;
+  gap: var(--space-xl);
+}
+
+.mix-split__recipe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+  min-width: 0;
+}
+
+.mix-card {
+  --sillar-chamfer: var(--chamfer-xl);
+  --sillar-edge: var(--color-divider);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-l);
+}
+
+.mix-card > * {
+  margin: 0;
+}
+
+.mix-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-m);
+}
+
+.mix-fields > :first-child {
+  grid-column: 1 / -1;
+}
+
+.mix-table--draft {
+  table-layout: fixed;
+}
+
+.mix-table--draft thead th:nth-child(2) {
+  width: var(--admin-mix-quantity-width);
+}
+
+/* The button that removes a line. */
+.mix-table--draft thead th:nth-child(3) {
+  width: calc(var(--admin-target-min-size) + 2 * var(--space-m));
+}
+
+/* An error under a quantity leaves the name beside its field. */
+.mix-table--draft tbody > tr > * {
+  vertical-align: top;
+}
+
+.mix-table--draft .mix-table__name {
+  display: flex;
+  align-items: center;
+  min-height: var(--admin-target-min-size);
+}
+
+.mix-table--draft .field__input {
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+}
+
+/* It stays while the recipe scrolls, and scrolls on its own over the bar. */
+.mix-pick {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - var(--admin-mix-pick-around));
+}
+
+.mix-pick__card {
+  --sillar-chamfer: var(--chamfer-xl);
+  --sillar-edge: var(--color-divider);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-s);
+}
+
+.mix-pick__scroll {
+  /* The names for a screen reader stay inside it. */
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mix-pick__note {
+  margin: 0;
+  padding: var(--space-m);
+  color: var(--color-text-secondary);
+  font: var(--typography-body);
+}
+
+.mix-pick__kind {
+  margin: 0;
+  padding: var(--space-m) var(--space-m) var(--space-xs);
+  color: var(--color-text-secondary);
+  font: var(--typography-label-font-weight)
+    var(--typography-caption-font-size) / var(--typography-label-line-height)
+    var(--font-family-sans);
+}
+
+.mix-pick__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mix-pick__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  min-height: var(--admin-target-min-size);
+  padding: var(--space-xs) var(--space-m);
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: var(--typography-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mix-pick__item:hover {
+  background: var(--color-surface-muted);
+}
+
+.mix-pick__item:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+
+.mix-pick__item > .icon {
+  color: var(--color-accent-text);
+}
+
+.mix-pick__item:disabled,
+.mix-pick__item:disabled > .icon {
+  background: none;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.mix-pick__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mix-pick__unit {
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+/* The bar at the end of the main area, over the padding of the shell. */
+.mix-form__foot {
+  position: sticky;
+  bottom: calc(-1 * var(--space-xl));
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-s);
+  margin: auto calc(-1 * var(--space-xxl)) calc(-1 * var(--space-xl));
+  padding: var(--space-m)
+    max(
+      var(--space-xxl),
+      calc(100% - var(--layout-content-max-width) + var(--space-xxl))
+    )
+    var(--space-m) var(--space-xxl);
+  border-top: var(--border-width-default) solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+/* A field that takes the focus shows over the bar, and not under it. */
+.mix-form .field__input,
+.mix-form button {
+  scroll-margin-block: var(--space-xl)
+    calc(var(--admin-target-min-size) + 4 * var(--space-m));
+}
+
+/* Below breakpoint.wide (mix-designs-breakpoint.test.ts ties the width to the token). */
+@media (width < 1280px) {
+  .mix-split {
+    grid-template-columns: minmax(0, 1fr) var(--admin-mix-pick-width-narrow);
+  }
 }

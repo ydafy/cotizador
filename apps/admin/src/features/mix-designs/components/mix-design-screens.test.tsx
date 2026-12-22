@@ -169,6 +169,19 @@ const buttons = (html: string) =>
     inner.replace(/<[^>]+>/g, ''),
   );
 
+/** The links that look like buttons, with where they go. */
+const actions = (html: string) =>
+  [
+    ...html.matchAll(/<a\b[^>]*class="sillar button[^"]*"[^>]*>(.*?)<\/a>/g),
+  ].map(([link, inner = '']) => [
+    inner.replace(/<[^>]+>/g, ''),
+    /href="([^"]*)"/.exec(link)?.[1],
+  ]);
+const newLinks = (html: string) =>
+  actions(html)
+    .filter(([name]) => name === 'Nueva mezcla')
+    .map(([, href]) => href);
+
 describe('the list', () => {
   test("is a table by f'c and then slump, with what each one misses", () => {
     const html = list(read());
@@ -198,7 +211,14 @@ describe('the list', () => {
         ([, href]) => href,
       ),
     ).toEqual(['/mezclas/Firme', '/mezclas/Losa', '/mezclas/Trabe']);
-    expect(html.match(/<a\b/g)).toHaveLength(3);
+    // Those and the one of a new mix design.
+    expect(html.match(/<a\b/g)).toHaveLength(4);
+  });
+
+  test('offers a new one, also while it loads or fails', () => {
+    for (const state of [read(), LOADING, FAILED]) {
+      expect(newLinks(list(state))).toEqual(['/mezclas/nueva']);
+    }
   });
 
   test('the filter counts both sides and shows only the chosen one', () => {
@@ -237,13 +257,15 @@ describe('the list', () => {
     );
   });
 
-  test('with no mix designs it says what one is, and offers nothing yet', () => {
+  test('with no mix designs it says what one is, and offers the first one in the card', () => {
     const html = list(read([]));
     expect(html).toMatch(/<h2[^>]*>Aún no tienes mezclas<\/h2>/);
     expect(text(html)).toContain(
       '|Si te falta un insumo, agrégalo primero en Insumos.|',
     );
-    expect(html).not.toMatch(/<table|<button|<a\b|role="radio"/);
+    expect(newLinks(html)).toEqual(['/mezclas/nueva']);
+    expect(newLinks(html.slice(html.indexOf('<section')))).toHaveLength(1);
+    expect(html).not.toMatch(/<table|<button|role="radio"/);
   });
 
   test('with no materials either it starts by them', () => {
@@ -253,6 +275,7 @@ describe('the list', () => {
       /<a[^>]*href="\/insumos\?nuevo=insumo"[^>]*>Ir a Insumos<\/a>/,
     );
     expect(html).not.toContain('Aún no tienes mezclas');
+    expect(newLinks(html)).toEqual([]);
   });
 
   test('loading announces itself, with the shape of the table and no number', () => {
@@ -260,7 +283,7 @@ describe('the list', () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toMatch(/<output[^>]*>Cargando tus mezclas…<\/output>/);
     expect(html).toMatch(/aria-hidden="true"[^>]*>.*skeleton-line/);
-    expect(html).not.toMatch(/role="radio"|<caption|<a\b/);
+    expect(html).not.toMatch(/role="radio"|<caption/);
   });
 
   test('a first load that fails is an error, never an empty list', () => {
@@ -315,6 +338,10 @@ describe('the detail', () => {
     const html = detail(read(), 'Trabe');
     expect(html).toMatch(/<a[^>]*href="\/mezclas"[^>]*>.*?Mezclas<\/a>/);
     expect(buttons(html)).toEqual(['Archivar', 'Agregar precio']);
+    expect(actions(html)).toEqual([
+      ['Duplicar', '/mezclas/nueva?copia=Trabe'],
+      ['Editar', '/mezclas/Trabe/editar'],
+    ]);
     expect(html).not.toContain('Archivada');
     // S9: no cost, and no place for it.
     expect(html).not.toMatch(/\$|[Cc]osto/);
@@ -324,6 +351,7 @@ describe('the detail', () => {
     const html = detail(read(), 'Losa vieja');
     expect(html).toMatch(/class="pill pill--inverse"[^>]*>Archivada</);
     expect(buttons(html)).toEqual(['Restaurar']);
+    expect(actions(html).map(([name]) => name)).toEqual(['Duplicar', 'Editar']);
     expect(text(html)).toContain('|1 insumo por m³|');
   });
 
@@ -345,6 +373,7 @@ describe('the detail', () => {
       'status',
       '|Restauraste «Losa». Ya aparece de nuevo en tu lista de mezclas.|',
     ],
+    [{ kind: 'saved' }, 'status', '|Guardaste la mezcla Losa|'],
     [
       { kind: 'priceSaved', material: 'Aditivo' },
       'status',

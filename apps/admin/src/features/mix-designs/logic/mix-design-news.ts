@@ -6,6 +6,8 @@ import type { ArchiveError } from '../lib/archive-mix-design';
 export type MixDesignNews =
   | { kind: 'archived' }
   | { kind: 'restored' }
+  /** A new one, a copy or an edit. */
+  | { kind: 'saved' }
   | { kind: 'priceSaved'; material: string }
   | { kind: 'failed'; error: ArchiveError };
 

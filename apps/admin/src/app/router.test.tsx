@@ -108,6 +108,9 @@ describe('admin routes', () => {
   test.each([
     ['/mezclas', ['/_app/mezclas']],
     ['/mezclas/12', ['/_app/mezclas', '/_app/mezclas/$id']],
+    // Never the mix design "nueva".
+    ['/mezclas/nueva', ['/_app/mezclas', '/_app/mezclas/nueva']],
+    ['/mezclas/12/editar', ['/_app/mezclas', '/_app/mezclas/$id/editar']],
   ] as const)('%s renders Mezclas inside the app shell', async (path, own) => {
     expect(await matchedRouteIds(path)).toEqual({
       pathname: path,
@@ -254,6 +257,7 @@ describe('side navigation', () => {
     ['/mezclas', 'Mezclas'],
     ['/mezclas?ver=archivadas', 'Mezclas'],
     ['/mezclas/7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', 'Mezclas'],
+    ['/mezclas/nueva', 'Mezclas'],
   ])('at %s only %s has aria-current="page"', async (path, activeLabel) => {
     const html = await renderAt(path);
     const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
@@ -307,9 +311,11 @@ describe('the app shell', () => {
   });
 
   test('an address with no mix design id says so, inside the shell', async () => {
-    const html = await renderAt('/mezclas/12');
-    expect(html).toContain('No encontramos esta mezcla. Regresa a la lista.');
-    expect(html).toContain('<nav class="side-nav"');
+    for (const path of ['/mezclas/12', '/mezclas/12/editar']) {
+      const html = await renderAt(path);
+      expect(html).toContain('No encontramos esta mezcla. Regresa a la lista.');
+      expect(html).toContain('<nav class="side-nav"');
+    }
     // No text at all: the router has no such page.
     expect(await renderAt('/mezclas/%E0%A4%A')).toContain(
       'No encontramos esta página',
@@ -330,6 +336,9 @@ describe('the app shell', () => {
     ['/mezclas?ver=nada', {}],
     ['/mezclas/12?precio=12', {}],
     [`/mezclas/12?precio=${MATERIAL}`, { precio: MATERIAL }],
+    [`/mezclas/12/editar?precio=${MATERIAL}`, { precio: MATERIAL }],
+    [`/mezclas/nueva?copia=${MATERIAL}&ver=x`, { copia: MATERIAL }],
+    ['/mezclas/nueva?copia=12&precio=12', {}],
   ])('%s keeps only the params the page has', async (path, search) => {
     const router = browserRouterAt(path);
     await router.load();

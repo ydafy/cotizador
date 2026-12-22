@@ -28,9 +28,9 @@ export function MixDesignsTable({
       unit: t(`costs.mixDesigns.units.${fact}Unit`),
     });
   return (
-    <div className="sillar home-panel">
+    <div className="sillar row-card">
       <table className="mix-table mix-table--links">
-        <caption className="mix-table__caption">{caption}</caption>
+        <caption className="visually-hidden">{caption}</caption>
         <thead>
           <tr>
             <th scope="col">{t('mixDesigns.table.name')}</th>
@@ -57,7 +57,7 @@ export function MixDesignsTable({
               <th scope="row">
                 <Link
                   id={mixDesignLinkId(mix.id)}
-                  className="home-link"
+                  className="cover-link"
                   to="/mezclas/$id"
                   params={{ id: mix.id }}
                   state={{ openedFromPage: true }}

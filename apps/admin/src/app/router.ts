@@ -11,6 +11,7 @@ import { materialsSearch } from '@/features/materials/logic/material-filter';
 import {
   mixDesignSearch,
   mixDesignsSearch,
+  newMixDesignSearch,
 } from '@/features/mix-designs/logic/mix-design-address';
 
 import { GatedNotFound } from './gated-not-found';
@@ -90,7 +91,7 @@ const materialsRoute = createRoute({
   component: MaterialsPage,
 });
 
-/** The list, and the page of one mix design in its place (mix-designs-page.tsx). */
+/** The list, and each page of a mix design in its place (mix-designs-page.tsx). */
 const mixDesignsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'mezclas',
@@ -104,12 +105,29 @@ const mixDesignRoute = createRoute({
   validateSearch: mixDesignSearch,
 });
 
+/** A new one, or a copy. The fixed path wins over `$id`. */
+const newMixDesignRoute = createRoute({
+  getParentRoute: () => mixDesignsRoute,
+  path: 'nueva',
+  validateSearch: newMixDesignSearch,
+});
+
+const editMixDesignRoute = createRoute({
+  getParentRoute: () => mixDesignsRoute,
+  path: '$id/editar',
+  validateSearch: mixDesignSearch,
+});
+
 const routeTree = rootRoute.addChildren([
   signInRoute,
   appRoute.addChildren([
     homeRoute,
     materialsRoute,
-    mixDesignsRoute.addChildren([mixDesignRoute]),
+    mixDesignsRoute.addChildren([
+      newMixDesignRoute,
+      mixDesignRoute,
+      editMixDesignRoute,
+    ]),
   ]),
 ]);
 
