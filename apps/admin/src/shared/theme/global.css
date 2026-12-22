@@ -37,6 +37,8 @@
   --admin-trend-height: 32px;
   /* and a text line of the loading cards. */
   --admin-skeleton-line-height: 12px;
+  /* The history in the drawer (05-a, 2): the marker of each step. */
+  --admin-timeline-marker-size: 32px;
 }
 
 *,

@@ -8,6 +8,7 @@ import {
   materialFilterOptions,
   materialsSearch,
   searchForFilter,
+  searchForMaterial,
   shownFilter,
   type MaterialFilter,
   type MaterialsSearch,
@@ -63,6 +64,44 @@ describe('the filter in the URL', () => {
     expect(materialsSearch({ filtro: 'agua', otro: '1' })).toEqual({
       filtro: 'agua',
     });
+  });
+});
+
+describe('the open material in the URL', () => {
+  const id = '00000000-0000-4000-8000-b00000000001';
+
+  test('is ?insumo=, next to the filter', () => {
+    expect(materialsSearch({ filtro: 'agua', insumo: id })).toEqual({
+      filtro: 'agua',
+      insumo: id,
+    });
+    expect(searchForMaterial({ filtro: 'agua' }, id)).toEqual({
+      filtro: 'agua',
+      insumo: id,
+    });
+    expect(searchForMaterial({ filtro: 'agua', insumo: id }, null)).toEqual({
+      filtro: 'agua',
+    });
+  });
+
+  test.each<[unknown]>([[undefined], ['']])(
+    'nothing is open with %p',
+    (insumo) => {
+      expect(materialsSearch({ insumo })).toEqual({});
+    },
+  );
+
+  // The router reads `?insumo=12` as a number. The drawer opens to say that
+  // the material is not there, so the value stays, as text.
+  test.each<[unknown, string]>([
+    ['nada', 'nada'],
+    [12, '12'],
+    [null, 'null'],
+    [false, 'false'],
+    [['a', 1], '["a",1]'],
+    [{ a: 1 }, '{"a":1}'],
+  ])('a malformed id is kept as text: %p', (insumo, text) => {
+    expect(materialsSearch({ insumo })).toEqual({ insumo: text });
   });
 });
 

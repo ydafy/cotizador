@@ -1,21 +1,24 @@
 import { formatCents, formatDecimalText } from '@cotizador/costs/amounts';
-import { localIsoDate } from '@cotizador/costs/local-date';
+import { localIsoDate, wholeDaysBetween } from '@cotizador/costs/local-date';
 import type { MaterialPrice } from '@cotizador/costs/material-rows';
-import { priceChange } from '@cotizador/costs/price-change';
+import { priceChange, type PriceChange } from '@cotizador/costs/price-change';
 import { priceAge } from '@cotizador/costs/price-review';
 import type { PriceTrend } from '@cotizador/costs/price-trend';
 import { useTranslation } from 'react-i18next';
 
 import { useDateLabel } from '@/shared/use-date-label';
 
-/** The es-MX words of a material's card and of the list's notices. */
+const bagKg = (price: MaterialPrice) =>
+  price.bagKg === null ? '' : formatDecimalText(price.bagKg);
+
+/** The es-MX words of a material's card, its history and the list's notices. */
 export function useMaterialLabels() {
   const { t } = useTranslation();
   const { date, month } = useDateLabel();
 
   const perUnit = (price: MaterialPrice) =>
     t(`costs.materials.perUnit.${price.purchaseUnit}`, {
-      bagKg: price.bagKg === null ? '' : formatDecimalText(price.bagKg),
+      bagKg: bagKg(price),
     });
 
   const age = (current: MaterialPrice, today: string) => {
@@ -61,7 +64,45 @@ export function useMaterialLabels() {
   };
 
   return {
+    date,
     month,
+    /** "por tonelada · desde el 1 dic 2026". */
+    since: (price: MaterialPrice) =>
+      t('materials.detail.since', {
+        per: perUnit(price),
+        date: date(price.validFrom),
+      }),
+    /** "$3,450.00 / t". */
+    historyPrice: (price: MaterialPrice) =>
+      t('materials.detail.historyPrice', {
+        price: formatCents(price.priceBeforeIvaCents),
+        unit: t(`costs.materials.unitShort.${price.purchaseUnit}`, {
+          bagKg: bagKg(price),
+        }),
+      }),
+    /** "+$140.00 sobre el anterior": pesos, never a percentage (S4). */
+    change: (change: PriceChange) => {
+      if (change.kind === 'first') {
+        return t('materials.detail.first');
+      }
+      if (change.kind === 'unitChanged') {
+        return t('materials.trend.unitChanged');
+      }
+      const amount = formatCents(Math.abs(change.differenceCents));
+      if (change.differenceCents === 0) {
+        return t('materials.detail.same');
+      }
+      return change.differenceCents > 0
+        ? t('materials.detail.rose', { amount })
+        : t('materials.detail.fell', { amount });
+    },
+    /** "Entra en 12 días", for a scheduled price. */
+    startsIn: (price: MaterialPrice, today: string) => {
+      const count = wholeDaysBetween(today, price.validFrom);
+      return count === 1
+        ? t('materials.detail.startsInOne')
+        : t('materials.detail.startsInMany', { count });
+    },
     perUnit: (price: MaterialPrice) =>
       t('materials.card.perUnit', { per: perUnit(price) }),
     /** "Precio de hace 19 días", with "· revísalo" when it needs review. */

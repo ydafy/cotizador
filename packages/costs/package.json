@@ -19,6 +19,7 @@
     "./price-change": "./src/price-change.ts",
     "./price-form": "./src/price-form.ts",
     "./price-review": "./src/price-review.ts",
+    "./price-timeline": "./src/price-timeline.ts",
     "./price-trend": "./src/price-trend.ts",
     "./read-all-pages": "./src/read-all-pages.ts",
     "./sorted-copy": "./src/sorted-copy.ts"

@@ -32,8 +32,8 @@ export const liveReadReducer = <Value, ReadError>(
     return {
       ...state,
       request: event.request,
-      // With data on screen the notice of the failure stays until the answer.
-      error: state.data ? state.error : null,
+      // The notice of a failure stays until the answer, so its button keeps
+      // the focus while a retry runs.
       loading: true,
     };
   }

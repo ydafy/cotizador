@@ -331,6 +331,92 @@
   color: var(--color-warning);
 }
 
+/* A square target with only an icon. */
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--admin-target-min-size);
+  height: var(--admin-target-min-size);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--color-surface-muted);
+}
+
+.icon-button:focus-visible {
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+
+/*
+ * SidePanel: below the top bar and after the side navigation, over the dimmed
+ * page. No shadow and no motion: the design has no token for either
+ * (design/system.md).
+ */
+.side-panel__scrim {
+  position: fixed;
+  inset: var(--layout-header-height) 0 0 var(--shell-nav-width);
+  background: color-mix(in srgb, var(--color-inverse) 55%, transparent);
+}
+
+.side-panel {
+  position: fixed;
+  inset: var(--layout-header-height) 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: var(--layout-drawer-width);
+  max-width: 100%;
+  background: var(--color-surface);
+  border-left: var(--border-width-strong) solid var(--color-border);
+}
+
+.side-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: var(--space-l) var(--space-l) var(--space-m) var(--space-xl);
+  border-bottom: var(--border-width-default) solid var(--color-divider);
+}
+
+.side-panel__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.side-panel__title {
+  margin: 0;
+  font: var(--typography-title);
+  letter-spacing: var(--typography-title-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
+.side-panel__description {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+/* Everything under the head scrolls together, and never the page behind. */
+.side-panel__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-l);
+  min-height: 0;
+  padding: var(--space-xl);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 /* A small status or kind label. */
 .pill {
   display: inline-flex;
@@ -346,6 +432,11 @@
 .pill--outline {
   color: var(--color-text-secondary);
   box-shadow: inset 0 0 0 var(--border-width-default) var(--color-border);
+}
+
+.pill--inverse {
+  background: var(--color-inverse);
+  color: var(--color-on-inverse);
 }
 
 .pill--warning {

@@ -68,9 +68,55 @@
   padding: var(--space-m);
 }
 
+/* The name's link covers the card, so the whole card shows its states. */
+.material-card:hover:not(.material-card--loading) {
+  --sillar-fill: var(--color-surface-muted);
+}
+
+.material-card:has(.material-card__link[aria-current]) {
+  --sillar-edge: var(--color-accent-border);
+  --sillar-border: var(--border-width-focus);
+}
+
+.material-card:has(.material-card__link:focus-visible) {
+  --sillar-edge: var(--color-focus);
+  --sillar-border: var(--border-width-focus);
+  outline: var(--border-width-strong) solid var(--color-focus);
+  outline-offset: var(--admin-sillar-focus-offset);
+}
+
+.material-card__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.material-card__link:focus-visible {
+  outline: none;
+}
+
+.material-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
 .material-card__head {
   display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.material-card__head > .icon {
+  margin-top: var(--admin-gap-xxs);
+  color: var(--color-text-secondary);
+}
+
+.material-card__heading {
+  display: flex;
   flex-direction: column;
+  min-width: 0;
   align-items: flex-start;
   gap: var(--space-xs);
 }
@@ -191,6 +237,209 @@
   min-height: var(--admin-trend-height);
   margin: 0;
   border-bottom: var(--border-width-default) solid var(--color-divider);
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+/* The drawer (05-a, frames 2, 2b and 2c). T4 puts **Agregar precio** between the two blocks. */
+.material-current {
+  --sillar-chamfer: var(--chamfer-xl);
+  --sillar-edge: var(--color-divider);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-m);
+  padding: var(--space-l);
+}
+
+.material-current > * {
+  margin: 0;
+}
+
+.material-current__label {
+  color: var(--color-text-secondary);
+  font: var(--typography-label);
+  letter-spacing: var(--typography-label-letter-spacing);
+}
+
+.material-current__amount {
+  font: var(--typography-heading);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.price-history,
+.price-history__years,
+.price-history__year {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.price-history__years[hidden] {
+  display: none;
+}
+
+.price-history__title {
+  margin: 0;
+  font: var(--typography-title);
+  letter-spacing: var(--typography-title-letter-spacing);
+}
+
+.price-history__year-title {
+  margin: 0;
+  padding-top: var(--space-s);
+  border-top: var(--border-width-default) solid var(--color-divider);
+  color: var(--color-text-secondary);
+  font: var(--typography-title-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--font-family-slab);
+}
+
+.price-history__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--typography-caption);
+}
+
+.price-history__note .icon {
+  width: var(--admin-icon-size-s);
+  height: var(--admin-icon-size-s);
+  margin-top: var(--admin-gap-xxs);
+}
+
+.price-steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.price-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--admin-timeline-marker-size) minmax(0, 1fr);
+  column-gap: var(--space-m);
+  padding-bottom: var(--space-l);
+}
+
+.price-step:last-child {
+  padding-bottom: 0;
+}
+
+/* The line from a marker to the next one, dashed while the price is to come. */
+.price-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--admin-timeline-marker-size) + var(--space-xs));
+  bottom: var(--space-xs);
+  left: calc(
+    (var(--admin-timeline-marker-size) - var(--border-width-strong)) / 2
+  );
+  border-left: var(--border-width-strong) solid var(--color-divider);
+}
+
+.price-step--scheduled:not(:last-child)::after {
+  border-left: var(--border-width-strong) dashed var(--color-border);
+}
+
+.price-step__marker {
+  --sillar-chamfer: var(--chamfer-s);
+  --sillar-edge: var(--color-divider);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--admin-timeline-marker-size);
+  height: var(--admin-timeline-marker-size);
+  color: var(--color-text-muted);
+}
+
+.price-step__marker .icon {
+  width: var(--admin-icon-size-s);
+  height: var(--admin-icon-size-s);
+}
+
+.price-step--scheduled .price-step__marker {
+  --sillar-edge: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.price-step--current .price-step__marker {
+  --sillar-edge: var(--color-accent-border);
+  --sillar-fill: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.price-step__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--admin-gap-xxs);
+  min-width: 0;
+}
+
+.price-step--current .price-step__content {
+  --sillar-chamfer: var(--chamfer-m);
+  --sillar-edge: var(--color-accent-border);
+  --sillar-fill: var(--color-surface-muted);
+  padding: var(--space-m);
+}
+
+.price-step__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.price-step__date {
+  color: var(--color-text-secondary);
+  font: var(--typography-label);
+  letter-spacing: var(--typography-label-letter-spacing);
+}
+
+.price-step__amount {
+  font: var(--typography-title);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.price-step--current .price-step__amount {
+  font: var(--typography-heading);
+}
+
+.price-step--previous .price-step__date,
+.price-step--previous .price-step__amount {
+  color: var(--color-text-muted);
+}
+
+.price-step__status,
+.price-step__change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font: var(--typography-label-font-weight)
+    var(--typography-caption-font-size) / var(--typography-caption-line-height)
+    var(--font-family-sans);
+}
+
+.price-step__status {
+  color: var(--color-text-muted);
+}
+
+.price-step__change {
+  color: var(--color-text-secondary);
+}
+
+.price-step__status .icon,
+.price-step__change .icon {
+  width: var(--admin-icon-size-xs);
+  height: var(--admin-icon-size-xs);
+}
+
+.price-step__caption {
+  margin: 0;
   color: var(--color-text-muted);
   font: var(--typography-caption);
 }

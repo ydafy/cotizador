@@ -279,7 +279,7 @@ describe('the app shell', () => {
 
   test('renders Insumos with its heading, loading until the first answer', async () => {
     const html = await renderAt('/insumos');
-    expect(html).toContain('<h1 class="page__title">Insumos</h1>');
+    expect(html).toMatch(/<h1[^>]* class="page__title"[^>]*>Insumos<\/h1>/);
     expect(html).toContain('Cargando tus insumos…');
   });
 
@@ -287,7 +287,9 @@ describe('the app shell', () => {
     ['/insumos?filtro=agua', { filtro: 'agua' }],
     ['/insumos?filtro=nada', {}],
     ['/insumos', {}],
-  ])('%s keeps only a filter the page has', async (path, search) => {
+    ['/insumos?filtro=agua&insumo=12', { filtro: 'agua', insumo: '12' }],
+    ['/insumos?filtro=nada&insumo=', {}],
+  ])('%s keeps only the params the page has', async (path, search) => {
     const router = browserRouterAt(path);
     await router.load();
     expect(router.state.matches.at(-1)?.search).toEqual(search);

@@ -74,6 +74,30 @@
       "withScheduled": "{{trend}}. {{scheduled}}",
       "single": "Un solo precio",
       "unitChanged": "Cambió la unidad de compra"
+    },
+    "detail": {
+      "title": "Insumo",
+      "close": "Cerrar",
+      "loading": "Cargando el insumo…",
+      "mixesIn": "{{kind}} · se mezcla en {{unit}}",
+      "currentPrice": "Precio vigente sin IVA",
+      "since": "{{per}} · desde el {{date}}",
+      "noCurrentPrice": "Este insumo aún no tiene un precio vigente. Agrégalo para usarlo en tus mezclas.",
+      "history": "Historial",
+      "historyEmpty": "Aún no tiene precios.",
+      "historyPrice": "{{price}} / {{unit}}",
+      "historyNote": "Los precios no se editan ni se borran. Si cambia, agrega uno nuevo con su fecha.",
+      "startsInOne": "Entra en 1 día",
+      "startsInMany": "Entra en {{count}} días",
+      "rose": "+{{amount}} sobre el anterior",
+      "fell": "−{{amount}} bajo el anterior",
+      "same": "Igual que el anterior",
+      "first": "Primer precio",
+      "yearOne": "{{year}} · 1 precio",
+      "yearMany": "{{year}} · {{count}} precios",
+      "showOlderOne": "Mostrar 1 precio anterior",
+      "showOlderMany": "Mostrar {{count}} precios anteriores",
+      "showLess": "Mostrar menos"
     }
   },
   "notFound": {

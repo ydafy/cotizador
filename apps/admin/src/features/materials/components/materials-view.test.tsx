@@ -3,6 +3,12 @@ import { describe, expect, test } from 'bun:test';
 import '@/shared/i18n/i18n';
 
 import type { Material, MaterialPrice } from '@cotizador/costs/material-rows';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { MaterialFilter } from '../logic/material-filter';
@@ -49,9 +55,19 @@ const loaded = (
   retry: () => undefined,
 });
 
+// Each card links to its drawer, so the view needs a router.
+const router = createRouter({
+  routeTree: createRootRoute(),
+  history: createMemoryHistory({
+    initialEntries: ['/insumos?filtro=agregados'],
+  }),
+});
+
 const render = (read: MaterialsRead, filter: MaterialFilter = 'all') =>
   renderToStaticMarkup(
-    <MaterialsView read={read} filter={filter} onFilter={() => undefined} />,
+    <RouterContextProvider router={router}>
+      <MaterialsView read={read} filter={filter} onFilter={() => undefined} />
+    </RouterContextProvider>,
   );
 
 // The text a reader gets, block by block.
@@ -75,7 +91,6 @@ describe('a material card', () => {
       price('Arena', '2026-05-05', 39500),
       price('Arena', '2026-12-01', 42000),
     );
-    expect(html).toContain('>Arena</h2>');
     expect(text(html)).toContain('|Agregado|');
     expect(text(html)).toContain('|$420.00|por m³ sin IVA|');
     expect(html).toMatch(
@@ -83,8 +98,14 @@ describe('a material card', () => {
     );
     expect(text(html)).toContain('|may 2026|dic 2026|');
     expect(text(html)).toContain('|Precio de hace 19 días|');
-    // The drawer comes with T3: nothing to open yet.
-    expect(html).not.toMatch(/<a\b|<button\b/);
+  });
+
+  test('its name is its only link, which opens the drawer and keeps the filter', () => {
+    const html = renderCard();
+    expect(html.match(/<a\b|<button\b/g)).toEqual(['<a']);
+    expect(html).toMatch(
+      /<h2[^>]*><a[^>]*href="\/insumos\?filtro=agregados&amp;insumo=Arena"[^>]*>Arena<\/a><\/h2>/,
+    );
   });
 
   test.each([
@@ -205,7 +226,7 @@ describe('the grid and its filters', () => {
       '|Todos · 3|Para revisar · 1|Cemento · 1|Agregados · 1|Aditivos · 1|',
     );
     expect(
-      cards(html).map((card) => /<h2[^>]*>(.*?)</.exec(card)?.[1]),
+      cards(html).map((card) => /<h2[^>]*><a[^>]*>(.*?)</.exec(card)?.[1]),
     ).toEqual(['Cemento', 'Arena', 'Curador']);
     expect(html).not.toContain('Precios de hace más de');
   });
@@ -266,6 +287,24 @@ describe('the states', () => {
     expect(text(html)).toContain('|Reintentar|');
     expect(text(html)).not.toContain('Aún no tienes insumos');
   });
+
+  test.each([
+    ['a first load', null],
+    ['a refresh', loaded([material('Arena')]).data],
+  ])(
+    'while it retries %s, the notice stays with its button disabled',
+    (_l, data) => {
+      const html = render({
+        ...loaded([]),
+        data,
+        error: 'network',
+        loading: true,
+      });
+      // Focusable, so a keyboard user keeps the place.
+      expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Reintentar/);
+      expect(html).not.toMatch(/<button[^>]* disabled=/);
+    },
+  );
 
   test.each([
     [new Date(2026, 11, 20, 9, 32), 'Ves lo que cargaste a las 9:32.'],

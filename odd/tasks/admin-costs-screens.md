@@ -25,7 +25,7 @@ The owner sees materials and their price history on the web, and adds materials 
 | --- | ------------------- | ---------------------------------------------------------- | ------ | ------------------------- |
 | T1  | S11                 | Move the materials calls and paging to `packages/costs`    | inline | 47b9acf                   |
 | T2  | S2, S4, S5, S6, S10 | Rules (review, change, trend), the Insumos grid and states | worker | ec64f0a, f247875, fd3749c |
-| T3  | S3, S5              | The drawer with the history                                | worker |                           |
+| T3  | S3, S5              | The drawer with the history                                | worker | bf8c50e, f9e0e4c          |
 | T4  | S7, S8              | New price and new material forms                           | worker |                           |
 | T5  | S9                  | Inicio                                                     | worker |                           |
 
@@ -37,3 +37,4 @@ One pull request per task.
 - L2 (2026-12-22): Maintainer, to the plan of four pull requests, the wizard and the palette left for later, "Cambió la unidad de compra" with no amount when the unit changes, and "Necesita tu atención" on Inicio instead of the setup card coming back: "no dale asi master, tu dale"
 - L3 (2026-12-22): Research. The existing grants and policies cover every read and insert, so no SQL changes. No query library: one read brings every material and price, and a small hook keeps the last good answer, which the design shows with its time when a refresh fails. postgrest-js answers a failed request with status 0 in every browser, which `materialErrorKey` already maps to `network`; the note on #150 about browser wording applies only to thrown errors. Base UI has Dialog and Drawer. ADR 0008 names React Aria for date pickers, because a native date input shows the browser's locale, not es-MX.
 - L4 (2026-12-22): Where the parent's instructions and the approved artboard differed, the artboard won: the age turns to months at one whole calendar month, every card's line shares one time axis, and the next scheduled price is drawn dashed when it compares with the current one. The filter lives in the address as `?filtro=`.
+- L5 (2026-12-22): The open material lives in the address as `?insumo=`. A long history never splits a year: whole years stay open until at least 3 previous prices show, and one button opens the rest. T3 also carries two fixes from the review of #197: focus after "Reintentar", and a filter with no materials leaves the address.
