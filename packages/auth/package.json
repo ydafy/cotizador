@@ -10,10 +10,12 @@
     "./fetch-timeout": "./src/fetch-timeout.ts",
     "./membership": "./src/membership.ts",
     "./otp-code": "./src/otp-code.ts",
+    "./phone-cases": "./src/phone-cases.ts",
     "./request-timeout": "./src/request-timeout.ts",
     "./send-channel": "./src/send-channel.ts",
     "./session-state": "./src/session-state.ts",
     "./submit-guard": "./src/submit-guard.ts",
+    "./typed-phone": "./src/typed-phone.ts",
     "./types": "./src/types.ts"
   },
   "scripts": {
