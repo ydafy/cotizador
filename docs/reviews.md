@@ -62,7 +62,7 @@ When a finding does not apply, say why in its thread. CodeRabbit keeps the answe
 
 ## Code scanning alerts on a pull request
 
-CodeQL and zizmor open a review thread for each new alert on lines that the pull request changes, and the `main` ruleset requires every thread resolved before the merge. An alert on other lines appears only in the Security tab, where the weekly routine reads it. Fix the alert. If it is not real, say why in the thread and resolve it. An accepted zizmor exception goes in `.github/zizmor.yml` with its reason.
+CodeQL and zizmor open a review thread for each new alert on lines that the pull request changes, and the `main` ruleset requires every thread resolved before the merge. An alert on other lines appears only in the **Security** tab, where the weekly routine reads it. Fix the alert. If it is not real, say why in the thread and resolve it. An accepted zizmor exception goes in `.github/zizmor.yml` with its reason.
 
 ## Maintainer approval for changes to the controls
 
