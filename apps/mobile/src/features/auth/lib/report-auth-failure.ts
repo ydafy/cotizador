@@ -1,6 +1,9 @@
 import * as Sentry from '@sentry/react-native';
 
-import type { FailureReport } from '@cotizador/auth/failure-report';
+import {
+  failureEvent,
+  type FailureReport,
+} from '@cotizador/auth/failure-report';
 
 /**
  * Sends an unexpected sign-in failure to Sentry, when the build reports
@@ -12,11 +15,8 @@ export function reportAuthFailure(report: FailureReport | undefined): void {
     return;
   }
   try {
-    Sentry.captureMessage(`Sign-in step ${report.step} failed`, {
-      level: 'warning',
-      tags: { authStep: report.step },
-      extra: { ...report },
-    });
+    const { message, context } = failureEvent(report);
+    Sentry.captureMessage(message, context);
   } catch {
     // Reporting must never break the app.
   }
