@@ -11,13 +11,36 @@
       ],
       "outputs": ["dist/**"]
     },
+    // No package has this script. It makes a task run again when a package that
+    // its workspace uses changes, without waiting for that package's tasks.
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "lint": {
+      "dependsOn": ["transit"],
       "outputs": []
     },
     "typecheck": {
+      "dependsOn": ["transit"],
       "outputs": []
     },
     "test": {
+      "dependsOn": ["transit"],
+      "outputs": []
+    },
+    // Tests that read a file of another folder. scripts/ci/turbo-cache.test.ts
+    // checks these inputs.
+    "@cotizador/admin#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/mobile/src/shared/i18n/locales/es-MX.json"
+      ],
+      "outputs": []
+    },
+    "@cotizador/design-tokens#test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/DESIGN.md"],
       "outputs": []
     },
     "//#lint": {
@@ -36,9 +59,23 @@
       ],
       "outputs": []
     },
+    // The script tests take minutes, so what only the guards read is left out.
     "//#test": {
-      "inputs": ["scripts/**", "package.json", "bunfig.toml"],
+      "dependsOn": ["//#test:guards"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!apps/*/src/**",
+        "!packages/*/src/**",
+        "!docs/**",
+        "!design/**",
+        "!odd/**"
+      ],
       "outputs": []
+    },
+    // The guards read paths all over the repository in under a second.
+    "//#test:guards": {
+      "cache": false,
+      "inputs": ["package.json"]
     },
     "dev": {
       "cache": false,
