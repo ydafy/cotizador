@@ -1644,7 +1644,7 @@ describe('planStaleStacks', () => {
 });
 
 describe('planWorktreeClean: Supabase stacks', () => {
-  const DATA = `destroys 2 Supabase stacks of ${TARGET} with their local data, which bun run db:reset rebuilds`;
+  const DATA = `destroys 2 Supabase stacks of ${TARGET} with their local data: rows added by hand are lost for good, and bun run db:reset rebuilds only what the migrations create`;
   const stacks = [
     stack('a1', TARGET, 'feat/x', true),
     stack('b2', TARGET, null),
@@ -1667,7 +1667,7 @@ describe('planWorktreeClean: Supabase stacks', () => {
       planWorktreeClean(input({ stacks: [stack('a1', TARGET, 'feat/x')] }))
         .warnings,
     ).toEqual([
-      `destroys 1 Supabase stack of ${TARGET} with its local data, which bun run db:reset rebuilds`,
+      `destroys 1 Supabase stack of ${TARGET} with its local data: rows added by hand are lost for good, and bun run db:reset rebuilds only what the migrations create`,
     ]);
   });
 
