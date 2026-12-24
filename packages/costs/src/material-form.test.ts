@@ -43,6 +43,15 @@ describe('materialFormSchema', () => {
     );
   });
 
+  test('a density typed with its thousands grouped, as the app shows it, is the same number', () => {
+    expect(body({ ...filled, density: '1,550' }).density_kg_per_m3).toBe(
+      '1550',
+    );
+    expect(body({ ...filled, density: ' 1,550.125 ' }).density_kg_per_m3).toBe(
+      '1550.125',
+    );
+  });
+
   test('the empty form asks for a name, a kind and a unit', () => {
     expect(issues(EMPTY_MATERIAL_FORM)).toEqual([
       ['name', 'nameRequired'],
@@ -52,7 +61,7 @@ describe('materialFormSchema', () => {
   });
 
   test('a density that is not a plain positive decimal says why', () => {
-    expect(issues({ ...filled, density: '1,550' })).toEqual([
+    expect(issues({ ...filled, density: '12,5' })).toEqual([
       ['density', 'densityFormat'],
     ]);
     expect(issues({ ...filled, density: '-5' })).toEqual([

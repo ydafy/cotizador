@@ -59,6 +59,19 @@ export const formatDecimalText = (text: string): string => {
   return match ? `${groupThousands(match[1] ?? '')}${match[2] ?? ''}` : text;
 };
 
+const GROUPED_DECIMAL = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/;
+
+/**
+ * A typed decimal without the commas that group its thousands, the way
+ * formatDecimalText() shows it: "1,550.125" is "1550.125". Any other text only
+ * loses the spaces around it, so the contract still refuses a decimal comma
+ * such as "12,5" or "0,350". "1,125" is always 1125, as in a price.
+ */
+export const ungroupThousands = (typed: string): string => {
+  const text = typed.trim();
+  return GROUPED_DECIMAL.test(text) ? text.replaceAll(',', '') : text;
+};
+
 /**
  * Whether two exact decimals kept as text are the same number: "50" and
  * "50.000" are. They compare as digits, never as floats (ADR 0004). Text that

@@ -5,6 +5,7 @@ import {
 } from '@cotizador/contracts/mix-designs';
 import { z } from 'zod';
 
+import { ungroupThousands } from './amounts';
 import type { MixDesign, MixDesignLine } from './mix-design-rows';
 
 // The contract's values and types that the form's fields need, for an app that
@@ -181,12 +182,12 @@ export const mixDesignFormSchema = (
     .transform((values, context): MixDesignInput => {
       const parsed = mixDesignInput.safeParse({
         name: values.name,
-        strength_kg_cm2: values.strength,
-        slump_cm: values.slump,
-        max_aggregate_size_mm: values.maxAggregateSize,
+        strength_kg_cm2: ungroupThousands(values.strength),
+        slump_cm: ungroupThousands(values.slump),
+        max_aggregate_size_mm: ungroupThousands(values.maxAggregateSize),
         lines: values.lines.map((line) => ({
           material_id: line.materialId,
-          quantity_per_m3: line.quantity,
+          quantity_per_m3: ungroupThousands(line.quantity),
           quantity_unit: unitOf(line.materialId),
         })),
       });

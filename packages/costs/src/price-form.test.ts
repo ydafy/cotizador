@@ -88,6 +88,10 @@ describe('priceFormSchema', () => {
     ]);
   });
 
+  test('the kg of a bag typed with its thousands grouped is the same number', () => {
+    expect(body({ ...bag, bagKg: '1,000.5' }).bag_kg).toBe('1000.5');
+  });
+
   test('a bag needs its kg, a positive decimal', () => {
     expect(issues({ ...bag, bagKg: '' })).toEqual([['bagKg', 'bagKgRequired']]);
     expect(issues({ ...bag, bagKg: '0' })).toEqual([
