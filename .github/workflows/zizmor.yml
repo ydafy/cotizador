@@ -3,8 +3,10 @@
 # The results go to the repository's Security tab. The action also prints them to
 # the job log, which is public, like the workflow files that zizmor reads: anyone
 # can already run it on them. A finding does not fail this job: the weekly
-# routine reads the alerts (docs/maintenance.md). A workflow that zizmor cannot
-# parse does fail it. The accepted exceptions are in zizmor.yml, with reasons.
+# routine reads the alerts (docs/maintenance.md). A new alert on a pull request
+# still opens a review thread, which blocks the merge until it is resolved
+# (docs/reviews.md). A workflow that zizmor cannot parse does fail the job. The
+# accepted exceptions are in .github/zizmor.yml, with reasons.
 # Every third-party action is pinned to a commit with its tag in a comment;
 # scripts/ci/workflow-actions.test.ts fails otherwise. The pin also fixes the
 # zizmor version, because the action runs the newest one it knows.
@@ -15,11 +17,13 @@ on:
     branches: [main]
     paths:
       - .github/**
-      - zizmor.yml
   pull_request:
     paths:
       - .github/**
-      - zizmor.yml
+  # A new advisory can name an action that no workflow change touches. Runs
+  # before the weekly routine reads the alerts.
+  schedule:
+    - cron: '47 13 * * 1' # Mondays 13:47 UTC (07:47 in Mexico City)
 
 permissions: {}
 
