@@ -1,3 +1,4 @@
+import type { AuthErrorKey } from './auth-error';
 import { parseCode } from './otp-code';
 
 export type GuardedRun<T> = { ran: true; value: T } | { ran: false };
@@ -40,6 +41,10 @@ export function createSubmitGuard() {
 
 /** How a verify ended: with Auth's answer, or with none (to be tried again). */
 export type VerifyOutcome = 'done' | 'retry';
+
+/** A failed verify with no answer from Auth lets the same code be sent again. */
+export const verifyOutcome = (error: AuthErrorKey): VerifyOutcome =>
+  error === 'network' || error === 'timeout' ? 'retry' : 'done';
 
 /**
  * Submits a code field by itself, once per entered code. A code counts as

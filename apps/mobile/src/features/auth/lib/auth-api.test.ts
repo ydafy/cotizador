@@ -113,8 +113,9 @@ describe('sendFirstCode', () => {
     expect(result).toMatchObject({
       ok: true,
       channel: 'sms',
-      report: { step: 'send', status: 500 },
+      whatsappReport: { step: 'send', status: 500 },
     });
+    expect(result).not.toHaveProperty('report');
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
   });
 
@@ -167,6 +168,29 @@ describe('sendFirstCode', () => {
       whatsappReport: { step: 'send', status: 500 },
     });
     expect(result).not.toHaveProperty('report');
+    expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
+  });
+
+  test('an SMS fallback that timed out goes on by SMS, and both failures are reported', async () => {
+    const { client, requests } = fakeClient(
+      (_path, body, init) =>
+        body.channel === 'whatsapp'
+          ? json(500, { code: 500, error_code: 'unexpected_failure', msg: 'x' })
+          : new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => {
+                reject(init.signal?.reason);
+              });
+            }),
+      30,
+    );
+    const result = await sendFirstCode(client, PHONE, 'whatsapp');
+    expect(result).toMatchObject({
+      ok: true,
+      channel: 'sms',
+      whatsappReport: { step: 'send', status: 500 },
+      report: { step: 'send', status: 0 },
+    });
+    expect(JSON.stringify(result)).not.toContain('5500000001');
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
   });
 

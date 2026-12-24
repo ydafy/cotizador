@@ -15,6 +15,7 @@ import { parseCode, secondsUntilResend } from '@cotizador/auth/otp-code';
 import { mayHaveSent, type SendChannel } from '@cotizador/auth/send-channel';
 import {
   createCodeAutoSubmit,
+  verifyOutcome,
   type VerifyOutcome,
 } from '@cotizador/auth/submit-guard';
 
@@ -68,9 +69,7 @@ export function CodeScreen({
     }
     reportAuthFailure(result.report);
     setError(t(`auth.errors.${result.error}`));
-    return result.error === 'network' || result.error === 'timeout'
-      ? 'retry'
-      : 'done';
+    return verifyOutcome(result.error);
   };
 
   const verifyTyped = (input: string) =>

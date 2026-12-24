@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
-import { createCodeAutoSubmit, createSubmitGuard } from './submit-guard';
+import {
+  createCodeAutoSubmit,
+  createSubmitGuard,
+  verifyOutcome,
+} from './submit-guard';
 
 // A verify that records the codes it got and answers with `outcome`.
 const recorder = (outcome: 'done' | 'retry' = 'done') => {
@@ -95,5 +99,23 @@ describe('createCodeAutoSubmit', () => {
     await auto.onChange('111111', verify);
     await auto.onChange('111111', verify);
     expect(codes).toEqual(['111111', '111111']);
+  });
+});
+
+describe('verifyOutcome', () => {
+  test('a verify with no answer may be submitted again with the same code', () => {
+    expect(verifyOutcome('timeout')).toBe('retry');
+    expect(verifyOutcome('network')).toBe('retry');
+  });
+
+  test('a verify that Auth answered is done', () => {
+    for (const error of [
+      'invalidCode',
+      'notInvited',
+      'rateLimited',
+      'unknown',
+    ] as const) {
+      expect(verifyOutcome(error)).toBe('done');
+    }
   });
 });

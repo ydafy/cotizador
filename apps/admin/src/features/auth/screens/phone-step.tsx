@@ -55,8 +55,9 @@ export function PhoneStep({
     guard.run(async () => {
       setSendError(null);
       const result = await sendFirstCode(client, phone, initialChannel(appEnv));
+      reportAuthFailure(result.whatsappReport);
+      reportAuthFailure(result.report);
       if (result.ok) {
-        reportAuthFailure(result.report);
         onCodeSent({
           typed: getValues('phone'),
           e164: phone,
@@ -64,8 +65,6 @@ export function PhoneStep({
         });
         return;
       }
-      reportAuthFailure(result.whatsappReport);
-      reportAuthFailure(result.report);
       setSendError(t(`auth.errors.${result.error}`));
     }),
   );

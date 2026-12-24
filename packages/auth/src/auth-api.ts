@@ -60,19 +60,20 @@ export const sendCode = (
  * Sends the first code and returns the channel the code screen shows. When
  * Auth answers that WhatsApp failed, it sends once by SMS instead (S2). When
  * the WhatsApp request timed out, the code may have gone out, so it goes on by
- * WhatsApp, where the code screen offers SMS after 60 s. A connection that
- * failed before any answer, and every SMS failure, stay errors. Whenever it
- * goes on after a WhatsApp failure, `report` describes that failure. When the
- * SMS fallback fails too, `whatsappReport` describes the WhatsApp failure and
- * `report`, if any, the SMS one.
+ * WhatsApp, where the code screen offers SMS after 60 s. An SMS fallback that
+ * timed out goes on by SMS for the same reason. A connection that failed before
+ * any answer, and every other SMS failure, stay errors. The caller sends every
+ * report to Sentry: once SMS was tried, `whatsappReport` describes the WhatsApp
+ * failure and `report`, if any, the SMS one.
  */
 export const sendFirstCode = async (
   client: AppSupabaseClient,
   phone: string,
   channel: SendChannel,
 ): Promise<
-  | { ok: true; channel: SendChannel; report?: FailureReport }
-  | (Failure & { whatsappReport?: FailureReport })
+  ({ ok: true; channel: SendChannel; report?: FailureReport } | Failure) & {
+    whatsappReport?: FailureReport;
+  }
 > => {
   const first = await sendCode(client, phone, channel);
   if (first.ok) {
@@ -85,10 +86,13 @@ export const sendFirstCode = async (
     return first;
   }
   const sms = await sendCode(client, phone, 'sms');
+  const whatsappReport = first.report;
   if (sms.ok) {
-    return { ok: true, channel: 'sms', report: first.report };
+    return { ok: true, channel: 'sms', whatsappReport };
   }
-  return first.report ? { ...sms, whatsappReport: first.report } : sms;
+  return mayHaveSent(sms.error)
+    ? { ok: true, channel: 'sms', whatsappReport, report: sms.report }
+    : { ...sms, whatsappReport };
 };
 
 /** Checks the code. On success the client stores the session and Auth reports SIGNED_IN. */
