@@ -77,7 +77,8 @@ again. Without --yes it prints the plan. Run it from the main checkout.
 
 It refuses to delete ignored files that exist only in the worktree, such as
 a local environment file edited there, and lists their paths. It skips
-regenerable output (node_modules, .turbo, dist, logs and the like), links,
+regenerable output (node_modules, .turbo, dist, test reports, the native
+projects apps/mobile/android and apps/mobile/ios, logs and the like), links,
 and files byte-identical to the main checkout's copy, and checks ignored
 folders file by file. --discard-ignored deletes them anyway, with a warning.
 It unlinks ignored links before the removal, because git would delete the
@@ -87,23 +88,29 @@ When it cannot check every link within 2000 entries, it refuses even with
 
 Before the move, it destroys every Supabase stack whose project root is the
 worktree, one per branch used there, with supabase stack destroy --stack <id>
---yes. Their local data is lost: bun run db:reset rebuilds it. When the
-Supabase CLI or Docker does not answer, it refuses and changes nothing.
+--yes. Rows added by hand are lost for good:
+bun run db:reset rebuilds only what the migrations create.
+If a stack cannot be destroyed, it stops before the move, and the stacks it
+already destroyed stay destroyed. When the Supabase CLI or Docker does not
+answer, it refuses and changes nothing.
 
 --stale-stacks lists the Supabase stacks of this repository, whose project
 root is the main checkout or a folder under <main checkout>-worktrees. It
 keeps the stack of each branch checked out in its folder and every running
 stack, and prints why and whether a checked-out one runs. With --yes it
-destroys the others. It never runs
+destroys the others with their local data. It never runs
 supabase stack prune, which destroys stacks of every project on the machine.
 
 With --yes, when the move fails because a process holds the folder, it closes
 the process trees that hold it, found with PowerToys File Locksmith, prints
 every process in them, waits for them to exit, and tries the move again, up
 to 3 times. It climbs from each process only through parents that also hold
-the folder. It closes nothing when one of them is this command, one of its
-ancestors, or a Windows system process. Without --yes the plan lists them.
-Without File Locksmith it fails as before.
+the folder. Closing a tree force-closes all its child processes, even those
+that do not hold the folder, such as the tools of an agent session. It closes
+processes only for the worktree you name, never for a folder left in .trash/.
+It closes nothing when one of them is this command, one of its ancestors, or a
+Windows system process. Without --yes the plan lists them. Without File
+Locksmith it fails as before.
 See docs/worktrees.md.
 `;
 
@@ -637,7 +644,7 @@ const branchOf = (stack: Stack) =>
 /** The warning that destroying the stacks deletes their local data. */
 function destroysData(stacks: unknown[], owner: string) {
   const one = stacks.length === 1;
-  return `destroys ${stacks.length} Supabase ${one ? 'stack' : 'stacks'} of ${owner} with ${one ? 'its' : 'their'} local data, which bun run db:reset rebuilds`;
+  return `destroys ${stacks.length} Supabase ${one ? 'stack' : 'stacks'} of ${owner} with ${one ? 'its' : 'their'} local data: rows added by hand are lost for good, and bun run db:reset rebuilds only what the migrations create`;
 }
 
 /**

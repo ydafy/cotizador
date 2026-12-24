@@ -1459,7 +1459,13 @@ describe('worktree:clean', () => {
       '       bun run worktree:clean --stale-stacks [--yes]\n',
     );
     expect(result.stdout).toContain('supabase stack destroy');
-    expect(result.stdout).toContain('bun run db:reset');
+    expect(result.stdout).toContain(
+      'bun run db:reset rebuilds only what the migrations create',
+    );
+    expect(result.stdout).toContain('Rows added by hand are lost for good');
+    expect(result.stdout).toContain(
+      'Closing a tree force-closes all its child processes',
+    );
   });
 
   test('--stale-stacks with a worktree name is a usage error', () => {
@@ -2454,7 +2460,7 @@ function worktreeWithStacks(name: string) {
 }
 
 const destroySteps = (name: string, apply: boolean) => [
-  `[worktree-clean] warning: destroys 2 Supabase stacks of ${main}-worktrees/${name} with their local data, which bun run db:reset rebuilds`,
+  `[worktree-clean] warning: destroys 2 Supabase stacks of ${main}-worktrees/${name} with their local data: rows added by hand are lost for good, and bun run db:reset rebuilds only what the migrations create`,
   `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack ${name}-a --yes (branch feat/${name}, running)`,
   `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack ${name}-b --yes (branch feat/before, stopped)`,
 ];
@@ -2684,7 +2690,7 @@ const keptStacks = (wt: string, name: string, mainRuns = false) => [
 ];
 
 const staleSteps = (wt: string, gone: string, name: string, apply: boolean) => [
-  '[worktree-clean] warning: destroys 3 Supabase stacks of this repository with their local data, which bun run db:reset rebuilds',
+  '[worktree-clean] warning: destroys 3 Supabase stacks of this repository with their local data: rows added by hand are lost for good, and bun run db:reset rebuilds only what the migrations create',
   `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack m2 --yes (branch feat/old, ${main}: its branch is no longer checked out there)`,
   `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack w4 --yes (branch feat/oldest, ${wt}: its branch is no longer checked out there)`,
   `[worktree-clean] ${apply ? 'run' : 'would run'}: supabase stack destroy --stack g1 --yes (branch feat/${name}-gone, ${gone}: its folder no longer exists)`,
