@@ -124,7 +124,7 @@ describe('mixDesignErrorKey', () => {
   });
 
   // A gateway answers for a server that may have done the work.
-  test.each([502, 503, 504])(
+  test.each([502, 503, 504, 520, 524])(
     'a save or an archive that ends in a gateway error %p is unclear, and a read is not',
     (status) => {
       for (const error of [{ message: '<html>Bad gateway</html>' }, 'text']) {
