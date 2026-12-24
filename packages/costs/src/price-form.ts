@@ -13,6 +13,7 @@ import { parseTypedDate, typedDate } from './local-date';
 // The contract's values and types that the form's fields need, for an app that
 // does not depend on the contracts.
 export {
+  EARLIEST_PRICE_DATE,
   materialId,
   PURCHASE_UNITS,
   type MaterialId,
@@ -31,6 +32,7 @@ export const PRICE_FIELD_ERRORS = [
   'bagKgTooManyDecimals',
   'bagKgNotPositive',
   'dateInvalid',
+  'dateTooEarly',
   'unknownField',
 ] as const;
 export type PriceFieldError = (typeof PRICE_FIELD_ERRORS)[number];
@@ -71,24 +73,25 @@ const FIELD_BY_PATH = new Map<PropertyKey, keyof PriceFormValues>([
 ]);
 
 const MESSAGE_BY_CODE: Record<string, PriceFieldError> = {
-  purchase_unit_invalid: 'unitRequired',
   decimal_not_string: 'bagKgRequired',
   decimal_format: 'bagKgFormat',
   decimal_too_many_decimals: 'bagKgTooManyDecimals',
   decimal_not_positive: 'bagKgNotPositive',
   valid_from_invalid: 'dateInvalid',
+  valid_from_too_early: 'dateTooEarly',
 };
 
 /**
  * The new price form (S4) for one material: typed pesos become exact cents,
  * the typed date an ISO date, and the shared contract checks the rest. The
- * bag kg goes only with a bag, as exact text.
+ * bag kg goes only with a bag, as exact text. Every wrong field is told at
+ * once.
  */
 export const priceFormSchema = (materialId: MaterialId) =>
   z
     .object({
       price: z.string(),
-      // '' is "not chosen yet"; the contract below says the unit is missing.
+      // '' is "not chosen yet".
       purchaseUnit: z.enum([...PURCHASE_UNITS, '']),
       bagKg: z.string(),
       validFrom: z.string(),
@@ -102,19 +105,23 @@ export const priceFormSchema = (materialId: MaterialId) =>
           message: PRICE_ERRORS[price.error],
         });
       }
+      const unit = values.purchaseUnit;
+      if (unit === '') {
+        context.addIssue({
+          code: 'custom',
+          path: ['purchaseUnit'],
+          message: 'unitRequired' satisfies PriceFieldError,
+        });
+      }
       const validFrom = parseTypedDate(values.validFrom);
       const bagKg = values.bagKg.trim();
       const parsed = newMaterialPriceInput.safeParse({
         material_id: materialId,
-        // A placeholder that passes, so the other fields are still checked.
+        // Placeholders that pass, so the other fields are still checked. The
+        // contract looks at no field while it does not know the unit.
         price_before_iva_cents: price.ok ? price.cents : 0,
-        purchase_unit: values.purchaseUnit,
-        bag_kg:
-          values.purchaseUnit === 'bag'
-            ? bagKg === ''
-              ? undefined
-              : bagKg
-            : null,
+        purchase_unit: unit === '' ? 'kg' : unit,
+        bag_kg: unit === 'bag' ? (bagKg === '' ? undefined : bagKg) : null,
         valid_from: validFrom ?? '',
       });
       for (const issue of parsed.success ? [] : parsed.error.issues) {
@@ -125,7 +132,7 @@ export const priceFormSchema = (materialId: MaterialId) =>
           message: MESSAGE_BY_CODE[issue.message] ?? 'unknownField',
         });
       }
-      return parsed.success && price.ok ? parsed.data : z.NEVER;
+      return parsed.success && price.ok && unit !== '' ? parsed.data : z.NEVER;
     });
 
 const fieldError = z.enum(PRICE_FIELD_ERRORS);

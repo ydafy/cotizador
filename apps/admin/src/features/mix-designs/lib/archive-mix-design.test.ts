@@ -111,6 +111,22 @@ describe('archiveMixDesign', () => {
     expect(result).toEqual({ ok: false, error: 'network' });
   });
 
+  test.each<[string, number, () => Response]>([
+    ['a gateway error', 502, () => new Response('<html>', { status: 502 })],
+    ['no row it can read', 200, () => json(200, [{ id: MIX }])],
+  ])(
+    'with %s, the mix design says what happened',
+    async (_label, status, update) => {
+      const arrived = await run(true, update, () => json(200, [row(AT)]));
+      expect(arrived.result).toMatchObject({ ok: true, mix: { id: MIX } });
+      expect(arrived.reports).toEqual([{ step: 'archive', status }]);
+      const did = await run(true, update, () => json(200, [row(null)]));
+      expect(did.result).toEqual({ ok: false, error: 'unclear' });
+      const either = await run(true, update, () => json(400, {}));
+      expect(either.result).toEqual({ ok: false, error: 'unconfirmed' });
+    },
+  );
+
   test('with no answer to either, nobody knows', async () => {
     const { result, reports } = await run(true, lost, () =>
       json(400, { code: 'PGRST100', message: 'secret' }),

@@ -2,7 +2,13 @@ import { describe, expect, test } from 'bun:test';
 
 import { materialId } from '@cotizador/contracts/materials';
 
-import { emptyPriceForm, priceFieldError, priceFormSchema } from './price-form';
+import copy from './es-MX.json';
+import {
+  EARLIEST_PRICE_DATE,
+  emptyPriceForm,
+  priceFieldError,
+  priceFormSchema,
+} from './price-form';
 
 const CEMENT = materialId.parse('6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f');
 const schema = priceFormSchema(CEMENT);
@@ -98,6 +104,48 @@ describe('priceFormSchema', () => {
   test('a date that does not exist is dateInvalid', () => {
     expect(issues({ ...bag, validFrom: '31/02/2027' })).toEqual([
       ['validFrom', 'dateInvalid'],
+    ]);
+  });
+
+  test('a date before 2020 is dateTooEarly, and its message names the first day', () => {
+    expect(body({ ...bag, validFrom: '01/01/2020' }).valid_from).toBe(
+      EARLIEST_PRICE_DATE,
+    );
+    // The last one is the year typed by hand with its digits in disorder.
+    for (const validFrom of ['31/12/2019', '20/12/0202']) {
+      expect(issues({ ...bag, validFrom })).toEqual([
+        ['validFrom', 'dateTooEarly'],
+      ]);
+    }
+    expect(EARLIEST_PRICE_DATE).toBe('2020-01-01');
+    expect(copy.materials.priceFormErrors).toHaveProperty(
+      'dateTooEarly',
+      'Usa una fecha desde el 1 de enero de 2020.',
+    );
+  });
+
+  test.each([
+    ['', 'dateInvalid'],
+    ['20/12/0202', 'dateTooEarly'],
+  ])(
+    'every wrong field is told at once, with the date %p',
+    (validFrom, date) => {
+      const price = ['price', 'priceRequired'];
+      expect(
+        issues({ price: '', purchaseUnit: '', bagKg: '', validFrom }),
+      ).toEqual([price, ['purchaseUnit', 'unitRequired'], ['validFrom', date]]);
+      expect(
+        issues({ price: '', purchaseUnit: 'bag', bagKg: '', validFrom }),
+      ).toEqual([price, ['validFrom', date], ['bagKg', 'bagKgRequired']]);
+      expect(
+        issues({ price: '', purchaseUnit: 't', bagKg: '', validFrom }),
+      ).toEqual([price, ['validFrom', date]]);
+    },
+  );
+
+  test('without a unit nothing goes out, whatever the kg field holds', () => {
+    expect(issues({ ...bag, purchaseUnit: '' })).toEqual([
+      ['purchaseUnit', 'unitRequired'],
     ]);
   });
 });

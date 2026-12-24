@@ -36,4 +36,11 @@ describe('the materials copy', () => {
       expect(Object.values(texts).filter((text) => !text.trim())).toEqual([]);
     },
   );
+
+  test('a save with an unclear answer reads as an unknown failure', () => {
+    expect(materials.errors).toHaveProperty(
+      'unclear',
+      materials.errors.unknown,
+    );
+  });
 });

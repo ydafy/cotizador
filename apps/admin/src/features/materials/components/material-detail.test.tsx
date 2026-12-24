@@ -5,6 +5,8 @@ import '@/shared/i18n/i18n';
 import type { MaterialPrice } from '@cotizador/costs/material-rows';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { textBlocks as text } from '@/shared/testing/markup';
+
 import { MaterialDetail } from './material-detail';
 import type { MaterialsRead } from './materials-view';
 
@@ -61,8 +63,6 @@ const render = (state: MaterialsRead, materialId = 'cement') =>
       onAddPrice={() => undefined}
     />,
   );
-const text = (html: string) =>
-  html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 const steps = (html: string) =>
   [...html.matchAll(/<li\b.*?<\/li>/g)].map(([step]) => text(step));
 

@@ -1,6 +1,7 @@
 import { parseTypedDate, typedDate } from '@cotizador/costs/local-date';
 import type { MaterialPrice } from '@cotizador/costs/material-rows';
 import {
+  EARLIEST_PRICE_DATE,
   emptyPriceForm,
   priceFieldError,
   priceFormSchema,
@@ -185,6 +186,8 @@ export function NewPriceForm({
                   ? t('costs.materials.errors.duplicateDate')
                   : undefined)
               }
+              // For its calendar; the form says it when an earlier day is typed.
+              min={EARLIEST_PRICE_DATE}
               value={chosen ?? ''}
               onChange={(iso) => {
                 field.onChange(typedDate(iso));

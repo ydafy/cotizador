@@ -55,6 +55,10 @@ const json = (status: number, body: unknown) =>
     status,
     headers: { 'content-type': 'application/json' },
   });
+// Saves that may have reached the server: a gateway's page, and a success whose
+// row the panel cannot read.
+const BAD_GATEWAY = () => new Response('<html>502</html>', { status: 502 });
+const UNREADABLE = () => json(201, { id: 'not a row' });
 const DUPLICATE = () => json(409, { code: '23505', message: 'duplicate key' });
 type Reply = (() => Response) | 'dropped' | 'no answer';
 
@@ -138,12 +142,14 @@ describe('savePrice', () => {
     expect(reads()).toBe(0);
   });
 
-  test.each<[Reply, string]>([
-    ['dropped', 'network'],
-    ['no answer', 'timeout'],
+  test.each<[string, Reply, string]>([
+    ['dropped', 'dropped', 'network'],
+    ['left with no answer', 'no answer', 'timeout'],
+    ['answered by a gateway', BAD_GATEWAY, 'unclear'],
+    ['answered with no row', UNREADABLE, 'unclear'],
   ])(
     'an insert that was %s: the prices say what happened, and nothing is sent again',
-    async (insert, error) => {
+    async (_label, insert, error) => {
       const outcomes: unknown[] = [];
       for (const rows of [
         list(priceRow()),
@@ -199,6 +205,19 @@ describe('savePrice', () => {
     });
   });
 
+  test('a save with an unclear answer is reported once, without what it said', async () => {
+    const tables = {
+      materials: list(materialRow()),
+      material_prices: list(priceRow()),
+    };
+    const gateway = setUp(BAD_GATEWAY, tables);
+    await savePrice(gateway.server, PRICE, false);
+    expect(gateway.reports).toEqual([{ step: 'addPrice', status: 502 }]);
+    const unreadable = setUp(UNREADABLE, tables);
+    await savePrice(unreadable.server, PRICE, false);
+    expect(unreadable.reports).toEqual([{ step: 'addPrice', status: 201 }]);
+  });
+
   test('any other refusal is told as it is, and reported without its message', async () => {
     const { server, reports, reads } = setUp(() =>
       json(500, { code: 'XX000', message: 'Cemento $3,450.50' }),
@@ -234,28 +253,30 @@ describe('saveMaterial', () => {
     expect(reads()).toBe(0);
   });
 
-  test('with no answer, the materials say what happened', async () => {
-    const outcomes: unknown[] = [];
-    for (const rows of [
-      list(materialRow()),
-      list(materialRow({ name: 'CEMENTO' })),
-      list(),
-      'no answer' as const,
-    ]) {
-      const { server } = setUp('dropped', {
-        materials: rows,
-        material_prices: list(),
-      });
-      const result = await saveMaterial(server, MATERIAL, false);
-      outcomes.push(result.ok ? result.row.id : result.error);
-    }
-    expect(outcomes).toEqual([
-      CEMENT,
-      'duplicateName',
-      'network',
-      'unconfirmed',
-    ]);
-  });
+  test.each<[string, Reply, string]>([
+    ['no answer', 'dropped', 'network'],
+    ['a gateway error', BAD_GATEWAY, 'unclear'],
+    ['no row it can read', UNREADABLE, 'unclear'],
+  ])(
+    'with %s, the materials say what happened',
+    async (_label, insert, error) => {
+      const outcomes: unknown[] = [];
+      for (const rows of [
+        list(materialRow()),
+        list(materialRow({ name: 'CEMENTO' })),
+        list(),
+        'no answer' as const,
+      ]) {
+        const { server } = setUp(insert, {
+          materials: rows,
+          material_prices: list(),
+        });
+        const result = await saveMaterial(server, MATERIAL, false);
+        outcomes.push(result.ok ? result.row.id : result.error);
+      }
+      expect(outcomes).toEqual([CEMENT, 'duplicateName', error, 'unconfirmed']);
+    },
+  );
 
   test('a refused name is a duplicate, and only after no answer can be its own', async () => {
     const tables = {

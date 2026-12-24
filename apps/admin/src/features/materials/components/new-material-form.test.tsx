@@ -4,13 +4,13 @@ import '@/shared/i18n/i18n';
 
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { textBlocks as text } from '@/shared/testing/markup';
+
 import { NewMaterialForm } from './new-material-form';
 
 const never = () => new Promise<never>(() => undefined);
 const ignore = () => undefined;
 
-const text = (html: string) =>
-  html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 /** The accessible name of each group and field, in order. */
 const labels = (html: string) =>
   [...html.matchAll(/class="field__label"[^>]*>(.*?)</g)].map(

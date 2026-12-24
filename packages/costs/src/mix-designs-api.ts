@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import {
   describeMixDesignFailure,
+  isMixDesignSave,
   mixDesignErrorKey,
   type MixDesignErrorKey,
   type MixDesignFailureReport,
@@ -48,8 +49,9 @@ const failure = (
   httpStatus?: number,
 ): MixDesignFailure => {
   const key = mixDesignErrorKey(step, error, httpStatus);
-  // An unexpected failure and a timeout are reported; the rest are expected.
-  return key === 'unknown' || key === 'timeout'
+  // An unexpected failure, a timeout and an unclear answer are reported; the
+  // rest are expected.
+  return key === 'unknown' || key === 'timeout' || key === 'unclear'
     ? {
         ok: false,
         error: key,
@@ -64,7 +66,7 @@ const unreadable = (
   httpStatus: number,
 ): MixDesignFailure => ({
   ok: false,
-  error: 'unknown',
+  error: isMixDesignSave(step) ? 'unclear' : 'unknown',
   report: { step, status: httpStatus },
 });
 

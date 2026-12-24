@@ -18,6 +18,7 @@ import type { Env } from '@/shared/env';
 import { EnvProvider } from '@/shared/env-context';
 import { createAdminClient } from '@/shared/supabase/create-admin-client';
 import { SupabaseProvider } from '@/shared/supabase/supabase-context';
+import { textIn } from '@/shared/testing/markup';
 
 import { createAppRouter, openAuth, type RouterAuth } from './router';
 import { createGatedAuth } from './session-auth';
@@ -265,7 +266,7 @@ describe('side navigation', () => {
     expect(current).toHaveLength(1);
     const links = [...nav.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)].map(
       ([, attributes = '', inner = '']) => ({
-        label: inner.replace(/<[^>]+>/g, ''),
+        label: textIn(inner),
         current: attributes.includes('aria-current="page"'),
       }),
     );

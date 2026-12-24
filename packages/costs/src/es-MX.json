@@ -64,6 +64,7 @@
       "notAllowed": "No tienes permiso para hacer esto. Si cambió tu rol, vuelve a entrar.",
       "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
       "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
+      "unclear": "Algo salió mal. Intenta de nuevo.",
       "unknown": "Algo salió mal. Intenta de nuevo."
     },
     "formErrors": {
@@ -86,6 +87,7 @@
       "bagKgTooManyDecimals": "Usa hasta 3 decimales.",
       "bagKgNotPositive": "Los kg del bulto deben ser más que cero.",
       "dateInvalid": "Revisa la fecha.",
+      "dateTooEarly": "Usa una fecha desde el 1 de enero de 2020.",
       "unknownField": "Revisa este dato."
     }
   },
@@ -112,6 +114,7 @@
       "notAllowed": "No tienes permiso para hacer esto. Si cambió tu rol, vuelve a entrar.",
       "network": "No hay conexión. Revisa tu internet e intenta de nuevo.",
       "timeout": "La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.",
+      "unclear": "Algo salió mal. Intenta de nuevo.",
       "unknown": "Algo salió mal. Intenta de nuevo."
     },
     "formErrors": {

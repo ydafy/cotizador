@@ -5,14 +5,14 @@ import '@/shared/i18n/i18n';
 import { materialId } from '@cotizador/costs/price-form';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { textBlocks as text } from '@/shared/testing/markup';
+
 import { NewPriceForm } from './new-price-form';
 
 const SAND = materialId.parse('6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f');
 const never = () => new Promise<never>(() => undefined);
 const ignore = () => undefined;
 
-const text = (html: string) =>
-  html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 /** The accessible name of each group and field, in order. */
 const labels = (html: string) =>
   [...html.matchAll(/class="field__label"[^>]*>(.*?)</g)].map(
@@ -55,6 +55,11 @@ describe('the new price form', () => {
     expect(text(html)).toContain(
       '|Si es una fecha futura, el precio queda programado.|',
     );
+  });
+
+  test('its calendar starts on the earliest day of a price', () => {
+    const [input] = /<input[^>]*type="date"[^>]*>/.exec(html) ?? [];
+    expect(input).toContain('min="2020-01-01"');
   });
 
   test('starts with no error', () => {

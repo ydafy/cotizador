@@ -11,6 +11,8 @@ import {
 } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { textBlocks as text, textIn } from '@/shared/testing/markup';
+
 import { HomeView, type HomeReads } from './home-view';
 
 const TODAY = '2026-12-20';
@@ -82,16 +84,13 @@ const render = (reads: HomeReads) =>
     </RouterContextProvider>,
   );
 
-// The text a reader gets, block by block.
-const text = (html: string) =>
-  html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 const headings = (html: string) =>
   [...html.matchAll(/<h(\d)[^>]*>(.*?)<\/h\1>/g)].map(
-    ([, level, inner = '']) => `${level} ${inner.replace(/<[^>]+>/g, '')}`,
+    ([, level, inner = '']) => `${level} ${textIn(inner)}`,
   );
 const links = (html: string) =>
   [...html.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g)].map(
-    ([, href, inner = '']) => [inner.replace(/<[^>]+>/g, ''), href],
+    ([, href, inner = '']) => [textIn(inner), href],
   );
 /** The section whose heading is `title`. */
 const section = (html: string, title: string) =>

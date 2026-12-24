@@ -530,6 +530,40 @@ test.describe('archive and restore', () => {
     expect(mixes.updates).toHaveLength(1);
   });
 
+  test('with a gateway error it is read again before anything is told', async ({
+    page,
+    baseURL,
+  }) => {
+    const { mixes } = await open(page, baseURL, {
+      path: `/mezclas/${idOf(OPEN)}`,
+    });
+    mixes.state.fate = 'gateway';
+    await confirm(page, 'Archivar');
+    await expect(page.getByRole('alert')).toContainText(
+      'No se guardó el cambioAlgo salió mal. Intenta de nuevo.',
+    );
+    // Any failure from here on is a flash.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver((changes) => {
+        for (const { addedNodes } of changes) {
+          for (const node of addedNodes) {
+            if (node.textContent?.includes('No se guardó')) {
+              seen.push(node.textContent);
+            }
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    mixes.state.fate = 'gatewayAfter';
+    await confirm(page, 'Archivar');
+    await expect(status(page)).toContainText(`Archivaste «${OPEN}»`);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(await page.evaluate(() => Reflect.get(window, 'seen'))).toEqual([]);
+    expect(mixes.updates).toHaveLength(2);
+  });
+
   test('answered, it stays archived when the read after it fails', async ({
     page,
     baseURL,

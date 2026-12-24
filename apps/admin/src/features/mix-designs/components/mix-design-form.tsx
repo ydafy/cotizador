@@ -15,7 +15,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { mayHaveSaved } from '@/shared/materials/save-materials';
 import { useFormSave, type FormState } from '@/shared/materials/use-form-save';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { FormFoot } from '@/shared/ui/form-foot';
@@ -23,10 +22,11 @@ import { Icon } from '@/shared/ui/icon';
 import { SaveFailureNotice } from '@/shared/ui/save-failure-notice';
 import { TextField } from '@/shared/ui/text-field';
 
-import type {
-  MixSaveError,
-  MixSaveResult,
-  MixSaveTarget,
+import {
+  unansweredAfter,
+  type MixSaveError,
+  type MixSaveResult,
+  type MixSaveTarget,
 } from '../lib/save-mix-design';
 import { draftLines, firstInvalid, lineAfterRemoval } from '../logic/mix-draft';
 import { MaterialPicker, pickMaterialId } from './material-picker';
@@ -126,12 +126,9 @@ export function MixDesignForm({
         { base: replaced, unanswered: unanswered.current },
         input,
       );
-      if (!result.ok) {
-        if (result.error === 'changed') {
-          setConflict(result.stored);
-        } else if (mayHaveSaved(result.error)) {
-          unanswered.current = [input, ...unanswered.current];
-        }
+      unanswered.current = unansweredAfter(unanswered.current, input, result);
+      if (!result.ok && result.error === 'changed') {
+        setConflict(result.stored);
       }
       return result;
     },

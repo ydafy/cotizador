@@ -268,6 +268,7 @@ test.describe('a new price', () => {
     await expect(units).toHaveAccessibleDescription(
       'Elige la unidad en que lo compras.',
     );
+    await expect(date(page)).toHaveAccessibleDescription(/Revisa la fecha\.$/);
     await page.screenshot({ path: testInfo.outputPath('price-errors.png') });
 
     await price(page).fill('3,20');
@@ -287,6 +288,32 @@ test.describe('a new price', () => {
     await expect(date(page)).toBeFocused();
     await expect(date(page)).toHaveAccessibleDescription(/Revisa la fecha\.$/);
     expect(server.inserts).toEqual([]);
+  });
+
+  test('of a date before 2020 is refused at the date, and the first day is not', async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    const server = await open(page, baseURL);
+    await openPriceForm(page);
+    await fillPrice(page);
+    // The year typed by hand with its digits in disorder.
+    for (const early of ['0202-12-20', '2019-12-31']) {
+      await date(page).fill(early);
+      await button(page, 'Guardar precio').click();
+      await expect(date(page)).toBeFocused();
+      await expect(date(page)).toHaveAccessibleDescription(
+        /Usa una fecha desde el 1 de enero de 2020\.$/,
+      );
+    }
+    await page.screenshot({ path: testInfo.outputPath('price-too-early.png') });
+    expect(server.inserts).toEqual([]);
+    await date(page).fill('2020-01-01');
+    await expect(panel(page).getByRole('alert')).toHaveCount(0);
+    await button(page, 'Guardar precio').click();
+    await expect(steps(page)).toHaveCount(3);
+    await expect(steps(page).nth(2)).toContainText('1 ene 2020');
+    expect(server.inserts).toHaveLength(1);
   });
 
   test('on a day that has one says so at the date', async ({
@@ -381,6 +408,39 @@ test.describe('a save with no answer (S8)', () => {
     expect(server.inserts).toHaveLength(2);
   });
 
+  test('that a gateway answered is saved when the server has it', async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await open(page, baseURL);
+    await openPriceForm(page);
+    await fillPrice(page);
+    server.state.fate = 'gatewayAfter';
+    await button(page, 'Guardar precio').click();
+    await expect(steps(page)).toHaveCount(3);
+    await expect(status(page)).toHaveText(`Guardaste el precio de ${CEMENT}`);
+    expect(server.inserts).toHaveLength(1);
+  });
+
+  test('that a gateway stopped says so, and a retry saves one', async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await open(page, baseURL);
+    await openPriceForm(page);
+    await fillPrice(page);
+    server.state.fate = 'gateway';
+    await button(page, 'Guardar precio').click();
+    await expect(panel(page).getByRole('alert')).toHaveText(
+      'No se guardó el precioAlgo salió mal. Intenta de nuevo. Lo que capturaste sigue aquí.',
+    );
+    await expect(price(page)).toHaveValue('3,620');
+    server.state.fate = 'answer';
+    await button(page, 'Guardar precio').click();
+    await expect(steps(page)).toHaveCount(3);
+    expect(server.inserts).toHaveLength(2);
+  });
+
   test('with another price on that day says that the day is taken', async ({
     page,
     baseURL,
@@ -464,6 +524,23 @@ test.describe('a save with no answer (S8)', () => {
     await button(page, 'Guardar insumo').click();
     await expect(status(page)).toHaveText('Guardaste el insumo Grava 3/4"');
     await expect(panel(page)).toHaveAccessibleName('Nuevo precio');
+  });
+
+  test('of a material that a gateway answered is checked too', async ({
+    page,
+    baseURL,
+  }) => {
+    const server = await open(page, baseURL, { path: '/insumos?nuevo=insumo' });
+    await fillMaterial(page, 'Grava');
+    server.state.fate = 'gateway';
+    await button(page, 'Guardar insumo').click();
+    await expect(panel(page).getByRole('alert')).toContainText(
+      'No se guardó el insumo',
+    );
+    server.state.fate = 'gatewayAfter';
+    await button(page, 'Guardar insumo').click();
+    await expect(status(page)).toHaveText('Guardaste el insumo Grava');
+    expect(server.inserts).toHaveLength(2);
   });
 });
 

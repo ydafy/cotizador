@@ -24,4 +24,11 @@ describe('the mix designs copy', () => {
       expect(Object.values(texts).filter((text) => !text.trim())).toEqual([]);
     },
   );
+
+  test('a save with an unclear answer reads as an unknown failure', () => {
+    expect(mixDesigns.errors).toHaveProperty(
+      'unclear',
+      mixDesigns.errors.unknown,
+    );
+  });
 });

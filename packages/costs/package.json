@@ -7,6 +7,7 @@
     "./amounts": "./src/amounts.ts",
     "./dated-prices": "./src/dated-prices.ts",
     "./es-MX.json": "./src/es-MX.json",
+    "./gateway-error": "./src/gateway-error.ts",
     "./local-date": "./src/local-date.ts",
     "./material-error": "./src/material-error.ts",
     "./material-form": "./src/material-form.ts",

@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { textIn } from '@/shared/testing/markup';
+
 import { Button } from './button';
 import { ChoiceField } from './choice-field';
 import { DateField } from './date-field';
@@ -253,7 +255,7 @@ describe('OptionGroup', () => {
     const radios = [
       ...html.matchAll(/<span([^>]*role="radio"[^>]*)>(.*?)<\/span>/g),
     ].map(([, attributes = '', inner = '']) => ({
-      text: inner.replace(/<[^>]+>/g, ''),
+      text: textIn(inner),
       checked: /aria-checked="(\w+)"/.exec(attributes)?.[1],
       icon: inner.includes('<svg'),
     }));
