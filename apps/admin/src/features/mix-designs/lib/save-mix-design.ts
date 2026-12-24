@@ -26,13 +26,19 @@ import {
 } from '@cotizador/costs/mix-designs-api';
 import { unansweredMixDesignSave } from '@cotizador/costs/unanswered-save';
 
-import { settleSave, type SaveResult } from '@/shared/materials/save-materials';
+import {
+  mayHaveSaved,
+  settleSave,
+  type SaveResult,
+} from '@/shared/materials/save-materials';
 
 /** `unconfirmed`: neither the save nor the read after it had an answer. */
 export type MixSaveError = MixDesignErrorKey | 'unconfirmed';
 
 export type MixSaveResult =
   | SaveResult<MixDesignVersion, MixSaveError>
+  /** Nothing was sent: the read before the save failed. */
+  | { ok: false; error: MixSaveError; sent: false }
   /** Nothing was sent: somebody saved `stored` since the form opened. */
   | { ok: false; error: 'changed'; stored: MixDesignVersion };
 
@@ -42,7 +48,7 @@ export interface MixSaveTarget {
    * one the owner chose to replace. Null for a new mix design.
    */
   base: MixDesignVersion | null;
-  /** What earlier saves of the same form sent and had no answer. */
+  /** What earlier saves of the same form sent and had no answer (unansweredAfter). */
   unanswered: readonly MixDesignInput[];
 }
 
@@ -118,7 +124,7 @@ const create = async (
   if (unanswered.length > 0) {
     const stored = await readBack(context, null);
     if (!stored) {
-      return { ok: false, error: 'unconfirmed' };
+      return { ok: false, error: 'unconfirmed', sent: false };
     }
     for (const sent of unanswered) {
       const found = unansweredMixDesignSave(sent, null, stored);
@@ -159,7 +165,9 @@ const edit = async (
   );
   if (!read.ok) {
     context.report(read.report);
-    return { ok: false, error: read.error };
+    // This one was not sent, but an earlier one may be stored.
+    const error = unanswered.length > 0 ? 'unconfirmed' : read.error;
+    return { ok: false, error, sent: false };
   }
   const stored: MixDesignVersion = { mix: read.mix, lines: read.lines };
   const known = [
@@ -181,3 +189,16 @@ export const saveMix = (
   base
     ? edit(context, base, unanswered, input)
     : create(context, unanswered, input);
+
+/**
+ * `unanswered` after one more save of the form. A version that was never sent is
+ * not one of them: when the database has it, somebody else stored it.
+ */
+export const unansweredAfter = (
+  unanswered: readonly MixDesignInput[],
+  input: MixDesignInput,
+  result: MixSaveResult,
+): readonly MixDesignInput[] =>
+  !result.ok && !('sent' in result) && mayHaveSaved(result.error)
+    ? [input, ...unanswered]
+    : unanswered;

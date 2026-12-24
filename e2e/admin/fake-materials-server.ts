@@ -7,11 +7,22 @@ import {
   type FakeMaterial,
 } from './fake-owner-session';
 
+/** The page of a gateway that got no answer from the server behind it. */
+export const badGateway = (route: Route) =>
+  route.fulfill({
+    status: 502,
+    contentType: 'text/html',
+    body: '<html>Bad gateway</html>',
+    headers: CORS,
+  });
+
 /**
- * What happens to an insert: saved and answered; saved with its answer lost;
- * lost on its way; or held until `release`, then saved and answered.
+ * What happens to an insert: saved and answered; saved with its answer lost, or
+ * with a gateway error; lost on its way, or stopped at the gateway; or held until
+ * `release`, then saved and answered.
  */
-type InsertFate = 'answer' | 'loseAnswer' | 'lose' | 'hold';
+type InsertFate =
+  'answer' | 'loseAnswer' | 'gatewayAfter' | 'lose' | 'gateway' | 'hold';
 
 export interface FakeInsert {
   table: 'materials' | 'material_prices';
@@ -128,10 +139,16 @@ export const fakeMaterialsServer = async (
     if (fate === 'lose') {
       return route.abort('internetdisconnected');
     }
+    if (fate === 'gateway') {
+      return badGateway(route);
+    }
     const finish = () => {
       const row = save(sent);
       if (fate === 'loseAnswer') {
         return route.abort('connectionreset');
+      }
+      if (fate === 'gatewayAfter') {
+        return badGateway(route);
       }
       return row
         ? route.fulfill({ status: 201, json: row, headers: CORS })

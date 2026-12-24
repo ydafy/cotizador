@@ -20,6 +20,7 @@ describe('what the detail says after an archive or a restore', () => {
     ['notAllowed'],
     ['network'],
     ['timeout'],
+    ['unclear'],
     ['unconfirmed'],
     ['unknown'],
   ])('%s while it is in the old state is a failure', (error) => {
@@ -30,7 +31,7 @@ describe('what the detail says after an archive or a restore', () => {
   });
 
   // The request arrived after all, and a later read shows it.
-  test.each(['network', 'timeout', 'unconfirmed'] as const)(
+  test.each(['network', 'timeout', 'unclear', 'unconfirmed'] as const)(
     '%s with the wanted state in a later read is saved',
     (error) => {
       expect(archiveNews({ archive: false, error }, false)).toEqual({

@@ -8,7 +8,7 @@ import type { MixDesignVersion } from '@cotizador/costs/mix-design-version';
 
 import { createAdminClient } from '@/shared/supabase/create-admin-client';
 
-import { saveMix } from './save-mix-design';
+import { saveMix, unansweredAfter } from './save-mix-design';
 
 const COMPANY = '0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a';
 const CEMENT = '6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f';
@@ -63,7 +63,20 @@ const json = (status: number, body: unknown) =>
     headers: { 'content-type': 'application/json' },
   });
 
-type Fate = 'answer' | 'loseAnswer' | 'lose' | 'refuse';
+/**
+ * Saved and answered; saved with its answer lost, replaced by a gateway's page
+ * or unreadable; or not saved: lost, stopped at the gateway, or refused.
+ */
+type Fate =
+  | 'answer'
+  | 'loseAnswer'
+  | 'gatewayAfter'
+  | 'unreadable'
+  | 'lose'
+  | 'gateway'
+  | 'refuse';
+
+const badGateway = () => new Response('<html>502</html>', { status: 502 });
 
 const lost = (): never => {
   throw new TypeError('Failed to fetch');
@@ -71,13 +84,16 @@ const lost = (): never => {
 
 /**
  * The Data API over mix designs in memory. Each save takes the next fate, and
- * each read fails while `reads` says so.
+ * each read fails, or gets no answer, while `reads` says so.
  */
 const server = (stored: Record<string, Content>, ...fates: Fate[]) => {
   const rows = new Map(Object.entries(stored));
   const sent: { id: unknown; name: unknown; lines: unknown }[] = [];
   const reports: unknown[] = [];
-  const state = { reads: 'answer' as 'answer' | 'fail', readCount: 0 };
+  const state = {
+    reads: 'answer' as 'answer' | 'fail' | 'hang',
+    readCount: 0,
+  };
   const save = async (init: RequestInit | undefined) => {
     const body = await new Response(init?.body).json();
     sent.push({
@@ -88,6 +104,9 @@ const server = (stored: Record<string, Content>, ...fates: Fate[]) => {
     const fate = fates.shift() ?? 'answer';
     if (fate === 'lose') {
       return lost();
+    }
+    if (fate === 'gateway') {
+      return badGateway();
     }
     if (fate === 'refuse') {
       return json(403, { code: '42501', message: 'secret' });
@@ -109,7 +128,16 @@ const server = (stored: Record<string, Content>, ...fates: Fate[]) => {
       quantity: body.lines[0].quantity_per_m3,
       archivedAt: rows.get(id)?.archivedAt ?? null,
     });
-    return fate === 'loseAnswer' ? lost() : json(200, id);
+    switch (fate) {
+      case 'loseAnswer':
+        return lost();
+      case 'gatewayAfter':
+        return badGateway();
+      case 'unreadable':
+        return json(200, { id });
+      default:
+        return json(200, id);
+    }
   };
   const read = (url: URL) => {
     const own = (column: string) =>
@@ -148,10 +176,18 @@ const server = (stored: Record<string, Content>, ...fates: Fate[]) => {
       supabasePublishableKey: 'test-placeholder-not-a-credential',
     },
     {
+      timeoutMs: 50,
       fetch: async (request, init) => {
         const url = new URL(request instanceof Request ? request.url : request);
         if (init?.method === 'POST') {
           return save(init);
+        }
+        if (state.reads === 'hang') {
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(init.signal?.reason);
+            });
+          });
         }
         // An answer that supabase-js does not ask for again.
         return state.reads === 'fail'
@@ -220,6 +256,25 @@ describe('a new mix design (S6)', () => {
     const api = server({}, 'loseAnswer');
     expect(await api.save(null, MINE)).toMatchObject(saved(NEW, MINE));
     expect(api.sent).toHaveLength(1);
+  });
+
+  test.each<[Fate, number]>([
+    ['gatewayAfter', 502],
+    ['unreadable', 200],
+  ])(
+    'with the answer %p it is found too, and reported',
+    async (fate, status) => {
+      const api = server({}, fate);
+      expect(await api.save(null, MINE)).toMatchObject(saved(NEW, MINE));
+      expect(api.sent).toHaveLength(1);
+      expect(api.reports).toEqual([{ step: 'save', status }]);
+    },
+  );
+
+  test('that a gateway stopped is not saved', async () => {
+    const api = server({}, 'gateway');
+    expect(await api.save(null, MINE)).toEqual({ ok: false, error: 'unclear' });
+    expect(api.state.readCount).toBe(1);
   });
 
   test('that never arrived is not saved', async () => {
@@ -299,6 +354,7 @@ describe('a new mix design (S6)', () => {
       expect(await api.save(null, MINE, [MINE])).toEqual({
         ok: false,
         error: 'unconfirmed',
+        sent: false,
       });
       expect(api.sent).toEqual([]);
     });
@@ -363,11 +419,23 @@ describe('an edit (S5)', () => {
     expect(await api.save(OPENED, MINE)).toEqual({
       ok: false,
       error: 'unknown',
+      sent: false,
     });
     expect(api.sent).toEqual([]);
     expect(api.reports).toEqual([
       { step: 'loadOne', status: 400, code: 'PGRST100' },
     ]);
+  });
+
+  test('that cannot be read again after one with no answer is not told as not saved', async () => {
+    const api = server({ [MIX]: MINE });
+    api.state.reads = 'fail';
+    expect(await api.save(OPENED, MINE, [MINE])).toEqual({
+      ok: false,
+      error: 'unconfirmed',
+      sent: false,
+    });
+    expect(api.sent).toEqual([]);
   });
 
   test('with its answer lost is saved when the read has it, and not when it has not', async () => {
@@ -378,6 +446,15 @@ describe('an edit (S5)', () => {
       ok: false,
       error: 'network',
     });
+  });
+
+  test('that ends in a gateway error is saved when the read has it, and not when it has not', async () => {
+    expect(
+      await server({ [MIX]: OPENED }, 'gatewayAfter').save(OPENED, MINE),
+    ).toMatchObject(saved(MIX, MINE));
+    expect(
+      await server({ [MIX]: OPENED }, 'gateway').save(OPENED, MINE),
+    ).toEqual({ ok: false, error: 'unclear' });
   });
 
   test('that arrived with no answer is no change of somebody else', async () => {
@@ -407,4 +484,42 @@ describe('an edit (S5)', () => {
     });
     expect(api.reports).toEqual([]);
   });
+});
+
+describe('what a form sent with no answer', () => {
+  const EARLIER = input({ name: 'Losa', quantity: '340' });
+  const SENT = input(MINE);
+
+  test.each<Fate>(['lose', 'gateway'])(
+    'is a save that was sent and may still arrive: %s',
+    async (fate) => {
+      const result = await server({ [MIX]: OPENED }, fate).save(OPENED, MINE);
+      expect(unansweredAfter([EARLIER], SENT, result)).toEqual([SENT, EARLIER]);
+    },
+  );
+
+  test('is not an answered one, saved or refused, nor one that asks', async () => {
+    const stored = { [MIX]: OPENED };
+    for (const result of [
+      await server(stored).save(OPENED, MINE),
+      await server(stored, 'refuse').save(OPENED, MINE),
+      await server({ [MIX]: THEIRS }).save(OPENED, MINE),
+    ]) {
+      expect(unansweredAfter([EARLIER], SENT, result)).toEqual([EARLIER]);
+    }
+  });
+
+  test.each<[string, Content | null, readonly Content[]]>([
+    ['an edit', OPENED, []],
+    ['a new one', null, [OPENED]],
+  ])(
+    'is not %s whose first read failed: somebody else can store that same one',
+    async (_label, base, before) => {
+      const api = server({ [MIX]: OPENED });
+      api.state.reads = 'hang';
+      const result = await api.save(base, MINE, before);
+      expect(api.sent).toEqual([]);
+      expect(unansweredAfter([EARLIER], SENT, result)).toEqual([EARLIER]);
+    },
+  );
 });

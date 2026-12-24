@@ -748,9 +748,67 @@ test.describe('changed somewhere else', () => {
     );
     expect(mixes.saves).toEqual([]);
   });
+
+  test('a save that sent nothing does not make the version of somebody else its own', async ({
+    page,
+    baseURL,
+  }) => {
+    test.slow();
+    const { mixes } = await open(page, baseURL, { path: EDIT });
+    await quantity(page, CEMENT).fill('350');
+    mixes.state.readsFail = true;
+    await save(page).click();
+    await expect(alertWith(page, 'No se guardó la mezcla')).toBeVisible({
+      timeout: 20_000,
+    });
+    // Somebody else stores what that save would have stored.
+    mixes.state.readsFail = false;
+    mixes.setQuantity(idOf(OPEN), materialId(CEMENT), '350');
+    await quantity(page, CEMENT).fill('355');
+    await save(page).click();
+    await expect(question(page)).toHaveAccessibleName(
+      'Esta mezcla cambió mientras la editabas',
+    );
+    expect(mixes.saves).toEqual([]);
+    expect(mixes.quantities(idOf(OPEN))).toEqual(
+      byId({ ...PUMPED, [CEMENT]: '350' }),
+    );
+  });
 });
 
 test.describe('a save with no answer', () => {
+  test('that a gateway answered is saved when the server has it', async ({
+    page,
+    baseURL,
+  }) => {
+    const { mixes } = await open(page, baseURL, { path: '/mezclas/nueva' });
+    await fillNew(page);
+    mixes.state.fate = 'gatewayAfter';
+    await save(page).click();
+    await expect(title(page, NEW_NAME)).toBeVisible();
+    await expect(status(page)).toHaveText(`Guardaste la mezcla ${NEW_NAME}`);
+    expect(mixes.saves).toHaveLength(1);
+  });
+
+  test('that a gateway stopped says so, and a retry of the edit saves it', async ({
+    page,
+    baseURL,
+  }) => {
+    const { mixes } = await open(page, baseURL, { path: EDIT });
+    await quantity(page, CEMENT).fill('350');
+    mixes.state.fate = 'gateway';
+    await save(page).click();
+    await expect(alertWith(page, 'No se guardó la mezcla')).toContainText(
+      'Algo salió mal. Intenta de nuevo. Lo que capturaste sigue aquí.',
+    );
+    mixes.state.fate = 'answer';
+    await save(page).click();
+    await expect(page).toHaveURL(detailUrl(OPEN));
+    expect(mixes.quantities(idOf(OPEN))).toEqual(
+      byId({ ...PUMPED, [CEMENT]: '350' }),
+    );
+  });
+
   test('that arrived counts as saved', async ({ page, baseURL }) => {
     const { mixes } = await open(page, baseURL, { path: '/mezclas/nueva' });
     await fillNew(page);

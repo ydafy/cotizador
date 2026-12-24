@@ -20,8 +20,8 @@ export type ArchiveResult =
 
 /**
  * Archives a mix design or restores it (S8). When the update ends with no
- * answer, the mix design is read again before anything is told: the update
- * may have reached the server.
+ * answer, or with one that does not say whether it was made, the mix design is
+ * read again before anything is told: the update may have reached the server.
  */
 export const archiveMixDesign = async (
   {

@@ -1,7 +1,8 @@
 /**
  * The panel's saves of a material and of a price (S7, S8). Each one is one
- * plain insert. When it ends with no answer, the rows are read again before
- * anything is told: the insert may have reached the server.
+ * plain insert. When it ends with no answer, or with one that does not say
+ * whether it was saved, the rows are read again before anything is told: the
+ * insert may have reached the server.
  */
 import type { AppSupabaseClient } from '@cotizador/auth/types';
 import type {
@@ -37,7 +38,10 @@ export interface SaveContext {
 
 /** Whether a save that ended like this can still be on the server, or reach it. */
 export const mayHaveSaved = (error: string): boolean =>
-  error === 'network' || error === 'timeout' || error === 'unconfirmed';
+  error === 'network' ||
+  error === 'timeout' ||
+  error === 'unclear' ||
+  error === 'unconfirmed';
 
 /**
  * How a save that failed with `error` ended. When it can be on the server the

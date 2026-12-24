@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 
+import { badGateway } from './fake-materials-server';
 import {
   COMPANY_ID,
   CORS,
@@ -23,10 +24,17 @@ const wanted = (route: Route, column: string) =>
 
 /**
  * What happens to a save, an archive or a restore: saved and answered; saved
- * with its answer lost; lost on its way; refused; or held until `release`,
- * then saved and answered.
+ * with its answer lost, or with a gateway error; lost on its way, or stopped at
+ * the gateway; refused; or held until `release`, then saved and answered.
  */
-type UpdateFate = 'answer' | 'loseAnswer' | 'lose' | 'refuse' | 'hold';
+type UpdateFate =
+  | 'answer'
+  | 'loseAnswer'
+  | 'gatewayAfter'
+  | 'lose'
+  | 'gateway'
+  | 'refuse'
+  | 'hold';
 
 const id = (group: string, index: number) =>
   `00000000-0000-4000-8000-${group}${String(index).padStart(8, '0')}`;
@@ -104,6 +112,9 @@ export const fakeMixDesignsServer = async (
     if (fate === 'lose') {
       return route.abort('internetdisconnected');
     }
+    if (fate === 'gateway') {
+      return badGateway(route);
+    }
     if (fate === 'refuse') {
       return route.fulfill({
         status: 403,
@@ -113,6 +124,9 @@ export const fakeMixDesignsServer = async (
     }
     const finish = () => {
       const answer = apply();
+      if (fate === 'gatewayAfter') {
+        return badGateway(route);
+      }
       return fate === 'loseAnswer'
         ? route.abort('connectionreset')
         : route.fulfill({ headers: CORS, ...answer });
