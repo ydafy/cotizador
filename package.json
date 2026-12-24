@@ -24,6 +24,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "bun test scripts",
+    "test:guards": "bun test scripts/guards",
     "test:e2e": "playwright test",
     "test:e2e:auth": "playwright test --config playwright.auth.config.ts",
     "test:mobile-e2e": "bun scripts/dev/mobile-e2e.ts test",
