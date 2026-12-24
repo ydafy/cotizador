@@ -88,12 +88,11 @@ export function PhoneScreen({
       initialChannel(appEnv),
     );
     setSending(false);
+    reportAuthFailure(result.whatsappReport);
+    reportAuthFailure(result.report);
     if (result.ok) {
-      reportAuthFailure(result.report);
       onCodeSent(phone.e164, result.channel);
     } else {
-      reportAuthFailure(result.whatsappReport);
-      reportAuthFailure(result.report);
       setError(t(`auth.errors.${result.error}`));
     }
   };
