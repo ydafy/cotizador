@@ -495,6 +495,55 @@ describe('SessionProvider', () => {
     expect(app.state()).toEqual({ status: 'signed-out' });
   });
 
+  test('an Auth outage is reported once, however many clients meet it', async () => {
+    const app = await start();
+    for (const count of [1, 2]) {
+      const { stored, emit } = supabase.current;
+      stored.session = null;
+      stored.error = new AuthRetryableFetchError('no healthy upstream', 503);
+      await step(() => {
+        emit('INITIAL_SESSION', null);
+      });
+      await advance(0);
+      await advance(3_000);
+      expect(supabase.clients).toHaveLength(count + 1);
+    }
+    expect(app.state()).toEqual({ status: 'loading' });
+    expect(reports).toEqual([
+      {
+        step: 'refresh',
+        name: 'AuthRetryableFetchError',
+        status: 503,
+        message: 'no healthy upstream',
+      },
+    ]);
+  });
+
+  test('a check that keeps failing is reported once, until one works', async () => {
+    const broken: SupabaseResponse = {
+      data: null,
+      error: { message: 'column does not exist', code: '42703' },
+      status: 400,
+    };
+    const report = {
+      step: 'load',
+      status: 400,
+      code: '42703',
+      message: 'column does not exist',
+    } as const;
+    const app = await start();
+    await app.signIn();
+    await app.answer(broken);
+    await app.returned();
+    await app.answer(broken);
+    expect(reports).toEqual([report]);
+    await app.returned();
+    await app.answer(claimed);
+    await app.returned();
+    await app.answer(broken);
+    expect(reports).toEqual([report, report]);
+  });
+
   test('the late answer of an older check plans nothing', async () => {
     const app = await start();
     await app.signIn();
@@ -511,6 +560,12 @@ describe('SessionProvider', () => {
     const app = await start();
     await app.signIn();
     await app.answer(offline);
+    await step(() => {
+      app.first.emit('TOKEN_REFRESHED', session);
+    });
+    expect(app.first.checks).toHaveLength(2);
+    // A refresh while a check runs asks for no other one, or a phone whose
+    // clock is ahead would never stop.
     await step(() => {
       app.first.emit('TOKEN_REFRESHED', session);
     });
