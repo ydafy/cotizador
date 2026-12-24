@@ -56,8 +56,12 @@ const render = (
     </EnvProvider>,
   );
 
-// The text of the markup, without tags.
-const text = (html: string) => html.replace(/<[^>]+>/g, '');
+/** The words between the tags. */
+const text = (html: string) =>
+  html
+    .split('<')
+    .map((part) => part.slice(part.indexOf('>') + 1))
+    .join('');
 
 describe('/entrar, signed out', () => {
   test('state 1: the phone field with focus, its hint and Enviar código', () => {

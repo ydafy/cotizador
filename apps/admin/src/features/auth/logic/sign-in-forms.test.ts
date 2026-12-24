@@ -20,6 +20,12 @@ describe('phoneForm', () => {
     });
   });
 
+  test('turns a number saved with an old Mexican prefix into E.164', () => {
+    expect(phoneForm.parse({ phone: '044 55 1234 4821' })).toEqual({
+      phone: '+525512344821',
+    });
+  });
+
   test('refuses a number that is not 10 digits with the es-MX key of the message', () => {
     for (const phone of ['', '55 1234', 'hola']) {
       expect(issues(phoneForm.safeParse({ phone }))).toEqual([

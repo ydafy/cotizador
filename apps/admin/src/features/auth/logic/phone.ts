@@ -1,16 +1,17 @@
+import { readTypedPhone } from '@cotizador/auth/typed-phone';
+
 /**
- * The phone number of sign-in. The mobile app reads it with libphonenumber-js
- * (apps/mobile/src/shared/phone.ts); the panel has no such dependency, so this
- * reads the same entries by their shape: 10 digits are a Mexican number, and a
- * number with another country starts with + and its code. The server's
- * invitation check decides who enters, so this checks only the shape.
+ * The phone number of sign-in. Both apps clean a typed number with
+ * readTypedPhone, and then the mobile app judges it with libphonenumber-js
+ * (apps/mobile/src/shared/phone.ts). The panel has no such dependency, so this
+ * judges it by its shape: 10 digits are a Mexican number, and a number with
+ * another country starts with + and its code. The server's invitation check
+ * decides who enters, so this checks only the shape.
  */
 
 // The pilot is in Mexico: a number typed without a country code is +52.
 const MEXICO = '52';
 const MEXICAN_DIGITS = 10;
-// Separators a person types between digit groups.
-const SEPARATORS = /[\s().-]/g;
 // The check of invitations.phone_e164 in supabase/schemas/10_companies.sql.
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const MASK = '••••';
@@ -19,7 +20,10 @@ export type PhoneResult = { ok: true; e164: string } | { ok: false };
 
 /** Normalizes a typed phone number to E.164, or refuses it. */
 export const parsePhone = (input: string): PhoneResult => {
-  const compact = input.trim().replace(SEPARATORS, '');
+  const compact = readTypedPhone(input);
+  if (compact === null) {
+    return { ok: false };
+  }
   if (/^\d+$/.test(compact)) {
     return compact.length === MEXICAN_DIGITS
       ? { ok: true, e164: `+${MEXICO}${compact}` }
