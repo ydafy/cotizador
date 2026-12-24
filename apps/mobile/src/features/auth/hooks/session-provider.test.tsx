@@ -68,6 +68,8 @@ const fakeClient = (companyName: string) => {
   return {
     /** One entry per membership check; calling it answers that check. */
     checks,
+    /** The provider's subscriptions to this client's Auth events. */
+    listeners,
     /** What getSession() answers. */
     stored,
     /** How the next sign-out ends. */
@@ -468,10 +470,13 @@ describe('SessionProvider', () => {
     await step(() => {
       app.first.emit('INITIAL_SESSION', null);
     });
+    // The pause starts once getSession() answers.
     await advance(0);
+    await advance(2_999);
     expect(supabase.clients).toHaveLength(1);
-    await advance(3_000);
+    await advance(1);
     expect(supabase.clients).toHaveLength(2);
+    expect(app.first.listeners.size).toBe(0);
 
     const { current: second } = supabase;
     expect(second.checks).toHaveLength(1);
@@ -523,6 +528,7 @@ describe('SessionProvider', () => {
     // React ignores a check asked after the unmount, so only the timer shows.
     expect(jest.getTimerCount()).toBe(0);
     expect(appState.listeners.size).toBe(0);
+    expect(app.first.listeners.size).toBe(0);
     await app.signIn();
     await app.nothingPlanned();
   });
