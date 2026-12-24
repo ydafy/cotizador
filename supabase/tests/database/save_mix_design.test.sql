@@ -56,16 +56,16 @@ insert into public.materials (id, company_id, name, kind, quantity_unit) values
 -- The function and who may call it.
 select has_function(
   'public', 'save_mix_design',
-  array['uuid', 'uuid', 'text', 'bigint', 'numeric', 'numeric', 'jsonb'],
-  'save_mix_design(company_id, mix_design_id, name, f''c, slump, max aggregate size, lines) exists'
+  array['uuid', 'uuid', 'text', 'bigint', 'numeric', 'numeric', 'jsonb', 'bigint'],
+  'save_mix_design(company_id, mix_design_id, name, f''c, slump, max aggregate size, lines, expected_revision) exists'
 );
 select is(
-  (select prosecdef from pg_proc where oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)'::regprocedure),
+  (select prosecdef from pg_proc where oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb, bigint)'::regprocedure),
   false,
   'save_mix_design runs as the caller, so RLS applies'
 );
 select is(
-  (select proconfig from pg_proc where oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)'::regprocedure),
+  (select proconfig from pg_proc where oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb, bigint)'::regprocedure),
   array['search_path=""'],
   'save_mix_design pins an empty search_path'
 );
@@ -74,22 +74,22 @@ select is(
     select count(*)::int
     from pg_proc p,
       aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
-    where p.oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)'::regprocedure
+    where p.oid = 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb, bigint)'::regprocedure
       and acl.grantee = 0
   ),
   0,
   'PUBLIC cannot execute save_mix_design'
 );
 select ok(
-  not has_function_privilege('anon', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)', 'execute'),
+  not has_function_privilege('anon', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb, bigint)', 'execute'),
   'anon cannot execute save_mix_design'
 );
 select ok(
-  not has_function_privilege('service_role', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)', 'execute'),
+  not has_function_privilege('service_role', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb, bigint)', 'execute'),
   'service_role cannot execute save_mix_design'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)', 'execute'),
+  has_function_privilege('authenticated', 'public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb, bigint)', 'execute'),
   'authenticated executes save_mix_design'
 );
 
