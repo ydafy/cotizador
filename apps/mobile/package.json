@@ -57,9 +57,11 @@
     "@types/aes-js": "3.1.4",
     "@types/bun": "1.4.5",
     "@types/react": "~19.3.0",
+    "@types/react-dom": "19.3.0",
     "oxlint": "1.97.0",
     "oxlint-config-universe": "0.2.0",
     "oxlint-tsgolint": "7.0.2009",
+    "react-dom": "19.3.0",
     "typescript": "6.0.3"
   }
 }
