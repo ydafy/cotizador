@@ -2,8 +2,6 @@
 
 Which question each doc answers. Start at the root [`AGENTS.md`](../AGENTS.md) for the map of the repository and the rules every session follows. What a feature asks lives in [`odd/tasks/`](../odd/tasks/), one document per feature.
 
-`scripts/guards/docs-index.ts` fails when a Markdown file under `docs/` is missing from this page. Single ADRs are listed in their own index.
-
 ## How-to
 
 - [`go-live.md`](go-live.md): What does production need before the pilot company uses the app?

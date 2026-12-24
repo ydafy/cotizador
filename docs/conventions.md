@@ -27,7 +27,7 @@ Examples of foundations: `company_id` and RLS, money in cents, versioned tariffs
 
 ## Money and numbers
 
-Money is integer cents, percentages are basis points, and physical quantities are exact numerics with the unit in the column name. No floats. The rules and their reasons are in [ADR 0004](adr/0004-store-exact-numbers-with-their-units.md). Never invent a pricing formula, floor, or rate. The partners provide them ([ADR 0007](adr/0007-negotiate-above-a-margin-floor-per-volume.md)).
+Money is integer cents, percentages are basis points, and nothing is a float ([ADR 0004](adr/0004-store-exact-numbers-with-their-units.md)). Never invent a pricing formula, floor, or rate. The partners provide them ([ADR 0007](adr/0007-negotiate-above-a-margin-floor-per-volume.md)).
 
 ## Database access
 
@@ -38,6 +38,8 @@ Every migration that creates a table enables RLS on it. Write `enable row level 
 Views in `public` use `security_invoker = true`, so the RLS of the tables beneath them applies. SECURITY DEFINER functions are the exception: each one is listed in the allowlist of `supabase/tests/database/security_definer_functions.test.sql` with its `company_id` check and the pgTAP test that proves it.
 
 Extensions are created `with schema extensions`, never in `public`. An extension's functions belong to its own owner, so the execute defaults in `supabase/schemas/00_defaults.sql` do not cover them and `anon` could call them through the Data API. `supabase/tests/database/extensions_schema.test.sql` fails on an extension in a schema the Data API exposes.
+
+A list read asks for every page, or tells the user that the list is cut. In the apps, use `readAllPages` (`packages/costs/src/read-all-pages.ts`), because the Data API cuts a select at `max_rows` with no error.
 
 ## Naming
 
@@ -71,18 +73,23 @@ src/
 - A unit test sits next to the file it tests: `<name>.ts` and `<name>.test.ts`.
 - A test runs the code it tests. It never checks the text of a source file.
 - SQL behavior is tested with pgTAP under `supabase/tests/`, run by `supabase test db`. Each test creates its own rows and depends on no seed.
+- The tests of a guard, such as a CI check, a Git hook, or a path filter, include an input that tries to get around it, such as a renamed file, a path in another letter case, or the same setting in another config file.
+- A write that two people can make to the same data at once, such as two sellers editing the same quote, has a test that runs it from two sessions and checks what each one gets. A pgTAP test has one session, so write that test as a harness ([`scripts/verify/README.md`](../scripts/verify/README.md)).
 
 ## Language
 
-- Code, identifiers, comments, tests, commits, and docs are in English.
 - UI copy is Spanish for Mexico. Address the user with "tú", never voseo: "Ingresa tu correo", not "Ingresá tu correo".
 - Copy about costs that both apps show lives in `packages/costs/src/es-MX.json`, and each app reads it under the key `costs`. Screen copy, such as titles and hints, stays in each app.
 - Prices in the UI include IVA.
 
 ## Docs
 
-Markdown goes under `docs/`. A decision and its reason go in `docs/adr/` ([`adr/README.md`](adr/README.md)). What a feature asks goes in `odd/tasks/<feature>.md`. Other Markdown homes are `odd/`, `.agents/`, `.github/`, and the root `AGENTS.md`, `DESIGN.md`, `README.md`, and `SECURITY.md`. Write docs with the `technical-writing` skill.
+Markdown goes under `docs/`. A decision and its reason go in `docs/adr/` ([`adr/README.md`](adr/README.md)). What a feature asks goes in `odd/tasks/<feature>.md`. Other Markdown homes are `odd/`, `.agents/`, `.github/`, `.pi/`, the root `AGENTS.md`, `DESIGN.md`, `README.md`, and `SECURITY.md`, `design/system.md`, `scripts/ops/README.md`, and `scripts/verify/README.md`. Write docs with the `technical-writing` skill.
+
+## Screens
 
 For UI work, read the root `DESIGN.md` for the brand, shapes, and components, and take every value from `packages/design-tokens/tokens.json`, the source of truth that `DESIGN.md` mirrors.
 
 A screen that loads data shows the shape of its content with `Skeleton` (`apps/mobile/src/shared/ui/skeleton.tsx`) until the first answer arrives. It never shows a bare loading text.
+
+When a refresh fails, the screen keeps its data and says that the refresh failed. A save that fails always tells the user, and a screen never shows the data of another record while the new one loads.
