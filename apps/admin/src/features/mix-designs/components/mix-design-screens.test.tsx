@@ -17,6 +17,8 @@ import {
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { textBlocks as text, textIn } from '@/shared/testing/markup';
+
 import type { MixDesignsRead } from '../hooks/use-mix-designs';
 import type { MixDesignNews } from '../logic/mix-design-news';
 import { MixDesignDetail } from './mix-design-detail';
@@ -145,13 +147,6 @@ const detail = (
     />,
   );
 
-/** The words between the tags, with `gap` in the place of each tag. */
-const textIn = (html: string, gap = '') =>
-  html
-    .split('<')
-    .map((part) => part.slice(part.indexOf('>') + 1))
-    .join(gap);
-const text = (html: string) => textIn(html, '|').replace(/\|+/g, '|');
 const unescaped = (html: string) => html.replaceAll('&#x27;', "'");
 /** The cells of each row of the table, the head first. */
 const rows = (html: string) =>

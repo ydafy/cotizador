@@ -15,6 +15,8 @@ import {
 } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { textBlocks as text } from '@/shared/testing/markup';
+
 import type { MixDesignsRead } from '../hooks/use-mix-designs';
 import { MixDesignEditor, type MixEditorPage } from './mix-design-editor';
 
@@ -112,8 +114,6 @@ const render = (state: MixDesignsRead, page: MixEditorPage) =>
     </RouterContextProvider>,
   ).replaceAll('&#x27;', "'");
 
-const text = (html: string) =>
-  html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 const headings = (html: string) =>
   [...html.matchAll(/<h([12])[^>]*>(.*?)<\/h\1>/g)].map(([, , name]) => name);
 /**

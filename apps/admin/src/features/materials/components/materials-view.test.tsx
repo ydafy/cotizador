@@ -11,6 +11,8 @@ import {
 } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { textBlocks } from '@/shared/testing/markup';
+
 import type { MaterialFilter } from '../logic/material-filter';
 import { MaterialsView, type MaterialsRead } from './materials-view';
 
@@ -82,11 +84,7 @@ const render = (
   );
 
 // The text a reader gets, block by block.
-const text = (html: string) =>
-  html
-    .replace(/<[^>]+>/g, '|')
-    .replace(/\|+/g, '|')
-    .replaceAll('&quot;', '"');
+const text = (html: string) => textBlocks(html).replaceAll('&quot;', '"');
 
 const cards = (html: string) =>
   [...html.matchAll(/<li\b.*?<\/li>/g)].map(([card]) => card);
