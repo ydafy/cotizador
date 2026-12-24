@@ -40,7 +40,11 @@
     },
     "@cotizador/design-tokens#test": {
       "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/DESIGN.md"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/DESIGN.md",
+        "$TURBO_ROOT$/.prettierrc.js"
+      ],
       "outputs": []
     },
     "//#lint": {
@@ -52,6 +56,7 @@
         "scripts/**/*.ts",
         "e2e/**",
         "playwright.config.ts",
+        "playwright.auth.config.ts",
         "oxlint.config.ts",
         "tsconfig.json",
         "tooling/typescript/*.json",

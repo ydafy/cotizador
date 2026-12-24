@@ -64,10 +64,14 @@ describe('turbo reruns a task when what it reads changes', () => {
   }, 60_000);
 
   test('a change in a package reaches the workspaces that use it', () => {
+    const planned = [...tasks].filter(
+      ([id]) => !id.startsWith('//') && !id.endsWith('#transit'),
+    );
+    expect(planned.length).toBeGreaterThan(0);
+    for (const [id, { dependencies }] of planned) {
+      expect(dependencies).toContain(`${id.split('#')[0]}#transit`);
+    }
     for (const app of ['@cotizador/admin', '@cotizador/mobile']) {
-      for (const name of ['lint', 'typecheck', 'test']) {
-        expect(task(`${app}#${name}`).dependencies).toContain(`${app}#transit`);
-      }
       expect(task(`${app}#transit`).dependencies).toContain(
         '@cotizador/auth#transit',
       );
@@ -78,15 +82,17 @@ describe('turbo reruns a task when what it reads changes', () => {
     expect(task('@cotizador/admin#test').inputs).toContain(
       '../mobile/src/shared/i18n/locales/es-MX.json',
     );
-    expect(task('@cotizador/design-tokens#test').inputs).toContain(
-      '../../DESIGN.md',
-    );
+    for (const file of ['../../DESIGN.md', '../../.prettierrc.js']) {
+      expect(task('@cotizador/design-tokens#test').inputs).toContain(file);
+    }
+    expect(task('//#typecheck').inputs).toContain('playwright.auth.config.ts');
     const scripts = task('//#test').inputs;
     for (const file of [
       '.github/workflows/ci.yml',
       '.husky/pre-push',
       'apps/mobile/.maestro/sign-in.yaml',
       'supabase/config.jsonc',
+      'supabase/tests/database/extensions_schema.test.sql',
       'turbo.json',
     ]) {
       expect(scripts).toContain(file);
