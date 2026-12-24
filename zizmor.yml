@@ -1,0 +1,13 @@
+# Exceptions for .github/workflows/zizmor.yml. Each one says why it is safe. Remove
+# an entry when its workflow stops using the trigger.
+rules:
+  dangerous-triggers:
+    ignore:
+      # pull_request_target. The job runs only the base branch's copy of the
+      # script. scripts/ci/controls-guard.test.ts fails if it checks out the head.
+      - controls-guard.yml
+      # workflow_run. Each job that uses it checks that the run came from this
+      # repository, and the deploys also check that it was a push to main.
+      - deploy-admin.yml
+      - deploy-staging.yml
+      - main-failure-alert.yml
