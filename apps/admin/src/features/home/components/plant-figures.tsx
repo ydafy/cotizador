@@ -74,7 +74,11 @@ function MaterialFigures({
         <Figure
           label={
             others.length === 0 ? (
-              <MaterialLink material={onlyOne} className="cover-link">
+              <MaterialLink
+                id="home-no-price"
+                material={onlyOne}
+                className="cover-link"
+              >
                 {noPrice}
               </MaterialLink>
             ) : (

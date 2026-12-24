@@ -11,7 +11,7 @@ The owner sees, adds, edits, duplicates and archives mix designs on the web. Iss
 - S3. The rules are the ones of the mobile app and the database (`odd/tasks/costs-mix-designs.md`): a name unique in the company, archived ones included; f'c, slump and TMA as stored today; 1 to 50 lines, one per material, in the material's own unit; exact text quantities.
 - S4. The editor is a full page, direction B (`design/admin-desktop/11-b-editor-con-insumos-al-lado.html`): the materials that the mix design does not have yet stay visible beside it, and choosing one adds its line and puts the focus in its quantity (L2).
 - S5. Before a save of an existing mix design, the panel reads it again. When it changed since the form opened, for example from the phone, the panel says so and asks before it writes over it (L1). No SQL change: a change in the moment between that read and the save is still lost.
-- S6. A save that ends with no answer reads the mix design again before the panel reports a failure, as S8 of `admin-costs-screens.md` does for prices.
+- S6. A save that ends with no answer, or with an unclear one, reads the mix design again before the panel reports a failure, as S8 of `admin-costs-screens.md` does for prices.
 - S7. A half-typed form is never lost by accident: leaving asks first, and coming back to the tab does not reset it.
 - S8. Archiving can be undone. A mix design cannot be deleted.
 - S9. No cost per m³ and no place for it: it waits for the partners (#15 question 10, ADR 0007).

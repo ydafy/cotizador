@@ -154,6 +154,8 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     /** A page of the panel pushed this entry to open what it shows, so closing it goes back. */
     openedFromPage?: boolean | undefined;
+    /** The id of the link of Inicio that pushed this entry, which takes the focus on the way back. */
+    openedFromLink?: string | undefined;
     /** The drawer pushed this entry to open its new price form, so closing it goes back. */
     openedFromDrawer?: boolean;
     /** The new price form of the material that was just saved. */

@@ -8,10 +8,13 @@ import { MaterialLink } from './material-link';
 
 /** One material in a list of Inicio. Its name is a link that covers the row. */
 export function MaterialRow({
+  linkId,
   material,
   amount,
   detail,
 }: {
+  /** The id of the link that opens it. */
+  linkId: string;
   material: Material;
   /** The middle column. */
   amount: ReactNode;
@@ -23,7 +26,11 @@ export function MaterialRow({
     <li className="home-row">
       <div className="home-row__cell">
         <h3 className="material-card__name">
-          <MaterialLink material={material} className="cover-link" />
+          <MaterialLink
+            id={linkId}
+            material={material}
+            className="cover-link"
+          />
         </h3>
         <p className="page-caption">
           {t(`costs.materials.kinds.${material.kind}`)}

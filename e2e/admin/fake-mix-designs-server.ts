@@ -5,6 +5,7 @@ import {
   COMPANY_ID,
   CORS,
   fakeMaterialId,
+  fulfillRows,
   SUPABASE_URL,
   type FakeMaterial,
 } from './fake-owner-session';
@@ -253,7 +254,7 @@ export const fakeMixDesignsServer = async (
     state.reads += 1;
     return state.readsFail
       ? route.abort('internetdisconnected')
-      : route.fulfill({ json: list(route), headers: CORS });
+      : fulfillRows(route, list(route));
   };
   await page.route(
     `${SUPABASE_URL}/rest/v1/mix_designs?*`,

@@ -2,6 +2,7 @@ import { createSubmitGuard } from '@cotizador/auth/submit-guard';
 import { pricedMaterialIds } from '@cotizador/costs/dated-prices';
 import { useEffect, useRef, useState } from 'react';
 
+import { returnFocusId } from '@/shared/return-focus';
 import { useLeaveForm } from '@/shared/use-leave-form';
 
 import {
@@ -52,7 +53,7 @@ const focusTargetId = (
       last?.kind === 'new'
         ? NEW_MIX_DESIGN_ID
         : mixDesignLinkId(last?.id ?? '');
-    return document.getElementById(back) ? back : MIX_DESIGNS_TITLE_ID;
+    return returnFocusId(back, MIX_DESIGNS_TITLE_ID);
   }
   if (page.kind === 'new' && document.getElementById(MIX_DESIGN_NAME_ID)) {
     return MIX_DESIGN_NAME_ID;

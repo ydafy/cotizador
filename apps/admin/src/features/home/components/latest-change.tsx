@@ -35,6 +35,7 @@ export function LatestChange({
           <div className="material-card__heading">
             <h3 className="material-card__name">
               <MaterialLink
+                id={`home-latest-${material.id}`}
                 material={material}
                 className="material-card__link"
               />

@@ -91,7 +91,7 @@ const server = (stored: Record<string, Content>, ...fates: Fate[]) => {
   const sent: { id: unknown; name: unknown; lines: unknown }[] = [];
   const reports: unknown[] = [];
   const state = {
-    reads: 'answer' as 'answer' | 'fail' | 'hang',
+    reads: 'answer' as 'answer' | 'fail' | 'hang' | 'refuse',
     readCount: 0,
   };
   const save = async (init: RequestInit | undefined) => {
@@ -188,6 +188,9 @@ const server = (stored: Record<string, Content>, ...fates: Fate[]) => {
               reject(init.signal?.reason);
             });
           });
+        }
+        if (state.reads === 'refuse') {
+          return json(403, { code: '42501', message: 'secret' });
         }
         // An answer that supabase-js does not ask for again.
         return state.reads === 'fail'
@@ -436,6 +439,33 @@ describe('an edit (S5)', () => {
       sent: false,
     });
     expect(api.sent).toEqual([]);
+  });
+
+  test.each([
+    ['is no longer there', 'answer', 'notFound'],
+    ['is refused', 'refuse', 'notAllowed'],
+  ] as const)(
+    'that %s when it is read again after one with no answer says so',
+    async (_label, reads, error) => {
+      const api = server({});
+      api.state.reads = reads;
+      expect(await api.save(OPENED, MINE, [MINE])).toEqual({
+        ok: false,
+        error,
+        sent: false,
+      });
+      expect(api.sent).toEqual([]);
+    },
+  );
+
+  test('whose read gets no answer after one with no answer is not told as not saved', async () => {
+    const api = server({ [MIX]: MINE });
+    api.state.reads = 'hang';
+    expect(await api.save(OPENED, MINE, [MINE])).toEqual({
+      ok: false,
+      error: 'unconfirmed',
+      sent: false,
+    });
   });
 
   test('with its answer lost is saved when the read has it, and not when it has not', async () => {

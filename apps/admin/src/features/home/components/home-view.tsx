@@ -11,6 +11,7 @@ import type { LiveRead } from '@/shared/use-live-read';
 import {
   failedParts,
   firstName,
+  hasFailed,
   materialsToAttend,
   priceSteps,
 } from '../logic/home-summary';
@@ -35,7 +36,7 @@ export interface HomeReads {
  * Inicio in each state (design/admin-desktop/07-inicio.html, frames 1 and 3
  * to 6), with "Necesita tu atención" in the place of the setup card of
  * frame 2 (odd/tasks/admin-costs-screens.md, S9). A part whose read failed
- * is left out and its notice says so.
+ * is left out and its notice says so; one that loads again says only that.
  */
 export function HomeView({
   displayName,
@@ -46,38 +47,41 @@ export function HomeView({
 }) {
   const { t } = useTranslation();
   const { materials, mixDesigns } = reads;
-  const frame = (content: ReactNode, caption?: ReactNode) => (
-    <div className="home" aria-busy={caption ? true : undefined}>
+  const frame = (content: ReactNode, loading = false) => (
+    <div className="home" aria-busy={(loading && !materials.data) || undefined}>
       <div className="home__head">
         <h1 id={HOME_TITLE_ID} className="page__title" tabIndex={-1}>
           {t('home.greeting', { name: firstName(displayName) })}
         </h1>
-        {caption}
+        {loading ? (
+          <output className="page-caption">{t('home.loading')}</output>
+        ) : null}
       </div>
       {content}
     </div>
   );
 
+  const mixDesignsFigure = mixDesigns.data ? (
+    <MixDesignsFigure count={mixDesigns.data.value.count} />
+  ) : hasFailed(mixDesigns) ? null : (
+    <MixDesignsFigure count={null} />
+  );
+
   if (!materials.data) {
     // Nothing says yet whether the company has anything to sum up.
-    return materials.error
+    return hasFailed(materials)
       ? frame(
           <>
             <HomeFailures
               reads={reads}
               parts={failedParts(materials, mixDesigns)}
             />
-            {mixDesigns.data ? (
-              <PlantFigures>
-                <MixDesignsFigure count={mixDesigns.data.value.count} />
-              </PlantFigures>
+            {mixDesignsFigure ? (
+              <PlantFigures>{mixDesignsFigure}</PlantFigures>
             ) : null}
           </>,
         )
-      : frame(
-          <HomeSkeleton />,
-          <output className="page-caption">{t('home.loading')}</output>,
-        );
+      : frame(<HomeSkeleton />, true);
   }
 
   const { value } = materials.data;
@@ -88,10 +92,11 @@ export function HomeView({
         {/* No figure to show, so only the materials' read matters. */}
         <HomeFailures
           reads={reads}
-          parts={materials.error ? ['materials'] : []}
+          parts={hasFailed(materials) ? ['materials'] : []}
         />
         <HomeStart />
       </>,
+      refreshesAgain(materials),
     );
   }
 
@@ -111,13 +116,7 @@ export function HomeView({
       {attention.length > 0 ? (
         <AttentionList materials={attention} today={today} />
       ) : null}
-      <PlantFigures overviews={overviews}>
-        {mixDesigns.data ? (
-          <MixDesignsFigure count={mixDesigns.data.value.count} />
-        ) : mixDesigns.error ? null : (
-          <MixDesignsFigure count={null} />
-        )}
-      </PlantFigures>
+      <PlantFigures overviews={overviews}>{mixDesignsFigure}</PlantFigures>
       {latest || scheduled.length > 0 ? (
         <div className="home-grid">
           {latest && latestOverview ? (
@@ -138,5 +137,10 @@ export function HomeView({
         </div>
       ) : null}
     </>,
+    refreshesAgain(materials) || refreshesAgain(mixDesigns),
   );
 }
+
+/** A refresh that failed runs again: the page is not up to date yet. */
+const refreshesAgain = ({ data, error, loading }: LiveRead<unknown, unknown>) =>
+  data !== null && error !== null && loading;

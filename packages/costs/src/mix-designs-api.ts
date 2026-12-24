@@ -208,6 +208,34 @@ export const loadMixDesigns = (
     return { ok: true, mixes, lines, ...read };
   });
 
+const countSchema = z.int().nonnegative();
+
+/**
+ * How many mix designs the company has in use, counted by the server. It asks
+ * for no row with `limit(0)`, not with a HEAD request: the answer to a HEAD
+ * has no body, so a refusal would lose the code that names it.
+ */
+export const countActiveMixDesigns = (
+  client: AppSupabaseClient,
+  companyId: string,
+): Promise<{ ok: true; count: number } | MixDesignFailure> =>
+  run('load', async () => {
+    const response = await client
+      .from('mix_designs')
+      .select('id', { count: 'exact' })
+      .eq('company_id', companyId)
+      .is('archived_at', null)
+      .limit(0);
+    if (response.error) {
+      return failure('load', response.error, response.status);
+    }
+    // An answer without the count is a failure, never a zero.
+    const count = countSchema.safeParse(response.count);
+    return count.success
+      ? { ok: true, count: count.data }
+      : unreadable('load', response.status);
+  });
+
 /**
  * One mix design, its lines, and every material of the company to add. A
  * line always comes with its material: the form saves only the lines it

@@ -34,6 +34,7 @@ export function AttentionList({
             .map(({ material, current, scheduled }) => (
               <MaterialRow
                 key={material.id}
+                linkId={`home-attention-${material.id}`}
                 material={material}
                 amount={
                   current ? (

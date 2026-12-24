@@ -5,7 +5,7 @@ import {
   type FailedRead,
 } from '@/shared/ui/read-failure-notice';
 
-import type { FailedPart } from '../logic/home-summary';
+import { reasonsApart, type FailedPart } from '../logic/home-summary';
 import type { HomeReads } from './home-view';
 
 /** The page's heading, which takes the focus when a retry that worked had it. */
@@ -38,17 +38,31 @@ export function HomeFailures({
 }) {
   const { t } = useTranslation();
   const { materials, mixDesigns } = reads;
+  const materialsReason = t(
+    `costs.materials.errors.${materials.error ?? 'unknown'}`,
+  );
+  const mixDesignsReason = t(
+    `costs.mixDesigns.errors.${mixDesigns.error ?? 'unknown'}`,
+  );
+  const bothReasons = () => {
+    if (materialsReason === mixDesignsReason) {
+      return materialsReason;
+    }
+    const { shared, ...own } = reasonsApart(materialsReason, mixDesignsReason);
+    return `${t('home.reasonsApart', own)} ${shared}`.trimEnd();
+  };
   const readOf: Record<FailedPart, FailedRead> = {
     all: bothReads(reads),
     materials,
     mixDesigns,
   };
+  const reasonOf: Record<FailedPart, string> = {
+    all: bothReasons(),
+    materials: materialsReason,
+    mixDesigns: mixDesignsReason,
+  };
   return parts.map((part) => {
     const read = readOf[part];
-    const reason =
-      part === 'mixDesigns'
-        ? t(`costs.mixDesigns.errors.${mixDesigns.error ?? 'unknown'}`)
-        : t(`costs.materials.errors.${materials.error ?? 'unknown'}`);
     return (
       <div key={part} className="home__notice">
         <ReadFailureNotice
@@ -58,7 +72,7 @@ export function HomeFailures({
               ? t(`home.refreshFailed.${part}`)
               : t(`home.loadFailed.${part}`)
           }
-          reason={reason}
+          reason={reasonOf[part]}
           nextFocusId={HOME_TITLE_ID}
           role={read.data ? 'status' : 'alert'}
         />

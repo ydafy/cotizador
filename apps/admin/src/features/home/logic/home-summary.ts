@@ -93,25 +93,62 @@ export const priceSteps = (
 /** The reads of Inicio that failed, for its notices. */
 export type FailedPart = 'all' | 'materials' | 'mixDesigns';
 
-type PartState = { data: object | null; error: string | null };
+/** The sentences of an error message. */
+const sentences = (text: string): string[] => text.split(/(?<=\.)\s+/);
 
 /**
- * One notice when both reads failed the same way, such as with no
- * connection, and else one for each that failed.
+ * Two different reasons as one text: what each part says on its own, and the
+ * last sentences that both share, once.
+ */
+export const reasonsApart = (
+  materials: string,
+  mixDesigns: string,
+): { materials: string; mixDesigns: string; shared: string } => {
+  const own = [sentences(materials), sentences(mixDesigns)] as const;
+  const [first, second] = own;
+  const shared: string[] = [];
+  while (
+    first.length > 1 &&
+    second.length > 1 &&
+    first.at(-1) === second.at(-1)
+  ) {
+    shared.unshift(first.pop() ?? '');
+    second.pop();
+  }
+  return {
+    materials: first.join(' '),
+    mixDesigns: second.join(' '),
+    shared: shared.join(' '),
+  };
+};
+
+type PartState = {
+  data: object | null;
+  error: string | null;
+  loading: boolean;
+};
+
+/** The last read failed, and no other one is on its way. */
+export const hasFailed = ({ error, loading }: PartState): boolean =>
+  error !== null && !loading;
+
+/**
+ * One notice when both first loads or both refreshes failed, and else one for
+ * each that failed. A part that loads again has no failure to tell.
  */
 export const failedParts = (
   materials: PartState,
   mixDesigns: PartState,
 ): FailedPart[] => {
   if (
-    materials.error !== null &&
-    mixDesigns.error !== null &&
+    hasFailed(materials) &&
+    hasFailed(mixDesigns) &&
     (materials.data === null) === (mixDesigns.data === null)
   ) {
     return ['all'];
   }
   return [
-    ...(materials.error === null ? [] : (['materials'] as const)),
-    ...(mixDesigns.error === null ? [] : (['mixDesigns'] as const)),
+    ...(hasFailed(materials) ? (['materials'] as const) : []),
+    ...(hasFailed(mixDesigns) ? (['mixDesigns'] as const) : []),
   ];
 };

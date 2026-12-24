@@ -146,6 +146,10 @@ const replace = async (
     ? { ok: true, row: stored }
     : send(context, stored.mix, input);
 
+/** Whether a failed read says nothing about the mix design it asked for. */
+const saysNothing = (error: MixDesignErrorKey): boolean =>
+  error === 'network' || error === 'timeout' || error === 'unknown';
+
 /**
  * An edit, over `base` or over what this same form sent before with no
  * answer. A change that somebody else makes in the moment between this read
@@ -166,7 +170,10 @@ const edit = async (
   if (!read.ok) {
     context.report(read.report);
     // This one was not sent, but an earlier one may be stored.
-    const error = unanswered.length > 0 ? 'unconfirmed' : read.error;
+    const error =
+      unanswered.length > 0 && saysNothing(read.error)
+        ? 'unconfirmed'
+        : read.error;
     return { ok: false, error, sent: false };
   }
   const stored: MixDesignVersion = { mix: read.mix, lines: read.lines };
