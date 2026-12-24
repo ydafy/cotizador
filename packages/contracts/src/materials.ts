@@ -62,13 +62,25 @@ export const newMaterialInput = z.object({
 });
 export type NewMaterialInput = z.infer<typeof newMaterialInput>;
 
+/**
+ * The earliest day a new price can take effect. The maintainer chose it (#15,
+ * question 28). A stored row is read whatever its date is.
+ */
+export const EARLIEST_PRICE_DATE = '2020-01-01';
+
 const priceFields = {
   material_id: materialId,
   // What the plant pays before IVA: the owner enters material prices without it.
   price_before_iva_cents: nonNegativeCents,
   // A date with no time. It may be in the future: the current price is the
   // latest one that is not (S4).
-  valid_from: z.iso.date({ error: 'valid_from_invalid' }),
+  valid_from: z.iso
+    // `abort`: a text that is no date is not also too early.
+    .date({ error: 'valid_from_invalid', abort: true })
+    // Two ISO dates compare as text.
+    .refine((date) => date >= EARLIEST_PRICE_DATE, {
+      error: 'valid_from_too_early',
+    }),
 };
 
 /**

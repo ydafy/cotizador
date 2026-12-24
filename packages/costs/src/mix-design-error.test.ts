@@ -123,6 +123,27 @@ describe('mixDesignErrorKey', () => {
     ).toBe('timeout');
   });
 
+  // A gateway answers for a server that may have done the work.
+  test.each([502, 503, 504])(
+    'a save or an archive that ends in a gateway error %p is unclear, and a read is not',
+    (status) => {
+      for (const error of [{ message: '<html>Bad gateway</html>' }, 'text']) {
+        expect(mixDesignErrorKey('save', error, status)).toBe('unclear');
+        expect(mixDesignErrorKey('archive', error, status)).toBe('unclear');
+        expect(mixDesignErrorKey('load', error, status)).toBe('unknown');
+        expect(mixDesignErrorKey('loadOne', error, status)).toBe('unknown');
+      }
+    },
+  );
+
+  test('a save that the server refused is not unclear', () => {
+    for (const status of [400, 429, 500, 501]) {
+      expect(mixDesignErrorKey('save', { message: 'no' }, status)).toBe(
+        'unknown',
+      );
+    }
+  });
+
   test('anything else is unknown', () => {
     expect(
       mixDesignErrorKey('load', { code: 'XX000', message: 'boom' }, 500),

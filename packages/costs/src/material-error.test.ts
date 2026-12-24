@@ -86,6 +86,28 @@ describe('materialErrorKey', () => {
     );
   });
 
+  // A gateway answers for a server that may have done the work.
+  test.each([502, 503, 504])(
+    'a save that ends in a gateway error %p is unclear, and a read is not',
+    (status) => {
+      // The body is a page of the gateway, or anything else.
+      for (const error of [{ message: '<html>Bad gateway</html>' }, 'text']) {
+        expect(materialErrorKey('addMaterial', error, status)).toBe('unclear');
+        expect(materialErrorKey('addPrice', error, status)).toBe('unclear');
+        expect(materialErrorKey('load', error, status)).toBe('unknown');
+        expect(materialErrorKey('loadOne', error, status)).toBe('unknown');
+      }
+    },
+  );
+
+  test('a save that the server refused is not unclear', () => {
+    for (const status of [400, 429, 500, 501]) {
+      expect(materialErrorKey('addPrice', { message: 'no' }, status)).toBe(
+        'unknown',
+      );
+    }
+  });
+
   test('anything else is unknown', () => {
     expect(
       materialErrorKey('load', { code: 'XX000', message: 'boom' }, 500),

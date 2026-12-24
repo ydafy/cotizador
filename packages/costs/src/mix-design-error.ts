@@ -1,6 +1,8 @@
 import { isRequestTimeout } from '@cotizador/auth/request-timeout';
 import { z } from 'zod';
 
+import { isGatewayError } from './gateway-error';
+
 /** The user messages for a failed mix designs call: the keys under mixDesigns.errors in es-MX.json. */
 export const MIX_DESIGN_ERROR_KEYS = [
   'duplicateName',
@@ -10,12 +12,19 @@ export const MIX_DESIGN_ERROR_KEYS = [
   'notAllowed',
   'network',
   'timeout',
+  // A save with an answer that does not say whether it was made: a gateway
+  // error, or a success that the app cannot read.
+  'unclear',
   'unknown',
 ] as const;
 export type MixDesignErrorKey = (typeof MIX_DESIGN_ERROR_KEYS)[number];
 
 /** Listing the mix designs, reading one, saving one, or archiving or restoring one. */
 export type MixDesignStep = 'load' | 'loadOne' | 'save' | 'archive';
+
+/** Whether the step writes, so its answer must say whether the change was made. */
+export const isMixDesignSave = (step: MixDesignStep): boolean =>
+  step === 'save' || step === 'archive';
 
 /** What the app reports to Sentry about an unexpected mix designs failure. */
 export interface MixDesignFailureReport {
@@ -53,13 +62,17 @@ const isNameRefusal = (code: string | undefined, message = '') =>
 /**
  * Maps a Supabase error to a user message. A status of 0 is a request with no
  * answer: `timeout` when the app gave up waiting (it may have reached the
- * server), `network` when the connection failed.
+ * server), `network` when the connection failed. A gateway error on a save or an
+ * archive is `unclear`: it may have reached the server too.
  */
 export const mixDesignErrorKey = (
   step: MixDesignStep,
   error: unknown,
   httpStatus?: number,
 ): MixDesignErrorKey => {
+  if (isMixDesignSave(step) && isGatewayError(httpStatus)) {
+    return 'unclear';
+  }
   const parsed = errorShape.safeParse(error);
   if (!parsed.success) {
     return 'unknown';

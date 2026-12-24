@@ -372,11 +372,11 @@ describe('saveMixDesign', () => {
     });
   });
 
-  test('an answer that is not an id is unknown, with a report', async () => {
+  test('an answer that is not an id is unclear, with a report', async () => {
     const { client } = fakeClient(() => json(200, { id: MIX }));
     expect(await saveMixDesign(client, COMPANY, null, input)).toEqual({
       ok: false,
-      error: 'unknown',
+      error: 'unclear',
       report: { step: 'save', status: 200 },
     });
   });

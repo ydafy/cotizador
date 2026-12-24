@@ -15,6 +15,7 @@ import type { Database } from '@cotizador/db-types';
 
 import {
   describeMaterialFailure,
+  isMaterialSave,
   materialErrorKey,
   type MaterialErrorKey,
   type MaterialFailureReport,
@@ -44,8 +45,9 @@ const failure = (
   httpStatus?: number,
 ): MaterialFailure => {
   const key = materialErrorKey(step, error, httpStatus);
-  // An unexpected failure and a timeout are reported; the rest are expected.
-  return key === 'unknown' || key === 'timeout'
+  // An unexpected failure, a timeout and an unclear answer are reported; the
+  // rest are expected.
+  return key === 'unknown' || key === 'timeout' || key === 'unclear'
     ? {
         ok: false,
         error: key,
@@ -60,7 +62,7 @@ const unreadable = (
   httpStatus: number,
 ): MaterialFailure => ({
   ok: false,
-  error: 'unknown',
+  error: isMaterialSave(step) ? 'unclear' : 'unknown',
   report: { step, status: httpStatus },
 });
 

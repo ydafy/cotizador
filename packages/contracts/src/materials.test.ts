@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  EARLIEST_PRICE_DATE,
   MATERIAL_KINDS,
   PURCHASE_UNITS,
   QUANTITY_UNITS,
@@ -97,6 +98,19 @@ describe('newMaterialInput', () => {
   });
 });
 
+/** What the contract says about the date of a price. */
+const issuesFrom = (validFrom: string) => {
+  const parsed = newMaterialPriceInput.safeParse({
+    material_id: MATERIAL_ID,
+    price_before_iva_cents: 0,
+    purchase_unit: 'l',
+    valid_from: validFrom,
+  });
+  return parsed.success
+    ? []
+    : parsed.error.issues.map(({ path, message }) => [path, message]);
+};
+
 describe('newMaterialPriceInput', () => {
   test('parses a price by ton with no bag size', () => {
     expect(
@@ -142,6 +156,24 @@ describe('newMaterialPriceInput', () => {
         valid_from: '2026-12-17',
       }).success,
     ).toBe(true);
+  });
+
+  test('takes no date before the earliest day of a price', () => {
+    expect(EARLIEST_PRICE_DATE).toBe('2020-01-01');
+    expect(issuesFrom('2020-01-01')).toEqual([]);
+    for (const early of ['2019-12-31', '0202-12-20']) {
+      expect(issuesFrom(early)).toEqual([
+        [['valid_from'], 'valid_from_too_early'],
+      ]);
+    }
+  });
+
+  test('says one thing about a date that is not one', () => {
+    for (const wrong of ['', '2019-13-01', '2026-02-31']) {
+      expect(issuesFrom(wrong)).toEqual([
+        [['valid_from'], 'valid_from_invalid'],
+      ]);
+    }
   });
 
   test.each([
