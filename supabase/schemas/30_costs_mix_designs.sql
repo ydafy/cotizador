@@ -149,6 +149,9 @@ create table public.mix_designs (
   -- Stamped by stamp_mix_design_archive(); null while the mix design is in use.
   archived_at timestamptz,
   created_at timestamptz not null default now(),
+  -- Counts the saves of the recipe, from 1 (odd/tasks/mix-design-save-conflict.md, S1).
+  -- Raised by raise_mix_design_revision(); no role has a grant to write it.
+  revision bigint not null default 1,
   -- The target of the composite foreign key below.
   unique (company_id, id)
 );
@@ -369,6 +372,26 @@ before update on public.mix_designs
 for each row
 execute function private.stamp_mix_design_archive();
 
+-- Raises the revision with each update that sets a header column of the recipe, whether
+-- its value changes or not. save_mix_design() sets them all on every edit, so a save that
+-- changes only lines raises it too. An archive or a restore sets none of them and leaves
+-- it alone. A new header column of the recipe goes in the trigger's list.
+create function private.raise_mix_design_revision()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.revision := old.revision + 1;
+  return new;
+end;
+$$;
+
+create trigger mix_designs_raise_revision
+before update of name, strength_kg_cm2, slump_cm, max_aggregate_size_mm on public.mix_designs
+for each row
+execute function private.raise_mix_design_revision();
+
 -- Saves a mix design and its lines in one transaction (S5, T4): with no id it creates
 -- one, and with an id it edits that one in place, so a failure leaves neither a header
 -- without its lines nor a half-edited recipe. A duplicate is a create with the lines of
@@ -388,10 +411,19 @@ execute function private.stamp_mix_design_archive();
 -- adds a new material and deletes a line it no longer lists. Archiving stays a plain
 -- update of archived_at, and an edit leaves archived_at as it is.
 --
+-- `expected_revision` is the revision an edit started from (odd/tasks/
+-- mix-design-save-conflict.md, S2 and S3). When the stored one is another, the save
+-- changes nothing and raises mix_design_changed. The check is in the `where` of the header
+-- update: a save that waits for another one's row lock checks it again against the row
+-- that one left, so of two saves from the same revision only one goes through. Null, or
+-- not sent, as by an app from before the parameter, skips the check: the last save wins.
+-- A create ignores it.
+--
 -- security invoker: the caller's RLS policies, column grants, foreign keys and triggers
 -- decide every write, as if the app wrote each row itself. An edit of a mix design the
--- caller cannot see raises mix_design_not_found. Tests:
--- supabase/tests/database/save_mix_design.test.sql.
+-- caller cannot see raises mix_design_not_found, whatever revision they send. Tests:
+-- supabase/tests/database/save_mix_design.test.sql, mix_design_revision.test.sql, and
+-- scripts/verify/mix-design-saves.harness.ts for two saves at once.
 create function public.save_mix_design(
   company_id uuid,
   mix_design_id uuid,
@@ -399,7 +431,8 @@ create function public.save_mix_design(
   strength_kg_cm2 bigint,
   slump_cm numeric,
   max_aggregate_size_mm numeric,
-  lines jsonb
+  lines jsonb,
+  expected_revision bigint default null
 )
 returns uuid
 language plpgsql
@@ -478,9 +511,23 @@ begin
       max_aggregate_size_mm = save_mix_design.max_aggregate_size_mm
     where m.company_id = save_mix_design.company_id
       and m.id = save_mix_design.mix_design_id
+      and (
+        save_mix_design.expected_revision is null
+        or m.revision = save_mix_design.expected_revision
+      )
     returning m.id into saved_id;
 
     if saved_id is null then
+      -- Read through the caller's RLS, so only who can see the mix design learns that it
+      -- changed.
+      if save_mix_design.expected_revision is not null and exists (
+        select 1
+        from public.mix_designs m
+        where m.company_id = save_mix_design.company_id
+          and m.id = save_mix_design.mix_design_id
+      ) then
+        raise exception using errcode = 'P0001', message = 'mix_design_changed';
+      end if;
       raise exception using errcode = 'P0002', message = 'mix_design_not_found';
     end if;
 
@@ -509,9 +556,9 @@ begin
 end;
 $$;
 
-revoke all on function public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)
+revoke all on function public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb, bigint)
 from public, anon, service_role;
-grant execute on function public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb)
+grant execute on function public.save_mix_design(uuid, uuid, text, bigint, numeric, numeric, jsonb, bigint)
 to authenticated;
 
 -- The catalog a seller quotes from (issue #17, the seller's question from #19): the id,

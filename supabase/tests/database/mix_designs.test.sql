@@ -3,7 +3,7 @@
 -- place and archives it instead of deleting it. A seller of the same company, a user of
 -- another company, a user with no company, anon and service_role see and write nothing.
 begin;
-select plan(37);
+select plan(41);
 
 -- Fixtures, as in companies.test.sql: `ca…`/`cb…` are companies A and B, `0a…` users
 -- of company A, `0b…` of company B, and `0c…` a user with no company. The rows each
@@ -215,6 +215,23 @@ select throws_ok(
   '42501', 'permission denied for table mix_designs',
   'an owner cannot delete a mix design: they archive it'
 );
+-- The revision belongs to the database (odd/tasks/mix-design-save-conflict.md, S1).
+select throws_ok(
+  $$ update public.mix_designs set revision = 9 where id = 'a2000000-0000-4000-8000-000000000001' $$,
+  '42501', 'permission denied for table mix_designs',
+  'an owner cannot write the revision of a mix design'
+);
+select throws_ok(
+  $$ insert into public.mix_designs (company_id, name, strength_kg_cm2, slump_cm, max_aggregate_size_mm, revision)
+     values ('ca000000-0000-4000-8000-000000000000', 'Con revisión', 250, 10, 19, 9) $$,
+  '42501', 'permission denied for table mix_designs',
+  'an owner cannot choose the revision of a new mix design'
+);
+select results_eq(
+  $$ select name, revision from public.mix_designs order by name $$,
+  $$ values ('Bombeable de ejemplo', 1::bigint), ('Mezcla archivada', 2), ('Mezcla renombrada', 2) $$,
+  'a new mix design is revision 1, and one edit of its header, not its archive or restore, makes it 2'
+);
 
 -- Seller of company A.
 set local request.jwt.claims to '{"sub": "0a000000-0000-4000-8000-000000000002", "role": "authenticated"}';
@@ -282,6 +299,11 @@ select is_empty(
 );
 
 reset role;
+select results_eq(
+  $$ select name, revision from public.mix_designs where company_id = 'ca000000-0000-4000-8000-000000000000' order by name $$,
+  $$ values ('Bombeable de ejemplo', 1::bigint), ('Mezcla archivada', 2), ('Mezcla renombrada', 2) $$,
+  'the refused callers raised no revision'
+);
 select results_eq(
   $$ select name, archived_at from public.mix_designs where company_id = 'ca000000-0000-4000-8000-000000000000' order by name $$,
   $$ values ('Bombeable de ejemplo', null::timestamptz),

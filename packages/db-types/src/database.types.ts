@@ -308,6 +308,7 @@ export type Database = {
           id: string;
           max_aggregate_size_mm: number;
           name: string;
+          revision: number;
           slump_cm: number;
           strength_kg_cm2: number;
         };
@@ -319,6 +320,7 @@ export type Database = {
           id?: string;
           max_aggregate_size_mm: number;
           name: string;
+          revision?: number;
           slump_cm: number;
           strength_kg_cm2: number;
         };
@@ -329,6 +331,7 @@ export type Database = {
           id?: string;
           max_aggregate_size_mm?: number;
           name?: string;
+          revision?: number;
           slump_cm?: number;
           strength_kg_cm2?: number;
         };
@@ -412,6 +415,7 @@ export type Database = {
       save_mix_design: {
         Args: {
           company_id: string;
+          expected_revision?: number;
           lines: Json;
           max_aggregate_size_mm: number;
           mix_design_id: string;
