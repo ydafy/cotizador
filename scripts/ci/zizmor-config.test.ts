@@ -7,7 +7,15 @@ const GITHUB_DIR = join(import.meta.dir, '..', '..', '.github');
 const WORKFLOWS_DIR = join(GITHUB_DIR, 'workflows');
 
 // The triggers that zizmor's dangerous-triggers rule reports.
-const DANGEROUS_TRIGGERS = ['pull_request_target', 'workflow_run'];
+const DANGEROUS_TRIGGERS = [
+  'issue_comment',
+  'pull_request_target',
+  'workflow_run',
+];
+
+const workflowFiles = readdirSync(WORKFLOWS_DIR).filter((file) =>
+  /\.ya?ml$/.test(file),
+);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -51,6 +59,15 @@ describe('zizmor', () => {
     });
   });
 
+  test('no workflow hides a dangerous trigger with an inline comment', () => {
+    const inline = workflowFiles.filter((file) =>
+      /zizmor:\s*ignore\[[^\]]*dangerous-triggers/.test(
+        readFileSync(join(WORKFLOWS_DIR, file), 'utf8'),
+      ),
+    );
+    expect(inline).toEqual([]);
+  });
+
   // A name that matches no workflow watches nothing, and GitHub does not say so.
   test('main-failure-alert watches it, and every name it watches exists', () => {
     const watched = readYaml(
@@ -59,9 +76,9 @@ describe('zizmor', () => {
       'workflow_run',
       'workflows',
     );
-    const names = readdirSync(WORKFLOWS_DIR)
-      .filter((file) => /\.ya?ml$/.test(file))
-      .map((file) => readYaml(join(WORKFLOWS_DIR, file), 'name'));
+    const names = workflowFiles.map((file) =>
+      readYaml(join(WORKFLOWS_DIR, file), 'name'),
+    );
     expect(watched).toContain('zizmor');
     expect(names).toEqual(expect.arrayContaining([watched].flat()));
   });
