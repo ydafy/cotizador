@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import { describeFailure, newFailures, reportOnce } from './failure-report';
+import {
+  describeFailure,
+  failureEvent,
+  newFailures,
+  reportOnce,
+} from './failure-report';
 
 const PHONE = '+525500000001';
 const TOKEN =
@@ -87,4 +92,33 @@ test('reportOnce sends only the first report', () => {
   report({ step: 'refresh', status: 502 });
   report({ step: 'refresh', status: 503 });
   expect(sent).toEqual([{ step: 'refresh', status: 502 }]);
+});
+
+describe('failureEvent', () => {
+  test('a failed send names its channel, and each channel is its own issue', () => {
+    for (const channel of ['whatsapp', 'sms'] as const) {
+      const report = { step: 'send', status: 500, channel } as const;
+      expect(failureEvent(report)).toEqual({
+        message: 'Sign-in step send failed',
+        context: {
+          level: 'warning',
+          tags: { authStep: 'send', sendChannel: channel },
+          fingerprint: ['{{ default }}', channel],
+          extra: report,
+        },
+      });
+    }
+  });
+
+  test('another step has no channel, and Sentry groups it as before', () => {
+    const report = { step: 'load', status: 500 } as const;
+    expect(failureEvent(report)).toEqual({
+      message: 'Sign-in step load failed',
+      context: {
+        level: 'warning',
+        tags: { authStep: 'load' },
+        extra: report,
+      },
+    });
+  });
 });

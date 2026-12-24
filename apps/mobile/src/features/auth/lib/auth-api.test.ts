@@ -113,7 +113,7 @@ describe('sendFirstCode', () => {
     expect(result).toMatchObject({
       ok: true,
       channel: 'sms',
-      whatsappReport: { step: 'send', status: 500 },
+      whatsappReport: { step: 'send', status: 500, channel: 'whatsapp' },
     });
     expect(result).not.toHaveProperty('report');
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
@@ -133,7 +133,7 @@ describe('sendFirstCode', () => {
     expect(result).toMatchObject({
       ok: true,
       channel: 'whatsapp',
-      report: { step: 'send', status: 0 },
+      report: { step: 'send', status: 0, channel: 'whatsapp' },
     });
     expect(JSON.stringify(result)).not.toContain('5500000001');
     expect(otpChannels(requests)).toEqual(['whatsapp']);
@@ -165,7 +165,7 @@ describe('sendFirstCode', () => {
     expect(result).toMatchObject({
       ok: false,
       error: 'rateLimited',
-      whatsappReport: { step: 'send', status: 500 },
+      whatsappReport: { step: 'send', status: 500, channel: 'whatsapp' },
     });
     expect(result).not.toHaveProperty('report');
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
@@ -187,8 +187,8 @@ describe('sendFirstCode', () => {
     expect(result).toMatchObject({
       ok: true,
       channel: 'sms',
-      whatsappReport: { step: 'send', status: 500 },
-      report: { step: 'send', status: 0 },
+      whatsappReport: { step: 'send', status: 500, channel: 'whatsapp' },
+      report: { step: 'send', status: 0, channel: 'sms' },
     });
     expect(JSON.stringify(result)).not.toContain('5500000001');
     expect(otpChannels(requests)).toEqual(['whatsapp', 'sms']);
@@ -239,6 +239,7 @@ describe('failure reports', () => {
     // Auth answers 500 and supabase-js reports it as a retryable fetch error.
     expect(report).toMatchObject({
       step: 'send',
+      channel: 'sms',
       status: 500,
       name: 'AuthRetryableFetchError',
       message: 'Error sending sms to [number]',

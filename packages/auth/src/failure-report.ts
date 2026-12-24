@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { AuthStep } from './auth-error';
+import type { SendChannel } from './send-channel';
 
 /** What the app reports to Sentry about an unexpected sign-in failure. */
 export interface FailureReport {
@@ -9,6 +10,8 @@ export interface FailureReport {
   status?: number;
   code?: string;
   message?: string;
+  /** How the code was sent, for the `send` step. */
+  channel?: SendChannel;
 }
 
 const errorShape = z.object({
@@ -51,6 +54,24 @@ export const describeFailure = (
     ...(status !== undefined ? { status } : {}),
     ...(code ? { code } : {}),
     ...(message ? { message: redact(message) } : {}),
+  };
+};
+
+/**
+ * What Sentry's captureMessage() gets for a report. Each send channel is an
+ * issue of its own: the alert mails only new issues, so an old SMS failure must
+ * not hide a WhatsApp outage.
+ */
+export const failureEvent = (report: FailureReport) => {
+  const { step, channel } = report;
+  return {
+    message: `Sign-in step ${step} failed`,
+    context: {
+      level: 'warning' as const,
+      tags: { authStep: step, ...(channel ? { sendChannel: channel } : {}) },
+      ...(channel ? { fingerprint: ['{{ default }}', channel] } : {}),
+      extra: { ...report },
+    },
   };
 };
 

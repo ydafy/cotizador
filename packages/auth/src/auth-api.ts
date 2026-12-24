@@ -47,14 +47,18 @@ const step = async (
 };
 
 /** Asks Auth to send a code. A number without an invitation is refused (S3). */
-export const sendCode = (
+export const sendCode = async (
   client: AppSupabaseClient,
   phone: string,
   channel: SendChannel,
-): Promise<StepResult> =>
-  step('send', () =>
+): Promise<StepResult> => {
+  const result = await step('send', () =>
     client.auth.signInWithOtp({ phone, options: { channel } }),
   );
+  return !result.ok && result.report
+    ? { ...result, report: { ...result.report, channel } }
+    : result;
+};
 
 /**
  * Sends the first code and returns the channel the code screen shows. When
