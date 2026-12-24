@@ -94,7 +94,8 @@ Cloudflare, for the admin. `deploy-admin.yml` builds `apps/admin` and deploys it
 ## Observability
 
 - [ ] Sentry receives errors from both apps with the environment tag and source maps for each build.
-- [ ] A failed sign-in step reaches Sentry from a staging build of the app, not from Expo Go (#258). A code that WhatsApp and SMS cannot deliver makes two issues, one per `sendChannel`.
+- [ ] A code that WhatsApp and SMS cannot deliver makes two Sentry issues from a staging build of the app, one per `sendChannel`.
+- [ ] An Auth outage reaches Sentry as "Sign-in step refresh failed" from an installed build of the app with `EXPO_PUBLIC_APP_ENV=staging`, not from Expo Go (#258). To cause one, build it with `EXPO_PUBLIC_SUPABASE_URL` pointing at a fake Auth that answers 503 to the token refresh, and open the app with an expired session.
 - [ ] Personal data is off in Sentry.
 - [ ] An alert reaches the maintainer when a CI run on `main` fails.
 
