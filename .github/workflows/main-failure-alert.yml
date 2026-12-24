@@ -1,5 +1,5 @@
 # When a `ci` run of a push to main, a `deploy-staging` run, a `deploy-admin`
-# staging run or a `deploy-production` run fails, opens one issue labeled
+# staging run, a `deploy-production` run or a `zizmor` run on main fails, opens one issue labeled
 # `ci-failure` naming the workflow with the run link, or comments on the open
 # one (odd/tasks/setup.md, S9). GitHub emails the maintainer about the new issue or comment. Close the
 # issue once main is green again; the next failure opens a new one.
@@ -7,7 +7,7 @@ name: main-failure-alert
 
 on:
   workflow_run:
-    workflows: [ci, deploy-staging, deploy-admin, deploy-production]
+    workflows: [ci, deploy-staging, deploy-admin, deploy-production, zizmor]
     types: [completed]
     branches: [main]
 
@@ -16,7 +16,7 @@ permissions: {}
 jobs:
   alert:
     name: alert
-    # ci and deploy-admin also run on pull requests, which a branch named main
+    # ci, deploy-admin and zizmor also run on pull requests, which a branch named main
     # would match; the event check drops those runs. The deploys of main run on
     # workflow_run or workflow_dispatch.
     if: >-
@@ -41,7 +41,7 @@ jobs:
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
-          gh label create ci-failure --color B60205 --description "A ci or deploy run on main failed" --force
+          gh label create ci-failure --color B60205 --description "A ci, deploy or zizmor run on main failed" --force
           body="The \`$WORKFLOW\` run on main ended with \`$CONCLUSION\` for commit $HEAD_SHA: $RUN_URL"
           number=$(gh issue list --label ci-failure --state open --limit 1 --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then

@@ -60,6 +60,10 @@ A finding that describes an unfixed vulnerability never goes to an issue or a th
 
 When a finding does not apply, say why in its thread. CodeRabbit keeps the answer as a learning for later reviews.
 
+## Code scanning alerts on a pull request
+
+CodeQL and zizmor open a review thread for each new alert on lines that the pull request changes, and the `main` ruleset requires every thread resolved before the merge. An alert on other lines appears only in the **Security** tab, where the weekly routine reads it. Fix the alert. If it is not real, say why in the thread and resolve it. An accepted zizmor exception goes in `.github/zizmor.yml` with its reason.
+
 ## Maintainer approval for changes to the controls
 
 The required check `controls-guard` ([`scripts/ci/controls-guard.ts`](../scripts/ci/controls-guard.ts)) fails a pull request that changes a control until the maintainer adds the `maintainer-approved` label. A pull request without a control passes at once. When it fails, it lists every control path and prints the command the maintainer runs.

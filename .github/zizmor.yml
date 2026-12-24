@@ -1,5 +1,8 @@
 # Exceptions for .github/workflows/zizmor.yml. Each one says why it is safe. Remove
-# an entry when its workflow stops using the trigger.
+# an entry when its workflow stops using the trigger. An entry hides every
+# dangerous trigger of its workflow, so scripts/ci/zizmor-config.test.ts fails when
+# that workflow gets another one. An inline ignore comment hides them all too, and
+# the same test rejects it for this rule.
 rules:
   dangerous-triggers:
     ignore:

@@ -27,7 +27,7 @@ GitHub:
 - [ ] Renovate GitHub app installed on this repository only, and its onboarding pull request merged.
 - [x] CodeRabbit app enabled for this repository.
 - [x] Add `coderabbit-gate` to the `main` ruleset's required checks once CodeRabbit has reviewed one pull request.
-- [ ] The maintainer watches the repository, so the `ci-failure` issue that `main-failure-alert.yml` opens when `ci`, `deploy-staging`, `deploy-admin` or `deploy-production` fails on main reaches their email.
+- [ ] The maintainer watches the repository, so the `ci-failure` issue that `main-failure-alert.yml` opens when `ci`, `deploy-staging`, `deploy-admin`, `deploy-production` or `zizmor` fails on main reaches their email.
 
 Supabase:
 
