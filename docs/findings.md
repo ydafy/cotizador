@@ -64,42 +64,32 @@ gh api graphql -F n=<N> -f query='query($n:Int!){repository(owner:"ydafy",name:"
 
 "Relates to" is a GitHub preview. If its mutation fails, comment on both issues with the number of the other and say so in your report.
 
-## Record a finding
+## Record a finding or an idea
 
-A finding is a bug or gap that is not part of the task. Open a GitHub issue without asking first.
+A finding is a bug or gap that is not part of the task. An idea is a feature, tool, or process worth doing later, not a defect. Open a GitHub issue for either one when it comes up, without asking first, so no session loses it.
 
-1. Search open and closed issues for a duplicate. The `--dry-run` in "Open an issue" lists the closest ones. If one covers it, comment there instead.
-2. Search for the open roadmap that owns it, as "Link an issue to its roadmap" says.
-3. Open the issue with `bun run issue:new finding`, as "Open an issue" says. Its options attach the issue to its roadmap and relate it to the connected issues.
-4. Fill "Done when" with the check or behavior that proves the fix.
-5. Pick the priority and the area, as "Pick the priority and area" says.
-6. Decide whether it blocks the launch, as "Go-live" says.
-7. Cite the issue number in the feature's `## Log`.
+1. Open the issue with `bun run issue:new finding` or `bun run issue:new idea`, as "Open an issue" says.
+2. In a finding, always fill "Done when", which the form leaves optional, with the check or behavior that proves the fix.
+3. Decide whether it blocks the launch, as "Go-live" says. An idea blocks only when it fixes something that meets that rule.
+4. Cite the issue number in the feature's `## Log`. For an idea, also tell the maintainer the number.
 
 A bug that a user of the app reports goes in the Bug form the same way, with `bun run issue:new bug`.
 
+Do not keep backlog lists in `odd/tasks/`.
+
 ## Pick the priority and area
 
-The Finding, Idea, and Bug forms ask for one priority and one area. `.github/workflows/issue-labels.yml` sets the `priority:*` and `area:*` labels from the `### Priority` and `### Area` headings of the body. To change a priority or an area, edit the body, not the label. The next edit sets the label from the body again.
+The Finding, Idea, and Bug forms ask for one priority and one area, and a workflow sets the `priority:*` and `area:*` labels from the body. To change a priority or an area, edit the body, not the label. The next edit sets the label from the body again.
 
-The priority is the first word of the option:
+The priority options say what each one means. Leaked data is Critical too, and a problem with a workaround is Medium.
 
-- `Critical (money, data loss, or production broken)`: a wrong price or margin, lost or leaked data, or a broken production app. It sets `priority:critical`.
-- `High (wrong behavior users will hit)`: an owner or seller hits it in normal use. It sets `priority:high`.
-- `Medium (edge case or degraded experience)`: a rare case, or a workaround exists. It sets `priority:medium`.
-- `Low (cleanup, tooling, docs)`: no user sees it. It sets `priority:low`.
+The area is the part of the repository the fix changes. When a fix spans two areas, pick the one where the defect is. The names that need an explanation:
 
-The area is the part of the repository the fix changes. The option is the label name after `area:`:
-
-- `mobile`: `apps/mobile/`.
-- `admin`: `apps/admin/`.
 - `db`: `supabase/`, the schema, migrations, RLS, and grants.
 - `pricing`: the pricing logic, tariffs, margin floors, and approval requests.
 - `ci`: `.github/` and `scripts/ci/`.
 - `docs`: `docs/`, `odd/`, `AGENTS.md`, and skills.
 - `tooling`: `tooling/`, `scripts/dev/`, dependencies, and Git hooks.
-
-When a fix spans two areas, pick the one where the defect is.
 
 ## Go-live
 
@@ -123,21 +113,6 @@ gh issue edit <N> -R ydafy/cotizador --milestone Go-live
 
 When it does not block, say so in your report to the maintainer.
 
-## Record an idea
-
-An idea is a feature, tool, or process worth doing later. It is not a defect. Record it when it comes up, so no session loses it.
-
-1. Search open and closed issues for a duplicate. The `--dry-run` in "Open an issue" lists the closest ones. If one covers it, comment there instead.
-2. Search for the open roadmap that owns it, as "Link an issue to its roadmap" says.
-3. Open the issue with `bun run issue:new idea`, as "Open an issue" says. Its options attach the issue to its roadmap and relate it to the connected issues.
-4. Fill "When to revisit" with the moment or trigger that makes it worth doing, such as "before go-live" or "second company".
-5. Pick the priority and the area, as "Pick the priority and area" says.
-6. Tell the maintainer the issue number and cite it in the feature's `## Log`.
-
-An idea blocks the launch only when it fixes something that meets the "Go-live" rule. Decide it the same way.
-
-Do not keep backlog lists in `odd/tasks/`.
-
 ## Record a question for the partners or the maintainer
 
 A question that only the partners or the maintainer can answer goes to [issue #15](https://github.com/ydafy/cotizador/issues/15), so no session loses it. Do not leave it only in Engram, a feature document, or a comment. A technical question that you can settle from the code or its docs does not go there.
@@ -153,7 +128,7 @@ When an answer arrives, check its box and write the answer and its date there. S
 
 ## Open an issue
 
-Open Findings, Ideas, Bugs, and agent mistakes with `bun run issue:new`, never with `gh issue create` and a body written by hand. A body written by hand drifts from the form, and the labeler may not find its `### Priority` and `### Area` answers.
+Open Findings, Ideas, Bugs, and agent mistakes with `bun run issue:new`, never with `gh issue create` and a body written by hand, which drifts from the form that the labeler reads.
 
 1. Read the form in `.github/ISSUE_TEMPLATE/<form>.yml`. The forms are `finding`, `idea`, `bug`, and `agent-mistake`.
 2. Write the answers to a JSON file outside the repository, keyed by each field's `id`. A dropdown answer is one option, copied exactly. Leave out an optional field you have nothing for.
@@ -170,35 +145,17 @@ Open Findings, Ideas, Bugs, and agent mistakes with `bun run issue:new`, never w
    }
    ```
 
-3. Pick the options that link the issue, by the table in "Relate two issues". A finding, idea, or bug needs `--parent` or `--no-parent`:
-
-   - `--parent <N>`: the open roadmap that covers it, as "Link an issue to its roadmap" says.
-   - `--no-parent "<reason>"`: why no roadmap covers it. Tell the maintainer too.
-   - `--blocked-by "<N>: <reason>"`: an open issue that must close first. You can repeat it.
-   - `--relates-to "<N>: <reason>"`: a connected issue. You can repeat it.
-
-4. Check it with `--dry-run`. It creates nothing. It prints the title, labels, and body, up to five open and closed issues that may be duplicates, and the links it would make. Without a parent option, it lists the open roadmaps. If an issue on the list already covers yours, comment there instead of opening a new one. The search also finds issues that use other words, but it can miss one. When GitHub refuses that search, such as after 10 in a minute, the command says that it searched only the title words. Also search for the file or command it names:
+3. Pick the roadmap, as "Link an issue to its roadmap" says, and the other links, by the table in "Relate two issues". `bun run issue:new --help` lists their options.
+4. Check it with `--dry-run`, which lists issues that may be duplicates. The list can miss one, so also search for the file or command the issue names. If an issue already covers yours, comment there instead of opening a new one.
 
    ```bash
    bun run issue:new finding --title "<short summary>" --answers <file> --parent <N> --relates-to "<M>: <reason>" --dry-run
    gh issue list -R ydafy/cotizador --state all --search "<file or command>" --limit 200
    ```
 
-5. Run the same command without `--dry-run`. It prints the new issue's URL and each link it made, and comments each reason on the issue. If it says that some links are missing, the issue already exists. Do not run the command again. Add only the missing links by hand, as "Relate two issues" says.
+5. Run the same command without `--dry-run`. If it reports a problem, do what its message says instead of running it again, because the issue may already exist.
 
-The command adds the form's title prefix (`[Finding]` and a space) and labels, and writes one `### <label>` heading per field, in form order. Before it calls `gh`, it refuses:
-
-- A missing required answer.
-- A field the form does not have.
-- A dropdown answer that is not exactly one option. It lists the valid options.
-- A free-text line that starts with `###` and a space, which would read as another section.
-- A free-text answer that opens a code fence without closing it, which would hide the next sections.
-
-Before it creates the issue, it also refuses a link to an issue that does not exist or to a pull request, a parent that is closed or has no `roadmap` label, and a `--blocked-by` issue that is closed.
-
-A field the form renders as a code block, such as a Finding's Evidence, keeps `###` lines. If `gh issue create` fails, check the issue list before you run the command again, so you do not open the issue twice.
-
-If the body of a Finding, Idea, or Bug loses its `### Priority` or `### Area` answer, the labeler leaves that label group unchanged. This happens after an edit by hand, or on an issue opened from an older form. When the issue has no label in that group yet, it comments once with the valid options. Fix the body, and the labeler runs again on the edit. When the issue already has a label in that group, the label stands and the labeler does not comment. A `### ` line inside a code block, such as in Evidence, is not a heading.
+If you edit the body of a Finding, Idea, or Bug by hand, keep its `### Priority` and `### Area` headings, each with one option of the form. The labeler comments on an answer it cannot read only when the issue has no label in that group yet. Otherwise the old label stays without a message.
 
 ## Link an issue to its roadmap
 

@@ -1,17 +1,21 @@
 # CodeRabbit reviews
 
-CodeRabbit reviews a pull request only on request, and only critical pull requests need a review. Its review budget is shared with every session and the maintainer's other repository. A critical pull request therefore gets a CodeRabbit CLI review on your machine first. The CLI stops after 2 rounds. After 2 pull request rounds, only a critical or major finding changes code, and `coderabbit-gate` still needs a review of that new commit ("Round cap" below).
+CodeRabbit reviews a pull request only on request, and only critical pull requests need a review. Every session and the maintainer's other repository share its review budget, so the CodeRabbit CLI reviews a critical pull request on your machine first.
 
 ## Which pull requests use CodeRabbit
 
-One rule decides it: whether `isCriticalPath` matches a changed path.
+A pull request is critical when `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches a changed path: SQL and migrations, RLS and grants, pricing, `auth` folders, and the workflows in `.github/workflows/`. A mistake there is silent or hard to undo.
 
 | Pull request changes a critical path | CodeRabbit CLI (`review:local`)          | CodeRabbit pull request review                     |
 | ------------------------------------ | ---------------------------------------- | -------------------------------------------------- |
 | Yes                                  | Required, at most 2 rounds               | Required: comment `@coderabbitai review` per round |
 | No                                   | Optional; recommended for CI and scripts | None. Do not request one                           |
 
-The native Gentle review does not decide this. It runs on the agent's machine and CI cannot enforce it.
+CI scripts, hooks, and agent rules are not on that list. They are delicate under [ADR 0010](adr/0010-let-the-writing-session-ask-a-fresh-subagent-for-the-merge-verdict.md), so they get the `pr-reviewer` verdict.
+
+The native Gentle review does not decide which pull requests need CodeRabbit. It runs on the agent's machine and CI cannot enforce it.
+
+Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
 
 ## Review budget
 
@@ -19,42 +23,28 @@ CodeRabbit counts pull request reviews per developer, and every session uses the
 
 CodeRabbit also skips a pull request with more changed files than the plan allows, counted after `reviews.path_filters` ([plans](https://docs.coderabbit.ai/management/plans)). Split it into smaller pull requests.
 
-Each `@coderabbitai review` costs one review. A new commit that changes reviewed paths needs another one; a merge of `origin/main` that touches other paths, or a commit only to excluded paths, keeps the review. Check `coderabbit-gate` before you request one. To save them:
+Each `@coderabbitai review` costs one review. To save them:
 
-- Open the pull request after `review:local` is clean. Pushes to a branch with no pull request cost nothing.
 - Push the fixes of one round together, then request one review.
 - Do not push, rebase, or click "Update branch" while a review runs: CodeRabbit discards it and still counts it.
 - Request reviews one pull request at a time, so a request does not hit the limit and get dropped. When several sessions wait for a review, agree on the order.
 
 When a critical pull request cannot wait for a slot, the maintainer can authorize a usage-based "On demand" review. It costs 0.25 USD per reviewed file. The maintainer authorizes it one review at a time; agents never enable it.
 
-A critical path is one that `isCriticalPath` in [`scripts/ci/coderabbit-gate.ts`](../scripts/ci/coderabbit-gate.ts) matches: SQL and migrations, RLS and grants, pricing, `auth` folders, and the workflows in `.github/workflows/`, which hold secrets and token permissions. A mistake there is silent or hard to undo. A mistake in other scripts is cheaper to undo, and tests, CI and the CLI catch most of them. A broken guard in `scripts/ci/` can still pass silently, so CI, hooks and agent rules are delicate under [ADR 0010](adr/0010-let-the-writing-session-ask-a-fresh-subagent-for-the-merge-verdict.md) and get the `pr-reviewer` verdict. Changes only to the `!` entries of `.coderabbit.yaml` `reviews.path_filters` (generated files, `bun.lock`, `design/**`) need no review.
-
 ## The flow for a critical pull request
 
-1. Commit your change. `review:local` refuses to run with uncommitted tracked changes, because its stamp must match the committed diff.
-2. Run `bun run review:local`. It runs `coderabbit review --agent --committed --base origin/main`, prints one line per finding, and keeps the full text of every finding in `<git common dir>/coderabbit-cli/<fingerprint>.findings.md`. When the review completes, it writes `<fingerprint>.json` next to it: the diff fingerprint, the head commit, and the round number. Read the findings file before you fix or answer a finding. It writes no stamp when the diff changed while the CLI ran, through a new commit or a fetch of `origin/main`. It runs no review when the branch's `.coderabbit.yaml` excludes changed paths that the one on `origin/main` reviews, or adds a positive filter that leaves them out, because the CLI reads the branch's copy and would skip them. CodeRabbit matches these filters without case, so it also refuses a changed path that an exclusion on `origin/main` matches only in another case, such as `Bun.lock`. It runs no review when the branch has no `.coderabbit.yaml`, because the CLI would then read another file, such as `.coderabbit.yml`, that `review:local` does not check. Move the filter change to its own pull request, fix the path's case, or push with `CODERABBIT_CLI_SKIP`.
-3. Fix the findings in a new commit and run `bun run review:local` again. When the branch has a stamp for an earlier commit, this round reviews only the commits since that commit, which needs CLI 0.9.9 or later when that commit is not pushed. After a merge commit, or when a change to the exclusions on `origin/main` changed the diff of that commit, it reviews the whole diff.
-4. Push. The pre-push hook runs `bun scripts/dev/review-local.ts --pre-push` before the tests. It refuses a push that changes a critical path without a stamp for that exact diff, and lists the paths. A push without critical paths passes. A merge of `origin/main` that touches other paths keeps the stamp. `git push --no-verify` skips the hook, so it skips this check without a message. `coderabbit-gate` still requires a CodeRabbit review of the pull request.
-5. Open the pull request and comment `@coderabbitai review` once. The required check `coderabbit-gate` stays red until a completed CodeRabbit review covers the head commit's diff: a review of an earlier commit with the same diff counts. After you push fixes, comment `@coderabbitai review` once again if `coderabbit-gate` asks for a review.
-
-`coderabbit usage --agent` shows how many CLI reviews are left this hour. `coderabbit doctor` checks the CLI install and login. When the CLI cannot run or its quota is spent, push with a reason, which the hook prints:
-
-```bash
-CODERABBIT_CLI_SKIP="<reason>" git push
-```
+1. Commit your change and run `bun run review:local`. A completed review writes a stamp for the exact diff. Otherwise the command prints why there is no stamp.
+2. Read the findings file it names before you fix or answer a finding. The printed lines are only summaries.
+3. Fix the findings in a new commit and run `bun run review:local` again.
+4. Push. The pre-push hook refuses a critical change without a stamp, and prints how to push with a reason when the CLI cannot run. `git push --no-verify` skips this check without a message, but `coderabbit-gate` still requires a review of the pull request.
+5. Open the pull request and comment `@coderabbitai review` once. The required check `coderabbit-gate` stays red until a completed CodeRabbit review covers the head commit's diff. A merge of `origin/main` that touches other paths, or a commit only to excluded paths, keeps the review. After you push fixes, comment `@coderabbitai review` once again only if `coderabbit-gate` asks for a review.
 
 ## Round cap
 
 At most 2 CLI rounds per branch. A pull request gets 2 full CodeRabbit rounds, and later rounds review only fixes of critical or major findings. On PR #3, rounds after the second found only minor edge cases while the shared quota ran out.
 
-- CLI: from round 3, `review:local` runs no review and exits 1. Fix only critical or major findings, file the others as an issue, and push with the command it prints:
-
-  ```bash
-  CODERABBIT_CLI_SKIP="CLI round cap: round <N>: <what the fix changes>" git push
-  ```
-
-- Pull request: after round 2, only critical or major findings change code. Answer each minor finding in its thread, resolve it, and file it as an issue. A new commit needs a new review before `coderabbit-gate` passes, so an unchanged branch keeps the review it has. From round 3, `coderabbit-gate` prints `CodeRabbit review round <N> of 2: minor findings after round 2 go to an issue`. It never blocks on the round. When it cannot read the older commits of a pull request whose head is reviewed, or GitHub lists only its first 250 commits, it still passes, prints that it could not count the rounds, and prints the round it counted as `<N> or later`.
+- CLI: from round 3, `review:local` runs no review and prints the push command. Fix only critical or major findings and file the others as an issue.
+- Pull request: after round 2, only critical or major findings change code. Answer each minor finding in its thread, resolve it, and file it as an issue. A new commit needs a new review before `coderabbit-gate` passes, so an unchanged branch keeps the review it has. The gate prints the round but never blocks on it.
 
 A finding that describes an unfixed vulnerability never goes to an issue or a thread answer: tell the maintainer in the session ([`docs/findings.md`](findings.md)).
 
@@ -66,26 +56,11 @@ CodeQL and zizmor open a review thread for each new alert on lines that the pull
 
 ## Maintainer approval for changes to the controls
 
-The required check `controls-guard` ([`scripts/ci/controls-guard.ts`](../scripts/ci/controls-guard.ts)) fails a pull request that changes a control until the maintainer adds the `maintainer-approved` label. A pull request without a control passes at once. When it fails, it lists every control path and prints the command the maintainer runs.
+The required check `controls-guard` ([`scripts/ci/controls-guard.ts`](../scripts/ci/controls-guard.ts)) fails a pull request that changes a control until the maintainer reviews it and adds the `maintainer-approved` label. When it fails, it lists every control path and prints the command the maintainer runs.
 
-The maintainer adds the label after reviewing the pull request:
+`CONTROL_PATHS` in the script is the full list: CI and Git hooks, the scripts that a required check or hook runs, the review rules, the lint, type check, and format configs, the build and install settings, and the agent rules. Our own skills under `.agents/skills/` are not controls, except a file in them that makes a tool run commands or changes installed code (`COMMAND_PATHS`). A `package.json` counts only when a field in `MANIFEST_FIELDS` changes, such as `scripts` or `overrides`, so a dependency update needs no label. `LEFT_OUT` lists the paths that are not controls on purpose, each with its reason.
 
-```bash
-gh pr edit <number> --add-label maintainer-approved
-```
-
-`CONTROL_PATHS` in the script is the full list. It covers:
-
-- CI and hooks: `.github/`, the Git hooks in `.husky/`, `scripts/ci/`, `scripts/guards/`, and every lint-staged config file (`.lintstagedrc*`, `lint-staged.config.*`, and a package.yaml or package.yml file, whose `lint-staged` key lint-staged reads), which names the commands each commit runs.
-- What a required check or hook runs: `scripts/dev/review-local.ts` (the pre-push hook), and `scripts/dev/database-types.ts`, `scripts/verify/run-harnesses.ts` and each `scripts/verify/<name>.harness.ts` (the required `database` job).
-- Review rules: `.coderabbit.yaml`.
-- Lint, type check and format rules: the Oxlint, TypeScript and Prettier configs at any depth, `tooling/`, every `turbo.json` and its JSONC form, `.squawk.toml`, and `playwright.config.ts`.
-- Builds and installs: the EAS workflows in `apps/mobile/.eas/workflows/`, `bunfig.toml`, every `.npmrc` (Bun reads it, and it can change the registry), `renovate.json`, and every `.patch` file at any depth, because `patchedDependencies` can point at a patch anywhere, not only in the root `patches` folder where `bun patch` keeps them.
-- Agent rules: every `AGENTS.md`, every CLAUDE.md and CLAUDE.local.md file, `.pi/`, every .claude folder (Claude Code settings, whose hooks run commands) and .mcp.json file (MCP servers, which start commands), `skills-lock.json`, and the vendor skill `pr-review-discipline`. Our own skills under `.agents/skills/` are not controls, except a file in them that makes a tool run commands or changes installed code: a patch, an .npmrc file, a .claude folder, an .mcp.json file, or a lint-staged config file (`COMMAND_PATHS` in `scripts/ci/controls-guard.ts`).
-
-A `package.json` counts only when one of these fields differs between the base and the head: `scripts`, `lint-staged`, `prettier`, `trustedDependencies` (which dependencies may run install scripts), `overrides`, `resolutions`, or `patchedDependencies`. A dependency update needs no label. The check names the fields that changed, such as `control path: package.json (trustedDependencies changed)`. The old name of a moved file counts too.
-
-A new push revokes the approval. When a pull request opens, gets a push, reopens, or gets a new base branch, the workflow removes the label, and a pull request opened with the label loses it too. The check also accepts the label only when the maintainer added it after GitHub first saw the head commit, measured by the earliest check suite of that commit, and after the latest change of the base branch. That covers a removal run that GitHub dropped from the queue. GitHub may have seen a commit earlier on another branch, so after a force-push back to an earlier head only the removal step revokes the approval. If the check says the label predates the head commit or the base change, remove the label and add it again. A label added while a removal run is still going can be removed by that run; the check then fails, so add the label again.
+A new push, a reopened pull request, or a new base branch revokes the approval: the workflow removes the label. The check also rejects a label that is older than the head commit or the base change, and prints what to do.
 
 The workflow runs on `pull_request_target`, so GitHub reads `.github/workflows/controls-guard.yml` from the default branch and a pull request that edits it cannot change its own check. A change to that file takes effect only after it merges. A pull request that adds another workflow with a passing job named `controls-guard` does not pass either: when runs of different workflows report that name, GitHub requires all of them to pass, and the guard's run still fails.
 
@@ -100,14 +75,7 @@ gh api -X POST repos/ydafy/cotizador/actions/policies --input - <<'EOF'
 EOF
 ```
 
-The check leaves out these paths on purpose:
-
-- `.gitignore`, `.editorconfig`, and `.gitattributes`. Prettier reads them, but they change often and the risk is low.
-- `supabase/config.jsonc`. It is already a critical path for `coderabbit-gate`.
-- `apps/mobile/eas.json`. It is the app build config, not enforcement. The EAS workflows in `apps/mobile/.eas/workflows/` are controls.
-- The other files in `scripts/dev/` and `scripts/verify/`. They are developer tools, plus the README and tests of the harness runner. A required check runs them only as tests (`bun test scripts`), never as a gate. A harness file in `scripts/verify/` (named `<name>.harness.ts`) is a control, because the `database` job runs each one.
-
-The check fails with exit code 2 when GitHub lists fewer changed files than the pull request has, such as past its 3000-file limit. The label does not clear that failure: split the pull request until GitHub lists every changed file.
+The check also fails when GitHub lists fewer changed files than the pull request has, such as past its 3000-file limit. The label does not clear that failure: split the pull request until GitHub lists every changed file.
 
 ### Accepted limits
 

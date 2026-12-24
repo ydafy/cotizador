@@ -134,7 +134,7 @@ export const EMPTY_CONTROL_PATHS: Record<string, string> = {
 // Our own skills are not controls, even their AGENTS.md files.
 const OWN_SKILLS = ['.agents/skills/**'];
 
-// Left out on purpose, with the reason; docs/reviews.md repeats it. A path
+// Left out on purpose, with the reason; docs/reviews.md points here. A path
 // named in CONTROL_PATHS, such as scripts/dev/review-local.ts, still counts.
 export const LEFT_OUT: Record<string, string> = {
   '**/.gitignore':

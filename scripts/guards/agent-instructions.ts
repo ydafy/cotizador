@@ -19,8 +19,6 @@ export const NOT_IN_REPO: Record<string, string> = {
   '.codegraph/': 'local CodeGraph index, gitignored',
   '.codegraph/codegraph.db': 'database of the local CodeGraph index',
   'origin/main': 'Git remote-tracking branch',
-  '.coderabbit.yml': 'example of a CodeRabbit file the CLI must not read',
-  'Bun.lock': 'example of a path in another case than bun.lock',
   'decision-log.md': 'a file the ADR says this repository does not have',
   '0008-short-title.md': 'example name for a new ADR',
   'quote-card.tsx': 'example of a kebab-case file name',

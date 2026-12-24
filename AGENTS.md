@@ -13,13 +13,15 @@ Each workspace's `package.json` is the source of truth for versions. Read it ins
 
 | Path           | What                                                                                                                                          | Read first                                                                                                                   |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `apps/mobile/` | Expo app for sellers and the owner                                                                                                            | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
-| `apps/admin/`  | React + Vite admin for the owner                                                                                                              | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
-| `packages/`    | Shared code, such as Zod contracts and pricing logic                                                                                          | [`docs/conventions.md`](docs/conventions.md)                                                                                 |
+| `apps/mobile/` | Expo app for sellers and the owner                                                                                                            |                                                                                                                              |
+| `apps/admin/`  | React + Vite admin for the owner                                                                                                              |                                                                                                                              |
+| `packages/`    | Shared code, such as Zod contracts and pricing logic                                                                                          |                                                                                                                              |
 | `tooling/`     | Shared configs for TypeScript, Oxlint, and Prettier                                                                                           |                                                                                                                              |
 | `supabase/`    | Declarative schema, migrations, pgTAP tests, local stack                                                                                      | [ADR 0003](docs/adr/0003-scope-every-row-to-a-company.md), [ADR 0004](docs/adr/0004-store-exact-numbers-with-their-units.md) |
 | `docs/`        | Decisions, conventions, launch checklist, maintenance                                                                                         | [`docs/adr/README.md`](docs/adr/README.md)                                                                                   |
 | `odd/tasks/`   | One document per feature. Its `## Specs` and `## Log` say what it asks. Each starts with `Status: active` or `Status: closed` after its title |                                                                                                                              |
+
+Before you write code in `apps/` or `packages/`, read [`docs/conventions.md`](docs/conventions.md): structure, naming, database access, screens, and tests.
 
 ## Verifying a change
 
@@ -47,8 +49,6 @@ Never ask the maintainer to repeat by hand what these checks prove. Ask for a ma
 | Which pricing formulas, floors, and rates apply?             | The partners. Never invent one ([ADR 0007](docs/adr/0007-negotiate-above-a-margin-floor-per-volume.md))                                  |
 | Which questions wait for the partners or the maintainer?     | [Issue #15](https://github.com/ydafy/cotizador/issues/15). Add a new one there when it comes up ([`docs/findings.md`](docs/findings.md)) |
 | What does production need?                                   | [`docs/go-live.md`](docs/go-live.md)                                                                                                     |
-| Which conventions apply to new code?                         | [`docs/conventions.md`](docs/conventions.md)                                                                                             |
-| What does the weekly routine check?                          | [`docs/maintenance.md`](docs/maintenance.md)                                                                                             |
 | How do I create or remove a parallel worktree?               | [`docs/worktrees.md`](docs/worktrees.md)                                                                                                 |
 | Which doc answers my question?                               | [`docs/README.md`](docs/README.md)                                                                                                       |
 
@@ -76,7 +76,7 @@ Never:
 
 ## Skills
 
-`.agents/skills/` holds our skills: `technical-writing`, `engineering-principles`, `dependency-review`, and `maintenance-routine`. `pr-review-discipline` is third-party, installed with the `skills` CLI and pinned in `skills-lock.json`: never edit it, and load it only inside the `pr-reviewer` subagent, never for your own pushes or pull requests. This file wins over any skill.
+`.agents/skills/` holds our skills. `pr-review-discipline` is third-party, installed with the `skills` CLI and pinned in `skills-lock.json`: never edit it, and load it only inside the `pr-reviewer` subagent, never for your own pushes or pull requests. This file wins over any skill.
 
 ## Commands
 
@@ -85,25 +85,23 @@ Run from the repository root. `package.json` is the source of truth for scripts.
 - `bun run mobile` starts the Expo app, `bun run admin` starts the admin panel, and `bun run dev` starts both through Turbo.
 - `bun run check` runs lint, the format check, typecheck, and tests through Turbo. It passes with zero errors before every commit.
 - `bun test` runs the tests. Run one file with `bun test <path>`.
-- `supabase test db` runs the pgTAP tests against the local stack.
 - `bunfig.toml` blocks package versions newer than 3 days. If an install fails, pick an older version. Do not change the setting.
 
 ## Git
 
 - A delicate pull request, as [ADR 0010](docs/adr/0010-let-the-writing-session-ask-a-fresh-subagent-for-the-merge-verdict.md) defines it, merges only after the `pr-reviewer` subagent returns "merge". The writing session may launch it with only the pull request number, posts every verdict on the pull request, and follows it. It launches it again only for a new head commit. "do not merge" or a second "merge after changes" goes to the maintainer.
-- Use Conventional Commits. The commit-msg hook rejects other headers.
 - Target about 400 changed lines per commit, generated files included. Plan the split when you plan the task, one commit per layer (SQL, shared code, UI).
 - Generated files, such as the Supabase types, go in the same commit as the migration that produced them.
 - Keep commits scoped: code, tests, and migration for one behavior go together.
 
 ## Findings outside the current work
 
-When you find a bug, gap, or idea that is not part of the task, do not fix it. Open a GitHub issue with `bun run issue:new` without asking first and continue. Search for a duplicate first, attach the issue to its roadmap, and relate it to the connected issues so the context is not lost. A vulnerability is the exception: while it is unfixed, never describe it in an issue, a pull request, a commit message, or any repository file. Tell the maintainer in the session. The procedure is in [`docs/findings.md`](docs/findings.md).
+When you find a bug, gap, or idea that is not part of the task, do not fix it. Open a GitHub issue with `bun run issue:new` without asking first and continue. Search for a duplicate first, and link the issue to its roadmap and the connected issues. A vulnerability is the exception: while it is unfixed, never describe it in an issue, a pull request, a commit message, or any repository file. Tell the maintainer in the session. The procedure is in [`docs/findings.md`](docs/findings.md).
 
 ## How we work
 
 - Code, identifiers, comments, tests, commits, and docs are in English. UI copy is Spanish for Mexico with "tú" ([`docs/conventions.md`](docs/conventions.md)).
 - Speak up. When you see a risk or a better practice, say so with a recommendation and ask for a decision. Sort it by the foundation-versus-capacity rule in [`docs/conventions.md`](docs/conventions.md).
-- CodeRabbit reviews only on request, and only critical pull requests need it. The `coderabbit-gate` check blocks a pull request that touches a critical path (SQL, pricing, auth, workflows: [`scripts/ci/coderabbit-gate.ts`](scripts/ci/coderabbit-gate.ts)) until a completed review covers the head commit's diff. Open the pull request after `review:local` is clean. Comment `@coderabbitai review` once per round, only when the gate asks for a review. Do not request a review for other pull requests: the weekly budget is shared ([`docs/reviews.md`](docs/reviews.md)).
-- Before you push a critical pull request, run `bun run review:local`. The pre-push hook refuses the push otherwise. The CLI stops after 2 rounds. After 2 pull request rounds, only critical or major findings change code, and the gate still needs a review of each new commit. Answer minor findings, resolve them, and file them as an issue ([`docs/reviews.md`](docs/reviews.md)).
+- CodeRabbit reviews only on request, and only critical pull requests need it. The `coderabbit-gate` check blocks a pull request that touches a critical path (SQL, pricing, auth, workflows: [`scripts/ci/coderabbit-gate.ts`](scripts/ci/coderabbit-gate.ts)) until a completed review covers it. Comment `@coderabbitai review` once per round, only when the gate asks for a review. Do not request a review for other pull requests: the weekly budget is shared ([`docs/reviews.md`](docs/reviews.md)).
+- Before you push a critical pull request, run `bun run review:local`, and open the pull request after it is clean. The CLI stops after 2 rounds. After 2 pull request rounds, only critical or major findings change code. Answer minor findings, resolve them, and file them as an issue.
 - If an unrelated failure blocks verification, report the command and its output and stop for a decision. Never weaken a test to get green.

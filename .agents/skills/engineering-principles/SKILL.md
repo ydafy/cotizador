@@ -29,18 +29,18 @@ Skip for copy changes, styling, and trivial edits.
 
 ## Decision gates
 
-| Situation                                         | Do this                                                                                                                                                                                                                                                           |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A pricing rule, floor, or rate is missing         | Stop and ask the maintainer. Record the answer in the feature's `## Log` before any code                                                                                                                                                                          |
-| Adding a table                                    | `company_id`, RLS, four role tests, a retention rule or a reason to keep rows forever                                                                                                                                                                             |
-| Granting access to a table, view, or function     | What a migration creates in `public` grants nothing by default (extension functions differ: `docs/conventions.md`). Grant each of `anon`, `authenticated`, `service_role` only what it needs, next to the RLS policies (`docs/conventions.md`, "Database access") |
-| Adding a state or status                          | An enum or a discriminated union. List the states the spec forgets, such as a retry or an abandoned request                                                                                                                                                       |
-| Building or changing a control (RLS, grant, role) | List the ways past it: another company, another role, anonymous, a direct API call                                                                                                                                                                                |
-| Writing pricing logic                             | A pure function in a `packages/` workspace, tested with exact expected cents                                                                                                                                                                                      |
-| Fixing a bug                                      | Reproduce it, write the failing test and watch it fail, fix the root cause, rerun the test                                                                                                                                                                        |
-| A second fix failed the same check                | Write the premise as one sentence and test it directly before a third fix                                                                                                                                                                                         |
-| An agent repeats a corrected mistake              | Propose a fix in structure first: types, a lint rule, a test. A rule in `AGENTS.md` comes last                                                                                                                                                                    |
-| Choosing whether to build something now           | The foundation-versus-capacity rule in `docs/conventions.md`                                                                                                                                                                                                      |
+| Situation                                         | Do this                                                                                                     |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| A pricing rule, floor, or rate is missing         | Stop and ask the maintainer. Record the answer in the feature's `## Log` before any code                    |
+| Adding a table                                    | `company_id`, RLS, four role tests, a retention rule or a reason to keep rows forever                       |
+| Granting access to a table, view, or function     | Grant each role only what it needs, next to the RLS policies (`docs/conventions.md`, "Database access")     |
+| Adding a state or status                          | An enum or a discriminated union. List the states the spec forgets, such as a retry or an abandoned request |
+| Building or changing a control (RLS, grant, role) | List the ways past it: another company, another role, anonymous, a direct API call                          |
+| Writing pricing logic                             | A pure function in a `packages/` workspace, tested with exact expected cents                                |
+| Fixing a bug                                      | Reproduce it, write the failing test and watch it fail, fix the root cause, rerun the test                  |
+| A second fix failed the same check                | Write the premise as one sentence and test it directly before a third fix                                   |
+| An agent repeats a corrected mistake              | Propose a fix in structure first: types, a lint rule, a test. A rule in `AGENTS.md` comes last              |
+| Choosing whether to build something now           | The foundation-versus-capacity rule in `docs/conventions.md`                                                |
 
 ## Steps
 
