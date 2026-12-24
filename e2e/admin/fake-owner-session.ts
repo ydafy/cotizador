@@ -27,12 +27,31 @@ export const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
   'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
+  // As PostgREST does, so the panel can read a count.
+  'access-control-expose-headers': 'Content-Range',
 };
 
 const answer = (json: object) => (route: Route) =>
   route.request().method() === 'OPTIONS'
     ? route.fulfill({ status: 204, headers: CORS })
     : route.fulfill({ json, headers: CORS });
+
+/**
+ * Answers a select with its rows: none of them with `limit=0`, and how many
+ * there are when the request asks for the count.
+ */
+export const fulfillRows = (route: Route, rows: readonly object[]) => {
+  const request = route.request();
+  const empty = new URL(request.url()).searchParams.get('limit') === '0';
+  const counts = request.headers().prefer?.includes('count=exact');
+  return route.fulfill({
+    json: empty ? [] : rows,
+    headers: {
+      ...CORS,
+      'content-range': `${empty || rows.length === 0 ? '*' : `0-${rows.length - 1}`}/${counts ? rows.length : '*'}`,
+    },
+  });
+};
 
 export const fakeOwnerSession = async (page: Page, now = new Date()) => {
   // Far from expiry by the page's clock, so supabase-js never asks to refresh it.
@@ -144,23 +163,31 @@ export const fakeMaterials = async (
   );
 };
 
-/** Makes the reads of the materials fail: with a server error, or with no connection. */
-export const failMaterials = async (
-  page: Page,
-  failure: 'server' | 'offline',
-) => {
-  await page.route(`${SUPABASE_URL}/rest/v1/materials?*`, (route) =>
+const MATERIALS_URL = `${SUPABASE_URL}/rest/v1/materials?*`;
+
+/** A server error, no connection, or a refusal of the database. */
+type ReadFailure = 'server' | 'offline' | 'refused';
+
+const failReads = (page: Page, url: string, failure: ReadFailure) =>
+  page.route(url, (route) =>
     failure === 'offline'
       ? route.abort('internetdisconnected')
-      : route.fulfill({ status: 500, json: {}, headers: CORS }),
+      : route.fulfill({
+          status: failure === 'refused' ? 403 : 500,
+          json: failure === 'refused' ? { code: '42501' } : {},
+          headers: CORS,
+        }),
   );
+
+/** Makes the reads of the materials fail. */
+export const failMaterials = async (page: Page, failure: ReadFailure) => {
+  await failReads(page, MATERIALS_URL, failure);
 };
 
-/** Holds the reads of the materials until `release`, which answers them and any later one. */
-export const holdMaterials = async (page: Page) => {
+const holdReads = async (page: Page, url: string) => {
   const held: Route[] = [];
   let released = false;
-  await page.route(`${SUPABASE_URL}/rest/v1/materials?*`, (route) => {
+  await page.route(url, (route) => {
     if (released) {
       return route.fallback();
     }
@@ -176,37 +203,36 @@ export const holdMaterials = async (page: Page) => {
   };
 };
 
+/** Holds the reads of the materials until `release`, which answers them and any later one. */
+export const holdMaterials = (page: Page) => holdReads(page, MATERIALS_URL);
+
 const MIX_DESIGNS_URL = `${SUPABASE_URL}/rest/v1/mix_designs?*`;
 
 /**
- * Answers the read of the mix designs in use with `count` invented ones, with
- * no lines. fake-mix-designs-server.ts gives them some.
+ * Answers the read of the mix designs in use, or their count, with `count`
+ * invented ones, with no lines. fake-mix-designs-server.ts gives them some.
  */
 export const fakeMixDesigns = async (page: Page, count: number) => {
-  await page.route(
-    MIX_DESIGNS_URL,
-    answer(
-      Array.from({ length: count }, (_, index) => ({
-        id: fakeId('f000', index),
-        name: `Mezcla ${index + 1}`,
-        strength_kg_cm2: '250',
-        slump_cm: '14',
-        max_aggregate_size_mm: '20',
-        archived_at: null,
-      })),
-    ),
+  const rows = Array.from({ length: count }, (_, index) => ({
+    id: fakeId('f000', index),
+    name: `Mezcla ${index + 1}`,
+    strength_kg_cm2: '250',
+    slump_cm: '14',
+    max_aggregate_size_mm: '20',
+    archived_at: null,
+  }));
+  await page.route(MIX_DESIGNS_URL, (route) =>
+    route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers: CORS })
+      : fulfillRows(route, rows),
   );
   await page.route(`${SUPABASE_URL}/rest/v1/mix_design_lines?*`, answer([]));
 };
 
-/** Makes the read of the mix designs fail: with a server error, or with no connection. */
-export const failMixDesigns = async (
-  page: Page,
-  failure: 'server' | 'offline',
-) => {
-  await page.route(MIX_DESIGNS_URL, (route) =>
-    failure === 'offline'
-      ? route.abort('internetdisconnected')
-      : route.fulfill({ status: 500, json: {}, headers: CORS }),
-  );
+/** Makes the read of the mix designs fail. */
+export const failMixDesigns = async (page: Page, failure: ReadFailure) => {
+  await failReads(page, MIX_DESIGNS_URL, failure);
 };
+
+/** Holds the reads of the mix designs until `release`, as holdMaterials does. */
+export const holdMixDesigns = (page: Page) => holdReads(page, MIX_DESIGNS_URL);

@@ -65,7 +65,7 @@ const mixesRead = (count: number): HomeReads['mixDesigns'] => ({
   data: { value: { count }, loadedAt: at(9, 30) },
 });
 const LOADING = { ...idle, data: null, loading: true };
-const failedLoad = (error: 'network' | 'timeout' | 'unknown') => ({
+const failedLoad = (error: 'network' | 'timeout' | 'unclear' | 'unknown') => ({
   ...idle,
   data: null,
   error,
@@ -343,6 +343,86 @@ describe('the states', () => {
       '|No pudimos cargar los datos de tu planta|No hay conexión. Revisa tu internet e intenta de nuevo.|Reintentar|',
     );
     expect(headings(html)).toEqual(['1 Hola, Laura']);
+  });
+
+  test('both reads fail for different reasons: both are told, and no sentence twice', () => {
+    const html = render({
+      materials: failedLoad('network'),
+      mixDesigns: failedLoad('timeout'),
+    });
+    expect(html.match(/role="alert"/g)).toHaveLength(1);
+    expect(text(html)).toContain(
+      '|No pudimos cargar los datos de tu planta|Insumos: No hay conexión. Mezclas: La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.|Reintentar|',
+    );
+  });
+
+  test('reasons with nothing in common, on a refresh, come before the time', () => {
+    const html = render({
+      materials: { ...MIXED.materials, error: 'unknown' },
+      mixDesigns: { ...MIXED.mixDesigns, error: 'network' },
+    });
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(text(html)).toContain(
+      '|No pudimos actualizar los datos de tu planta|Insumos: Algo salió mal. Intenta de nuevo. Mezclas: No hay conexión. Revisa tu internet e intenta de nuevo. Ves lo que cargaste a las 9:30.|Reintentar|',
+    );
+  });
+
+  test('two failures that read the same are one reason', () => {
+    const html = render({
+      materials: failedLoad('unclear'),
+      mixDesigns: failedLoad('unknown'),
+    });
+    expect(text(html)).toContain(
+      '|No pudimos cargar los datos de tu planta|Algo salió mal. Intenta de nuevo.|Reintentar|',
+    );
+  });
+
+  test('both load again after a failure: only the loading page', () => {
+    const again = { ...failedLoad('network'), loading: true };
+    const html = render({ materials: again, mixDesigns: again });
+    expect(html).toBe(render({ materials: LOADING, mixDesigns: LOADING }));
+  });
+
+  test('the mix designs load again while the materials show: loading, and no failure', () => {
+    const html = render({
+      ...MIXED,
+      mixDesigns: { ...failedLoad('unknown'), loading: true },
+    });
+    expect(html).not.toContain('No pudimos');
+    expect(html).toMatch(/<output[^>]*>Cargando tus mezclas…<\/output>/);
+    expect(html).not.toContain('Cargando los datos');
+  });
+
+  test('the materials fail again while the mix designs still load: one state each', () => {
+    const html = render({
+      materials: failedLoad('network'),
+      mixDesigns: { ...failedLoad('network'), loading: true },
+    });
+    expect(text(html)).toContain('|No pudimos cargar tus insumos|');
+    expect(text(html)).not.toContain('No pudimos cargar tus mezclas');
+    expect(html).toMatch(/<output[^>]*>Cargando tus mezclas…<\/output>/);
+  });
+
+  test('a failed refresh that runs again keeps the page and says that it loads', () => {
+    const html = render({
+      materials: { ...MIXED.materials, error: 'network', loading: true },
+      mixDesigns: { ...MIXED.mixDesigns, error: 'network', loading: true },
+    });
+    expect(html).not.toContain('No pudimos');
+    expect(html).toMatch(
+      /<output[^>]*>Cargando los datos de tu planta…<\/output>/,
+    );
+    expect(html).not.toContain('aria-busy');
+    expect(text(html)).toContain('|Insumos|4|');
+    expect(text(html)).toContain('|Mezclas activas|3|');
+  });
+
+  test('a refresh that never failed says nothing', () => {
+    const html = render({
+      materials: { ...MIXED.materials, loading: true },
+      mixDesigns: { ...MIXED.mixDesigns, loading: true },
+    });
+    expect(html).toBe(render(MIXED));
   });
 
   test('only the mix designs fail: everything else shows, and no 0', () => {

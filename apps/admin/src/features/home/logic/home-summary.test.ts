@@ -10,6 +10,7 @@ import {
   materialsToAttend,
   namesToShow,
   priceSteps,
+  reasonsApart,
 } from './home-summary';
 
 const TODAY = '2026-12-20';
@@ -244,10 +245,12 @@ describe('priceSteps: the scheduled prices', () => {
 });
 
 describe('failedParts', () => {
-  const ok = { data: {}, error: null };
-  const loading = { data: null, error: null };
-  const first = { data: null, error: 'network' };
-  const refresh = { data: {}, error: 'network' };
+  const ok = { data: {}, error: null, loading: false };
+  const loading = { data: null, error: null, loading: true };
+  const first = { data: null, error: 'network', loading: false };
+  const refresh = { data: {}, error: 'network', loading: false };
+  const firstAgain = { ...first, loading: true };
+  const refreshAgain = { ...refresh, loading: true };
   test.each([
     ['nothing', ok, ok, []],
     ['nothing while both load', loading, loading, []],
@@ -262,7 +265,54 @@ describe('failedParts', () => {
       first,
       ['materials', 'mixDesigns'],
     ],
+    ['nothing while both load again', firstAgain, firstAgain, []],
+    [
+      'nothing while a refresh of both runs again',
+      refreshAgain,
+      refreshAgain,
+      [],
+    ],
+    ['nothing of the part that loads again', ok, firstAgain, []],
+    [
+      'only the part that failed again so far',
+      first,
+      firstAgain,
+      ['materials'],
+    ],
   ])('tells %s', (_label, materials, mixDesigns, parts) => {
     expect<string[]>(failedParts(materials, mixDesigns)).toEqual(parts);
+  });
+});
+
+describe('reasonsApart', () => {
+  test('a last sentence that both share is said once', () => {
+    expect(
+      reasonsApart(
+        'No hay conexión. Revisa tu internet e intenta de nuevo.',
+        'La conexión tardó demasiado. Revisa tu internet e intenta de nuevo.',
+      ),
+    ).toEqual({
+      materials: 'No hay conexión.',
+      mixDesigns: 'La conexión tardó demasiado.',
+      shared: 'Revisa tu internet e intenta de nuevo.',
+    });
+  });
+
+  test('with nothing in common each one stays whole', () => {
+    expect(
+      reasonsApart('No hay conexión. Revisa.', 'Algo salió mal. Intenta.'),
+    ).toEqual({
+      materials: 'No hay conexión. Revisa.',
+      mixDesigns: 'Algo salió mal. Intenta.',
+      shared: '',
+    });
+  });
+
+  test('each part always keeps a reason of its own', () => {
+    expect(reasonsApart('Intenta.', 'Algo salió mal. Intenta.')).toEqual({
+      materials: 'Intenta.',
+      mixDesigns: 'Algo salió mal. Intenta.',
+      shared: '',
+    });
   });
 });

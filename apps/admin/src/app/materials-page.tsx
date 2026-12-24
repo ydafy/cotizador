@@ -63,7 +63,8 @@ export function MaterialsPage() {
   };
   const closeNewPrice = () => {
     closeOnce(() => {
-      const { openedFromDrawer, openedFromPage } = history.location.state;
+      const { openedFromDrawer, openedFromPage, openedFromLink } =
+        history.location.state;
       if (openedFromDrawer) {
         history.back({ ignoreBlocker: true });
         return;
@@ -73,7 +74,7 @@ export function MaterialsPage() {
       void navigate({
         search: (previous) =>
           searchForMaterial(previous, previous.insumo ?? null),
-        state: { openedFromPage },
+        state: { openedFromPage, openedFromLink },
         replace: true,
         resetScroll: false,
         ignoreBlocker: true,
@@ -109,11 +110,13 @@ export function MaterialsPage() {
         });
       }}
       onMaterialSaved={({ id }) => {
+        const { openedFromPage, openedFromLink } = history.location.state;
         void navigate({
           search: (previous) =>
             searchForNewPrice(searchForMaterial(previous, id)),
           state: {
-            openedFromPage: history.location.state.openedFromPage,
+            openedFromPage,
+            openedFromLink,
             afterNewMaterial: true,
           },
           replace: true,

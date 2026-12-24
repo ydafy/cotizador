@@ -37,6 +37,7 @@ export function ScheduledPrices({
           {steps.map(({ material, price }) => (
             <MaterialRow
               key={price.id}
+              linkId={`home-scheduled-${price.id}`}
               material={material}
               amount={
                 <>

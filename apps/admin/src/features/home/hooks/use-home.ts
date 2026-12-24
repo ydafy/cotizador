@@ -1,4 +1,5 @@
 import { loadMaterials } from '@cotizador/costs/materials-api';
+import { countActiveMixDesigns } from '@cotizador/costs/mix-designs-api';
 import { useCallback } from 'react';
 
 import { reportMaterialsFailure } from '@/shared/materials/report-materials-failure';
@@ -7,7 +8,6 @@ import { useSupabase } from '@/shared/supabase/supabase-context';
 import { useLiveRead } from '@/shared/use-live-read';
 
 import type { HomeReads } from '../components/home-view';
-import { loadActiveMixDesigns } from '../lib/load-active-mix-designs';
 
 /**
  * What Inicio shows, read when it opens and again when the tab is shown
@@ -21,7 +21,7 @@ export function useHome(companyId: string): HomeReads {
     [client, companyId],
   );
   const readMixDesigns = useCallback(
-    () => loadActiveMixDesigns(client, companyId),
+    () => countActiveMixDesigns(client, companyId),
     [client, companyId],
   );
   return {

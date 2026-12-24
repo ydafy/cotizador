@@ -27,6 +27,7 @@
       "materials": "No pudimos actualizar tus insumos",
       "mixDesigns": "No pudimos actualizar tus mezclas"
     },
+    "reasonsApart": "Insumos: {{materials}} Mezclas: {{mixDesigns}}",
     "start": {
       "title": "Empieza por tus insumos",
       "message": "Agrega cada material que compras: cemento, arena, grava, agua y aditivos. Después le pones su precio.",

@@ -10,6 +10,7 @@ import {
   fakeMixDesigns,
   fakeOwnerSession,
   holdMaterials,
+  holdMixDesigns,
   type FakeMaterial,
 } from './fake-owner-session';
 
@@ -212,6 +213,103 @@ test('a row opens its drawer; Back and the close button both return to Inicio', 
   await expect(title(page)).toBeVisible();
 });
 
+const region = (page: Page, name: string) => page.getByRole('region', { name });
+/** Every kind of link of Inicio that opens a material, and where it is. */
+const OPENERS = {
+  'a row that needs attention': (page: Page) =>
+    attention(page).getByRole('link', { name: 'Agua', exact: true }),
+  'the latest change': (page: Page) =>
+    region(page, 'Último cambio de precio').getByRole('link'),
+  // The same material as in other parts: the focus returns to this one.
+  'a scheduled price': (page: Page) =>
+    region(page, 'Próximos precios programados').getByRole('link', {
+      name: 'Superfluidificante',
+    }),
+  'the figure of the only one without a price': (page: Page) =>
+    figure(page, 'Sin precio').getByRole('link'),
+};
+const CLOSES = {
+  'the close button': (page: Page) =>
+    drawer(page).getByRole('button', { name: 'Cerrar' }).click(),
+  Escape: (page: Page) => page.keyboard.press('Escape'),
+  Back: (page: Page) => page.goBack(),
+};
+
+for (const [way, close] of Object.entries(CLOSES)) {
+  test(`${way} returns the focus to the link of Inicio that opened the material`, async ({
+    page,
+    baseURL,
+  }) => {
+    await open(page, baseURL);
+    await fakeMaterials(page, MIXED);
+    await page.goto('/');
+    for (const [name, opener] of Object.entries(OPENERS)) {
+      await test.step(name, async () => {
+        await opener(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(drawer(page)).toBeVisible();
+        await close(page);
+        await expect(page).toHaveURL(/\/$/);
+        await expect(opener(page)).toBeFocused();
+        await expect(opener(page)).toBeInViewport();
+      });
+    }
+  });
+}
+
+test('while Inicio reads again the focus waits on its title, and never moves on its own later', async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, baseURL);
+  await fakeMaterials(page, MIXED);
+  await page.goto('/');
+  const opener = OPENERS['a row that needs attention'](page);
+  await opener.click();
+  await expect(drawer(page)).toBeVisible();
+  const { release } = await holdMaterials(page);
+  await page.keyboard.press('Escape');
+  await expect(title(page)).toBeFocused();
+  await release();
+  await expect(opener).toBeFocused();
+
+  // A page opened from the navigation takes no focus.
+  const nav = page.getByRole('navigation', { name: 'Secciones' });
+  await nav.getByRole('link', { name: 'Insumos' }).click();
+  await nav.getByRole('link', { name: 'Inicio' }).click();
+  await expect(opener).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Inicio' })).toBeFocused();
+});
+
+test('Cancelar returns to the material, and then to its row; a row that is gone gives the focus to the title', async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, baseURL);
+  await fakeMaterialsServer(page, MIXED);
+  await page.goto('/');
+  const row = attention(page).getByRole('link', { name: NO_PRICE.name });
+  await row.click();
+  const add = drawer(page).getByRole('button', { name: 'Agregar precio' });
+  await add.click();
+  await drawer(page).getByRole('button', { name: 'Cancelar' }).click();
+  await expect(add).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+
+  await row.click();
+  await add.click();
+  await drawer(page).getByLabel('Precio sin IVA').fill('18.50');
+  await drawer(page).getByRole('radio', { name: 'litro', exact: true }).click();
+  await drawer(page).getByRole('button', { name: 'Guardar precio' }).click();
+  await expect(
+    drawer(page).getByText(`Guardaste el precio de ${NO_PRICE.name}`),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(attention(page).getByRole('listitem')).toHaveCount(2);
+  await expect(title(page)).toBeFocused();
+});
+
 test('a drawer opened by its address closes to Insumos, not out of the panel', async ({
   page,
   baseURL,
@@ -295,6 +393,7 @@ test('a company with no materials starts with the first one', async ({
   await expect(page).toHaveURL(/\/insumos\?nuevo=insumo$/);
   await drawer(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(start).toBeVisible();
+  await expect(add).toBeFocused();
 
   await add.click();
   await drawer(page).getByLabel('Nombre').fill('Arena de río');
@@ -309,6 +408,8 @@ test('a company with no materials starts with the first one', async ({
   await expect(
     attention(page).getByRole('link', { name: 'Arena de río' }),
   ).toBeVisible();
+  // Where to start is gone, now that there is something to sum up.
+  await expect(title(page)).toBeFocused();
   await expect(
     figure(page, 'Mezclas activas').getByText('0', { exact: true }),
   ).toBeVisible();
@@ -363,6 +464,79 @@ test('a first load that fails offers to retry both reads, then moves the focus',
   ).toBeVisible();
   await expect(alert).toHaveCount(0);
   await expect(title(page)).toBeFocused();
+});
+
+test('Reintentar never tells the failure of a part that is loading again', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await open(page, baseURL);
+  await failMaterials(page, 'server');
+  await failMixDesigns(page, 'server');
+  await page.goto('/');
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveCount(1);
+
+  await fakeMaterials(page, MIXED);
+  await fakeMixDesigns(page, 3);
+  const { release } = await holdMixDesigns(page);
+  await alert.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(figure(page, 'Insumos')).toContainText('6');
+  await expect(figure(page, 'Mezclas activas')).toContainText(
+    'Cargando tus mezclas…',
+  );
+  await expect(page.getByText(/No pudimos/)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('home-retrying.png') });
+  await release();
+  await expect(figure(page, 'Mezclas activas')).toContainText('3');
+  await expect(page.getByText(/No pudimos/)).toHaveCount(0);
+});
+
+test('two reads that fail for different reasons tell both', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await open(page, baseURL);
+  await failMaterials(page, 'refused');
+  await failMixDesigns(page, 'server');
+  await page.goto('/');
+  const alert = page.getByRole('alert');
+  await expect(
+    alert.getByText(
+      'Insumos: No tienes permiso para hacer esto. Si cambió tu rol, vuelve a entrar. Mezclas: Algo salió mal. Intenta de nuevo.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(alert).toHaveCount(1);
+  await expect(alert.getByRole('button', { name: 'Reintentar' })).toHaveCount(
+    1,
+  );
+  await page.screenshot({
+    path: testInfo.outputPath('home-two-reasons.png'),
+  });
+});
+
+// At the size of frame 4 of the drawing, to compare them side by side.
+test('Inicio shows in the dark theme', async ({ page, baseURL }, testInfo) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, baseURL, { width: 1024 });
+  for (const [name, materials] of [
+    ['home-dark-1024', UP_TO_DATE],
+    ['home-dark-attention-1024', MIXED],
+  ] as const) {
+    await fakeMaterials(page, materials);
+    await page.goto('/');
+    await expect(figure(page, 'Insumos')).toContainText(
+      String(materials.length),
+    );
+    // --color-background and --color-text-primary of the dark theme.
+    await expect(page.locator('body')).toHaveCSS(
+      'background-color',
+      'rgb(23, 22, 20)',
+    );
+    await expect(title(page)).toHaveCSS('color', 'rgb(242, 238, 227)');
+    await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+  }
 });
 
 test('a refresh with no connection keeps Inicio and says from when it is', async ({
