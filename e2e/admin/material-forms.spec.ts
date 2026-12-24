@@ -556,7 +556,7 @@ test.describe('a new material', () => {
     await expect(nameField(page)).toBeFocused();
     await page.screenshot({ path: testInfo.outputPath('material-empty.png') });
     await fillMaterial(page, '  Grava 3/4"  ');
-    await panel(page).getByLabel('Densidad (opcional)').fill('1550.50');
+    await panel(page).getByLabel('Densidad (opcional)').fill('1,550.50');
     await page.screenshot({ path: testInfo.outputPath('material-filled.png') });
     await button(page, 'Guardar insumo').click();
 
@@ -645,7 +645,7 @@ test.describe('a new material', () => {
   }) => {
     const server = await open(page, baseURL, { path: '/insumos?nuevo=insumo' });
     await expect(nameField(page)).toBeFocused();
-    await panel(page).getByLabel('Densidad (opcional)').fill('1,550');
+    await panel(page).getByLabel('Densidad (opcional)').fill('12,5');
     await button(page, 'Guardar insumo').click();
     await expect(nameField(page)).toBeFocused();
     await expect(panel(page).getByRole('alert')).toHaveText([

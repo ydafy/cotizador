@@ -8,6 +8,8 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
+import { ungroupThousands } from './amounts';
+
 // The contract's values and types that the form's fields need, for an app that
 // does not depend on the contracts.
 export {
@@ -80,7 +82,7 @@ export const materialFormSchema = z
     density: z.string(),
   })
   .transform((values, context): NewMaterialInput => {
-    const density = values.density.trim();
+    const density = ungroupThousands(values.density);
     const parsed = newMaterialInput.safeParse({
       name: values.name,
       kind: values.kind,

@@ -7,7 +7,11 @@ import {
 } from '@cotizador/contracts/materials';
 import { z } from 'zod';
 
-import { parsePesosToCents, type PesosError } from './amounts';
+import {
+  parsePesosToCents,
+  ungroupThousands,
+  type PesosError,
+} from './amounts';
 import { parseTypedDate, typedDate } from './local-date';
 
 // The contract's values and types that the form's fields need, for an app that
@@ -114,7 +118,7 @@ export const priceFormSchema = (materialId: MaterialId) =>
         });
       }
       const validFrom = parseTypedDate(values.validFrom);
-      const bagKg = values.bagKg.trim();
+      const bagKg = ungroupThousands(values.bagKg);
       const parsed = newMaterialPriceInput.safeParse({
         material_id: materialId,
         // Placeholders that pass, so the other fields are still checked. The

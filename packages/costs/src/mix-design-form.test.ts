@@ -54,6 +54,39 @@ describe('mixDesignFormSchema', () => {
     });
   });
 
+  test('numbers typed with their thousands grouped, as the app shows them, are the same numbers', () => {
+    const parsed = schema.parse({
+      ...filled,
+      strength: '1,000',
+      slump: '1,010',
+      maxAggregateSize: '1,019.5',
+      lines: [{ materialId: CEMENT, quantity: '1,050.125' }],
+    }) as unknown;
+    expect(parsed).toMatchObject({
+      strength_kg_cm2: '1000',
+      slump_cm: '1010',
+      max_aggregate_size_mm: '1019.5',
+      lines: [{ quantity_per_m3: '1050.125' }],
+    });
+  });
+
+  test('a decimal comma is refused in every number, never read as thousands', () => {
+    expect(
+      issues({
+        ...filled,
+        strength: '25,0',
+        slump: '12,5',
+        maxAggregateSize: '9,5',
+        lines: [{ materialId: CEMENT, quantity: '0,350' }],
+      }),
+    ).toEqual([
+      ['strength', 'numberFormat'],
+      ['slump', 'numberFormat'],
+      ['maxAggregateSize', 'numberFormat'],
+      ['lines.0.quantity', 'numberFormat'],
+    ]);
+  });
+
   test('a line whose material the form does not show is refused on its quantity', () => {
     expect(
       issues({ ...filled, lines: [{ materialId: UNKNOWN, quantity: '330' }] }),

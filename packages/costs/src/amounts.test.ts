@@ -6,6 +6,7 @@ import {
   formatDecimalText,
   parsePesosToCents,
   sameDecimalText,
+  ungroupThousands,
 } from './amounts';
 
 describe('formatCents', () => {
@@ -101,6 +102,34 @@ describe('formatDecimalText', () => {
 
   test('text that is not a plain decimal is shown as it came', () => {
     expect(formatDecimalText('1e21')).toBe('1e21');
+  });
+});
+
+describe('ungroupThousands', () => {
+  test('reads back every number as formatDecimalText shows it', () => {
+    for (const text of ['50', '1550', '1550.125', '1234567', '1000.5']) {
+      expect(ungroupThousands(formatDecimalText(text))).toBe(text);
+    }
+    expect(ungroupThousands(' 1,550 ')).toBe('1550');
+  });
+
+  test('leaves any other comma for the contract to refuse', () => {
+    for (const typed of [
+      '12,5',
+      '15,50',
+      '0,350',
+      '012,500',
+      '1550,125',
+      '1,5500',
+      '1,,550',
+      ',550',
+      '1,550,',
+      '1.550,125',
+      '-1,550',
+      '1,550.',
+    ]) {
+      expect(ungroupThousands(typed)).toBe(typed);
+    }
   });
 });
 
